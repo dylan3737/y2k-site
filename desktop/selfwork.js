@@ -23,7 +23,10 @@ export const CODER = {
   file: 'Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf',
   bytes: 13806312608,
   url: 'https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF/resolve/main/Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf',
-  context: 32768,
+  // Room for two of his long files at once: with half this, it read them whole,
+  // ran out, summed up, forgot and read them again (a 27-minute loop). Tried
+  // on 24 GB: a 39,000-token prompt at about 150 tokens a second, no shortage.
+  context: 65536,
   // Tried on a 24 GB M4 Pro: with every layer on the graphics card its working
   // memory ran out on the first long prompt. Keeping the experts of 12 of its
   // 48 layers on the processor fits, at about 250 tokens a second reading and
@@ -167,8 +170,19 @@ agent() { claude --model ${claudeModel} "$1"; }
 `}
 say "Handing over to ${local ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[claudeModel]}. Quit it when the work is done."
 step coding "The coding agent is making the change."
-agent "$(cat "$PROMPT_FILE")"
-
+${local ? `# If his coding mind gets lost (nothing changed in STALL_MIN minutes), it is
+# stopped rather than left to go round in circles.
+STALL_MIN=20
+( t=0; while sleep 60; do
+    t=$((t + 1))
+    [ -n "$(git -C "$WORK" status --porcelain)" ] && exit 0
+    if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode $WORK"; exit 0; fi
+  done ) &
+WATCH=$!
+` : ''}agent "$(cat "$PROMPT_FILE")"
+${local ? `kill $WATCH 2>/dev/null
+[ -f "$LOGS/stalled" ] && say "His coding mind got lost: nothing changed in $STALL_MIN minutes, so it was stopped."
+` : ''}
 git add -A
 ${local ? `# The local model can believe it has finished when it has not. Check, and
 # offer the job to Claude Code instead.
@@ -352,7 +366,8 @@ export async function jobStatus(dataDir, now = Date.now()) {
   if (!FINISHED.includes(step) && s.pid && !alive(Number(s.pid))) step = 'stopped';
   const request = (() => { try { return fs.readFileSync(file.replace(/\.status$/, '.prompt.txt'), 'utf8').split('The user asked for this:\n')[1].split('\n')[0]; } catch { return null; } })();
   const minutes = Math.max(0, Math.round((Math.floor(now / 1000) - Number(s.started || 0)) / 60));
-  const out = { request, step: STEPS[step] || step, finished: FINISHED.includes(step), minutes, branch: s.branch };
+  const short = request ? (request.split(/(?<=[.;!?])\s/)[0].replace(/[.;]$/, '').slice(0, 100) + (request.length > 100 ? '…' : '')) : null;
+  const out = { request: short, step: STEPS[step] || step, finished: FINISHED.includes(step), minutes, branch: s.branch };
   if (s.detail && step !== 'reinstalled') out.detail = s.detail;
   if (s.work && fs.existsSync(s.work)) {
     const changed = await run('git', ['-C', s.work, 'diff', '--stat', s.base || 'HEAD']);
