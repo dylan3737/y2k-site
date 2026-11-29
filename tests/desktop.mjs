@@ -1015,7 +1015,8 @@ try {
     const fp = await open({ wander: false, muted: true, crypt: { souls: 0, skeletons: 0, at: Date.now(),
       dragon: { element: 'storm', stage: 2, xp: 400, bond: 60, energy: 100, lineage: 0, burstAt: Date.now(), at: Date.now(), caredAt: Date.now() } } });
     await fp.evaluate(() => window.__reaper.dragon.setFinding(false));
-    await fp.waitForTimeout(3000);
+    // (It flies in from where it starts; on a slow machine that takes a while.)
+    await fp.waitForFunction(() => document.querySelector('.dragon') && !document.querySelector('.dragon.is-flying'), null, { timeout: 15000 }).catch(() => {});
     const sheet = () => fp.$eval('.dragon', (n) => ({ flying: n.classList.contains('is-flying'), bg: getComputedStyle(n).backgroundImage }));
     const sat = await sheet();
     check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.png/.test(sat.bg), JSON.stringify(sat));
