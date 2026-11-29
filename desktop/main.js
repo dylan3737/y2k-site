@@ -46,6 +46,8 @@ const state = {
   brain: 'free', localModel: null,
   // Which Claude Code model big self-work jobs use: haiku, sonnet or opus.
   bigJobModel: 'haiku',
+  // Which coding agent works on him: 'local' (free, on this computer) or 'claude'.
+  selfEngine: 'local',
   // The idle game: banked souls and the skeletons that dig for more.
   crypt: crypt.fresh(), minions: true,
   // Kinds of worker kept off the screen.
@@ -393,7 +395,14 @@ function rebuildMenu() {
         { label: 'None (plain commands)', type: 'radio', checked: getBrain().kind === 'offline', click: () => setBrain({ kind: 'offline' }) },
         { type: 'separator' },
         {
-          label: 'Working on himself (Claude model)',
+          label: 'Working on himself',
+          submenu: [
+            { label: 'Free, on this computer (OpenCode)', type: 'radio', checked: state.selfEngine !== 'claude', click: () => { state.selfEngine = 'local'; writeState(); } },
+            { label: 'Claude Code (uses your Claude plan)', type: 'radio', checked: state.selfEngine === 'claude', click: () => { state.selfEngine = 'claude'; writeState(); } }
+          ]
+        },
+        {
+          label: 'Working on himself with Claude (model)',
           submenu: Object.entries(selfwork.CLAUDE_MODELS).map(([id, name]) => ({
             label: name, type: 'radio', checked: selfwork.pickClaudeModel(state.bigJobModel) === id,
             click: () => { state.bigJobModel = id; writeState(); }
@@ -513,6 +522,7 @@ function wireIpc() {
     today: today(),
     hasKey: hasKey(),
     brain: getBrain().kind,
+    selfEngine: state.selfEngine === 'claude' ? 'claude' : 'local',
     minions: state.minions,
     hiddenKinds: state.hiddenKinds,
     roam: state.roam,
@@ -605,9 +615,9 @@ function wireIpc() {
   // Asked in the page first. The local coding mind needs the memory, so the
   // free mind is put to sleep first.
   ipcMain.handle('self-work', (_e, input = {}) => {
-    // Claude Code unless his own coding mind is asked for by name: the local
-    // model proved unreliable on code this size.
-    const engine = input.engine === 'local' ? 'local' : 'claude';
+    // The one asked for by name, or the one chosen in the tray (free, on this
+    // computer, unless Claude Code was chosen there).
+    const engine = input.engine === 'claude' || input.model ? 'claude' : input.engine === 'local' ? 'local' : state.selfEngine === 'claude' ? 'claude' : 'local';
     if (engine === 'local') freeMind.unload();
     return selfwork.start({
       request: input.request,

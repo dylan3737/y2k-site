@@ -398,12 +398,12 @@ He can't delete anything, force-push or change settings. Text from GitHub (issue
 
 ### Working on himself
 
-Ask him to change himself ("work on yourself: make the ghosts slower", "give yourself a hat") and, after you allow it, he opens a **Terminal** window where a coding agent does the work while you watch:
+Ask him to change himself in Speak, in your own words ("can you make your ghosts slower?", "give yourself a hat", "add a button to your ring") and, after you allow it, he opens a **Terminal** window where a coding agent does the work while you watch. With the free mind (or Ollama), a plain request like those starts the job straight away, without leaving it to the small model to notice.
 
 | Engine | When | What runs |
 |---|---|---|
-| **Claude** (the default) | Any change | [Claude Code](https://claude.com/claude-code), on your own Claude Code plan (it must be installed). **Claude Haiku 5.5** unless you choose otherwise: in the tray, **Mind → Working on himself** (Haiku, Sonnet or Opus, kept), for one job by naming it ("work on yourself with Claude Opus: …"), or mid-job with Claude Code's own `/model`. |
-| **His own** ("…with your own mind") | Only when asked for: it is free, but not reliable on code this size (it has lost track of long files and claimed work it had not done; the checks stop that from being installed) | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. Free; nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. |
+| **His own** (the default) | Unless you choose Claude Code | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. **Free**: nothing is billed and nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. Small, clear changes suit it best; it can lose track on big ones, and the checks stop a bad change from being installed. A job takes a few minutes. |
+| **Claude Code** | When chosen in the tray (**Mind → Working on himself → Claude Code**), or named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you choose otherwise: in the tray, **Mind → Working on himself with Claude**, for one job by naming it ("with Claude Opus"), or mid-job with `/model`. |
 
 The script in that window:
 

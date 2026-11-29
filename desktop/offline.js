@@ -266,7 +266,7 @@ function reaching(text, original) {
   if (self) {
     const request = original.trim().replace(/^[^:,]*?(yourself|your code)(\s+with\s+claude(\s+code)?(\s+(haiku|sonnet|opus))?)?[:,]?\s+/i, '');
     return async ({ tool }) => {
-      const out = await tool('work_on_myself', { request, engine: self[1] ? 'claude' : 'local', ...(self[2] ? { model: self[2] } : {}) });
+      const out = await tool('work_on_myself', { request, ...(self[1] ? { engine: 'claude' } : {}), ...(self[2] ? { model: self[2] } : {}) });
       return out.ok ? 'A Terminal opens. Watch me work, on ' + out.result.branch + '.' : out.error || 'I could not.';
     };
   }

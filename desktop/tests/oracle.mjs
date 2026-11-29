@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle } from '../oracle.js';
+import { createOracle, selfChange } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -225,6 +225,22 @@ try {
   failures++;
 } finally {
   server.close();
+}
+
+// --- Working on himself, with a small mind -------------------------------------------
+{
+  check('a plain request to change himself is known', selfChange('can you make your ghosts slower?') === 'make your ghosts slower' &&
+    selfChange('give yourself a hat') === 'give yourself a hat' && selfChange('work on yourself: make the ghosts slower') === 'make the ghosts slower');
+  check('everyday things are not', ['turn off your music', 'turn your music off', 'what is your name', 'make me a list of your abilities',
+    'give your dragon a snail', 'remind me to fix your code', 'work on yourself'].every((t) => selfChange(t) === null));
+  const calls = [];
+  const sleepy = { status: () => ({ installed: true }), reset() {}, chat: () => { throw new Error('the model was asked'); } };
+  const o = createOracle({ getKey: () => null, getBrain: () => ({ kind: 'free', model: null }), freeMind: sleepy, memory: { list: () => [] },
+    runTool: async (name, input) => { calls.push({ name, input }); return { ok: true, result: { branch: 'reaper/make-your-ghosts-slower' } }; } });
+  const events = await new Promise((resolve) => { const ev = []; o.ask('can you make your ghosts slower?', (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
+  const said = events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+  check('with the free mind, it starts the job itself, not leaving it to the model', calls.length === 1 && calls[0].name === 'work_on_myself' &&
+    calls[0].input.request === 'make your ghosts slower' && !('engine' in calls[0].input) && /begun/.test(said) && events.at(-1).type === 'done', JSON.stringify({ calls, said }));
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll oracle checks passed');
