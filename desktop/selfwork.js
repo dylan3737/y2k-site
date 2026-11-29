@@ -127,6 +127,9 @@ if [ ! -f "$MODEL" ]; then
   [ "$(stat -f%z "$MODEL.part")" = ${q(String(CODER.bytes))} ] && mv "$MODEL.part" "$MODEL" || fail "The download is not whole. Run this again to carry on."
 fi
 say "Waking his coding mind (this takes a minute)…"
+# It needs nearly all the memory: any small free mind left running is put to
+# sleep first (the app wakes it again when it is next asked something).
+pkill -f "Reaper/models/Qwen3-4B" 2>/dev/null; sleep 1
 SERVER=${q(server)}
 DYLD_LIBRARY_PATH="$(dirname "$SERVER")" "$SERVER" -m "$MODEL" --host 127.0.0.1 --port ${q(String(port))} --jinja \\
   -c ${CODER.context} -np 1 ${CODER.flags} --no-webui > "$LOGS/server.log" 2>&1 &
@@ -141,6 +144,9 @@ export OPENCODE_CONFIG=${q(configFile)}
 agent() { opencode "$WORK" -m reaper/qwen3-coder --prompt "$1"; }
 ` : `
 command -v claude >/dev/null || fail "Claude Code is not installed: see https://claude.com/claude-code"
+# Signed in with a Claude plan, Claude Code uses it: no charge by the token.
+# An API key in the environment would be billed instead, so it is set aside.
+if grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null; then unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; fi
 # The model chosen in the tray (Mind > Working on himself), or for this job. /model in Claude Code changes it mid-job.
 agent() { claude --model ${claudeModel} "$1"; }
 `}
@@ -255,7 +261,8 @@ export async function start({ request, engine = 'claude', claudeModel = 'haiku',
   }), { mode: 0o755 });
   const opened = await open(scriptFile);
   return opened.ok
-    ? { ok: true, result: { opened: 'Terminal', engine: engine === 'local' ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[pickClaudeModel(claudeModel)], branch, folder: work } }
+    ? { ok: true, result: { opened: 'Terminal', engine: engine === 'local' ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[pickClaudeModel(claudeModel)], branch, folder: work,
+      status: 'Started, not done: the work happens in the Terminal window now. Nothing has changed yet; the user watches it, it is checked, and they are offered a reinstall at the end.' } }
     : opened;
 }
 
