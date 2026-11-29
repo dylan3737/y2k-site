@@ -184,7 +184,7 @@ Open **Dragon** from his ring. An egg turns up in the garden: take it, and raise
 - **Guarding the garden:** now and then (every six minutes at most, twelve a day) a **shadow crow** swoops at your ripest sprout. As often as the dragon is watchful (a Guardian nearly always, others more as they grow) it goes after it by itself; click the crow to send it. Caught, the crow pays souls; if it gets there first, it pecks and flies off with one of the sprout's ghosts.
 - **Dragonbreath** (on its ring, a drake or older): it breathes across the screen and washes it in its element: heat, frost, shadow or lightning. It is drawn over the screen, not from a picture of it, so unlike Slash and the screen effects it never needs the screen-recording permission.
 - **Its breath burst:** a drake or older builds up a burst of breath over 90 minutes (**Burst** in its ring shows how full). When it is ready, click Burst and aim: a ring follows your cursor; click, and it flies over and breathes there. On the garden, sprouts ripen: **Ember** gives two ghosts to each sprout it hits, **Frost** and **Storm** one, and **Shadow** one to every sprout on the screen. In a hunt, **Frost** freezes the ghosts it hits (they hang still, easy to catch) and **Storm** strikes them with lightning, caught at once.
-- **On your desktop** it follows him about, now and then naps by the garden or perches at the top of your screen. Click it to pet it; double-click for its card.
+- **On your desktop** it follows him about, its wings beating whenever it flies (or is carried), and now and then naps by the garden or perches at the top of your screen. Click it to pet it; double-click for its card.
 - **Ascension (prestige):** an elder that has matured (4,500 growth) and has a bond of 60 or more can ascend. It returns as an egg of a new element, one **lineage** higher, and leaves **Dragon Scales**, which you keep for good. A higher lineage grows faster, and a lineage that has ascended twice can grow past elder, into an **Ancient**. Scales buy perks that last through every lineage:
 
 | Perk | Levels | What it does |
@@ -527,6 +527,7 @@ npm run dist:linux
 | `spotify.js` | Spotify control through the app's own scripting on macOS |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
 | `selfwork.js` | Working on himself: the Terminal script that runs a coding agent on a branch of its own |
+| `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |
 | `tools/build-info.mjs` | Records the commit and repository a build comes from, for working on himself |
 | `dragon.js` | The dragon's rules: hatching, growing, training, bond, ascension and its perks |
 | `renderer/dragon.js` | The dragon on screen and its card |
