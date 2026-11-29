@@ -405,11 +405,13 @@ Ask him to change himself in Speak, in your own words ("can you make your ghosts
 | **His own** (the default) | Unless you choose Claude Code | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. **Free**: nothing is billed and nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. Small, clear changes suit it best; it can lose track on big ones, and the checks stop a bad change from being installed. A job takes a few minutes. |
 | **Claude Code** | When chosen in the tray (**Mind → Working on himself → Claude Code**), or named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you choose otherwise: in the tray, **Mind → Working on himself with Claude**, for one job by naming it ("with Claude Opus"), or mid-job with `/model`. |
 
+Ask him how it is going ("how's the job going?", "is it done?") and he says what step it is on, how long it has run, which files it has changed and, once the checks pass, what the change does in plain words. "Cancel the job" stops it and throws its copy and branch away; "undo that change", after he was reinstalled with it, puts the one before back from the Trash (he closes, and it opens). Both ask first.
+
 The script in that window:
 
 1. Makes a fresh copy of his code on a branch of its own (`reaper/<what you asked>-<time>`, in `~/ReaperWork/`), from the exact commit this app was built from. Your own checkout is never touched.
-2. Hands your request to the agent. You see and approve its work the way that agent always asks.
-3. Runs the checks. If they fail, it offers to hand the failures back to the agent (up to three rounds).
+2. Hands your request to the agent. You see and approve its work the way that agent always asks. It is told to look first whether what you asked for is already there, and to leave the checks to the script.
+3. Runs the checks, the quick ones first, then the page tests (about 15 minutes). If they fail, it offers to hand the failures back to the agent (up to three rounds). With the free engine, his coding mind then sums up the change in two plain sentences.
 4. Commits the work on that branch, and only if the checks pass, asks whether to rebuild and reinstall him. The app it replaces goes to the Trash, so you can have him back as he was.
 
 Nothing is pushed. To keep a change for good, merge its branch.

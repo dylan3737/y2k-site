@@ -67,9 +67,11 @@ export function brief(request) {
     '- The main process (windows, tray, saving): desktop/main.js. Sprites: desktop/assets/.',
     '- Tests of the page: tests/desktop.mjs (search for the feature name, e.g. "ring").',
     '',
+    'FIRST, check whether what was asked for is already there (grep for it). If it is, change nothing: say what is already there and stop.',
+    '',
     'Make the change with small, careful edits in the style of the code around them. If tests check what you changed, update them.',
     'Do not touch .github/ or anything outside this folder. Do not push.',
-    'When you are done, run the checks and fix what fails: npm run lint && node tests/desktop.mjs && (cd desktop && npm run test:quick)',
+    'Do not run the test suites yourself (they take a long time): when you finish, the checks are run for you, and any failures handed back.',
     'Before you say you are done, run git diff --stat: if it shows nothing, you have not made the change yet.'
   ].join('\n');
 }
@@ -97,14 +99,25 @@ WORK=${q(work)}
 PROMPT_FILE=${q(promptFile)}
 APP=${q(appPath)}
 LOGS="$WORK.logs"
+STATUS=${q(o.statusFile || '')}
+STARTED=$(date +%s)
+# What step it is on, for the app (Speak asks "how is the job going?").
+status() {
+  [ -n "$STATUS" ] || return 0
+  printf 'step=%s\\nstarted=%s\\nat=%s\\npid=%s\\nbranch=%s\\nwork=%s\\nbase=%s\\ndetail=%s\\n' "$1" "$STARTED" "$(date +%s)" "$$" "$BRANCH" "$WORK" "$BASE" "$(printf '%s' "\${2:-}" | tr '\\n' ' ')" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+}
+STEP=start
+trap 'case "$STEP" in done|kept|nothing|failed|reinstalled) ;; *) STEP=stopped; status stopped "The Terminal window was closed, or the job was cancelled." ;; esac' EXIT
+step() { STEP="$1"; status "$@"; }
 say() { printf '\\n\\033[35m☠ %s\\033[0m\\n' "$*"; }
 ask() { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
-fail() { say "$*"; echo; read -r -p "Press Return to close." _; exit 1; }
+fail() { STEP=failed; status failed "$*"; say "$*"; echo; read -r -p "Press Return to close." _; exit 1; }
 
 say "The reaper works on himself:"
 cat "$PROMPT_FILE" | sed -n '/^The user asked for this:$/,/^$/p' | sed '1d;$d'
 say "On branch $BRANCH, in $WORK. Your own checkout is left alone."
 
+step copying "Making a fresh copy of his code."
 cd "$REPO" || fail "His source folder is gone: $REPO"
 git cat-file -e "$BASE^{commit}" 2>/dev/null || fail "The commit he was built from ($BASE) is not in $REPO."
 mkdir -p "$(dirname "$WORK")"
@@ -112,6 +125,7 @@ git worktree add -q -b "$BRANCH" "$WORK" "$BASE" || fail "Could not make a fresh
 cd "$WORK" || exit 1
 mkdir -p "$LOGS"
 
+step installing "Fetching what he is built with (npm)."
 say "Fetching what he is built with (npm)…"
 npm ci --silent --no-audit --no-fund && (cd desktop && npm ci --silent --no-audit --no-fund) || fail "npm could not install his parts."
 ${local ? `
@@ -126,6 +140,7 @@ if [ ! -f "$MODEL" ]; then
   curl -L --fail -C - --progress-bar -o "$MODEL.part" ${q(CODER.url)} || fail "The download stopped. Run this again to carry on from there."
   [ "$(stat -f%z "$MODEL.part")" = ${q(String(CODER.bytes))} ] && mv "$MODEL.part" "$MODEL" || fail "The download is not whole. Run this again to carry on."
 fi
+step waking "Loading his coding mind (about a minute)."
 say "Waking his coding mind (this takes a minute)…"
 # It needs nearly all the memory: any small free mind left running is put to
 # sleep first (the app wakes it again when it is next asked something).
@@ -134,7 +149,7 @@ SERVER=${q(server)}
 DYLD_LIBRARY_PATH="$(dirname "$SERVER")" "$SERVER" -m "$MODEL" --host 127.0.0.1 --port ${q(String(port))} --jinja \\
   -c ${CODER.context} -np 1 ${CODER.flags} --no-webui > "$LOGS/server.log" 2>&1 &
 SERVER_PID=$!
-trap 'kill $SERVER_PID 2>/dev/null' EXIT
+trap 'kill $SERVER_PID 2>/dev/null; case "$STEP" in done|kept|nothing|failed|reinstalled) ;; *) STEP=stopped; status stopped "The Terminal window was closed, or the job was cancelled." ;; esac' EXIT
 for i in $(seq 1 300); do
   curl -sf http://127.0.0.1:${port}/health >/dev/null && break
   kill -0 $SERVER_PID 2>/dev/null || fail "His coding mind would not wake. The log is in $LOGS/server.log"
@@ -151,6 +166,7 @@ if grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null; then unset ANTHROP
 agent() { claude --model ${claudeModel} "$1"; }
 `}
 say "Handing over to ${local ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[claudeModel]}. Quit it when the work is done."
+step coding "The coding agent is making the change."
 agent "$(cat "$PROMPT_FILE")"
 
 git add -A
@@ -167,19 +183,23 @@ if git diff --cached --quiet && command -v claude >/dev/null; then
 fi
 ` : ''}if git diff --cached --quiet; then
   say "Nothing changed: the agent made no edits, whatever it said."
+  STEP=nothing; status nothing "The agent changed nothing (it may have found it was there already). The copy was removed."
   cd "$REPO" && git worktree remove --force "$WORK" && git branch -q -D "$BRANCH"
   read -r -p "Press Return to close." _; exit 0
 fi
 
 for round in 1 2 3; do
-  say "Checking his work…"
-  if (npm run lint --silent && node tests/desktop.mjs && cd desktop && npm run test:quick --silent) > "$LOGS/checks.log" 2>&1; then
+  say "Checking his work: the quick checks first, then the page (about 15 minutes)…"
+  step checks "Round $round: lint and the quick checks, then the page tests (about 15 minutes)."
+  if (npm run lint --silent && (cd desktop && npm run test:quick --silent) && node tests/desktop.mjs) > "$LOGS/checks.log" 2>&1; then
     PASSED=1; break
   fi
   PASSED=0
   tail -n 25 "$LOGS/checks.log"
   [ $round = 3 ] && break
+  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
   ask "The checks fail. Hand them back to the agent to fix?" || break
+  step coding "The agent is fixing what the checks found (round $round)."
   agent "The checks fail. Here is the end of their output; fix the cause, then run them again.
 $(tail -n 40 "$LOGS/checks.log")"
   git add -A
@@ -191,16 +211,32 @@ git -c user.name="$(git config user.name || echo Reaper)" -c user.email="$(git c
 say "Committed on $BRANCH."
 
 if [ "$PASSED" != 1 ]; then
+  STEP=failed; status failed "The checks still fail, so he was not reinstalled. The work is kept on $BRANCH."
   fail "The checks still fail, so he was not reinstalled. The work is kept on $BRANCH, in $WORK."
 fi
-say "The checks pass."
+say "The checks pass. What changed:"
+git show --stat --format= HEAD | sed 's/^/  /'
+${local ? `# In plain words, from his coding mind (still awake, and free): what the change does.
+git show --format= HEAD | head -c 12000 > "$LOGS/change.diff"
+node -e 'const fs = require("fs"); const d = fs.readFileSync(process.argv[1], "utf8");
+fetch("http://127.0.0.1:${port}/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ temperature: 0.2, max_tokens: 120, messages: [{ role: "user", content: "In two short, plain sentences for someone who does not program, say what this change does to the app (what they will see). No code, no file names.\\n\\n" + d }] }) })
+  .then((r) => r.json()).then((j) => { const t = String(j.choices[0].message.content || "").trim(); fs.writeFileSync(process.argv[2], t); if (t) console.log("\\n  In short: " + t); }).catch(() => {});' "$LOGS/change.diff" "$LOGS/summary.txt"
+` : ''}
+step waiting "The checks pass. It is asking in the Terminal whether to rebuild and reinstall him. $(cat "$LOGS/summary.txt" 2>/dev/null)"
 if ask "Rebuild and reinstall him now?"; then
+  step building "Rebuilding him with the change." 
   mkdir -p desktop/vendor/llama/darwin-arm64 && cp -R "$APP/Contents/Resources/llama/." desktop/vendor/llama/darwin-arm64/
   (cd desktop && node tools/build-info.mjs && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 >/dev/null) || fail "The build failed; he was not reinstalled."
   NEW="$(ls -d desktop/dist/mac-arm64/*.app | head -1)"
   osascript -e 'quit app "Reaper"' 2>/dev/null; sleep 2
-  mv "$APP" "$HOME/.Trash/Reaper-before-$BRANCH-$(date +%s).app" && ditto "$NEW" "$APP" && open "$APP" || fail "Could not put the new one in place."
-  say "Reinstalled. The one before is in the Trash, if you want him back as he was."
+  BEFORE="$HOME/.Trash/Reaper-before-$(basename "$BRANCH")-$(date +%s).app"
+  mv "$APP" "$BEFORE" && ditto "$NEW" "$APP" || fail "Could not put the new one in place."
+  STEP=reinstalled; status reinstalled "$BEFORE"
+  open "$APP"
+  say "Reinstalled. The one before is in the Trash, if you want him back as he was (or ask him to undo it)."
+else
+  STEP=kept; status kept "The checks passed; not reinstalled. The work is kept on $BRANCH."
 fi
 say "To keep this for good, merge $BRANCH. To drop it: git worktree remove '$WORK' && git branch -D $BRANCH"
 read -r -p "Press Return to close." _
@@ -253,10 +289,12 @@ export async function start({ request, engine = 'claude', claudeModel = 'haiku',
   const promptFile = path.join(dir, stamp + '.prompt.txt');
   const configFile = path.join(dir, 'opencode.json');
   const scriptFile = path.join(dir, stamp + '.command');
+  const statusFile = path.join(dir, stamp + '.status');
   fs.writeFileSync(promptFile, brief(text) + '\n');
+  fs.writeFileSync(statusFile, 'step=opening\nstarted=' + Math.floor(now / 1000) + '\nat=' + Math.floor(now / 1000) + '\nbranch=' + branch + '\nwork=' + work + '\nbase=' + info.commit + '\ndetail=Opening the Terminal.\n');
   fs.writeFileSync(configFile, JSON.stringify(opencodeConfig(port), null, 2));
   fs.writeFileSync(scriptFile, script({
-    engine, claudeModel, repo: info.repo, base: info.commit, branch, work, promptFile, configFile, appPath, port,
+    engine, claudeModel, repo: info.repo, base: info.commit, branch, work, promptFile, configFile, appPath, port, statusFile,
     server, model: path.join(dataDir, 'models', CODER.file)
   }), { mode: 0o755 });
   const opened = await open(scriptFile);
@@ -264,6 +302,129 @@ export async function start({ request, engine = 'claude', claudeModel = 'haiku',
     ? { ok: true, result: { opened: 'Terminal', engine: engine === 'local' ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[pickClaudeModel(claudeModel)], branch, folder: work,
       status: 'Started, not done: the work happens in the Terminal window now. Nothing has changed yet; the user watches it, it is checked, and they are offered a reinstall at the end.' } }
     : opened;
+}
+
+// --- The job, from the app: how it is going, cancelling it, undoing it ------------------
+
+// What each step means, for Speak.
+export const STEPS = {
+  opening: 'opening the Terminal', copying: 'making a fresh copy of his code', installing: 'fetching what he is built with (npm)',
+  waking: 'loading his coding mind', coding: 'the coding agent is making the change', checks: 'checking the work',
+  waiting: 'waiting for you in the Terminal', building: 'rebuilding him', reinstalled: 'done, and reinstalled',
+  kept: 'done: the checks passed, not reinstalled', failed: 'stopped: it failed', nothing: 'done: nothing was changed',
+  stopped: 'stopped: the Terminal was closed or the job cancelled', cancelled: 'cancelled'
+};
+const FINISHED = ['reinstalled', 'kept', 'failed', 'nothing', 'stopped', 'cancelled'];
+
+export function readStatus(file) {
+  try {
+    const out = {};
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      const i = line.indexOf('=');
+      if (i > 0) out[line.slice(0, i)] = line.slice(i + 1);
+    }
+    return out.step ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+// The newest job's status file, or null.
+export function latestJob(dataDir) {
+  const dir = path.join(dataDir, 'self-work');
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.status')); } catch { return null; }
+  if (!files.length) return null;
+  files.sort();
+  return path.join(dir, files[files.length - 1]);
+}
+
+const alive = (pid) => { try { return pid > 0 && process.kill(pid, 0); } catch { return false; } };
+const run = (cmd, args, opts = {}) => new Promise((resolve) => execFile(cmd, args, { timeout: 20000, ...opts }, (err, stdout) => resolve(err ? null : String(stdout))));
+
+// How the newest job is going: its step, how long it has run, what it has changed.
+export async function jobStatus(dataDir, now = Date.now()) {
+  const file = latestJob(dataDir);
+  const s = file && readStatus(file);
+  if (!s) return { ok: true, result: { job: 'none: he has not worked on himself yet' } };
+  let step = s.step;
+  // A job whose script is gone without saying so was closed.
+  if (!FINISHED.includes(step) && s.pid && !alive(Number(s.pid))) step = 'stopped';
+  const request = (() => { try { return fs.readFileSync(file.replace(/\.status$/, '.prompt.txt'), 'utf8').split('The user asked for this:\n')[1].split('\n')[0]; } catch { return null; } })();
+  const minutes = Math.max(0, Math.round((Math.floor(now / 1000) - Number(s.started || 0)) / 60));
+  const out = { request, step: STEPS[step] || step, finished: FINISHED.includes(step), minutes, branch: s.branch };
+  if (s.detail && step !== 'reinstalled') out.detail = s.detail;
+  if (s.work && fs.existsSync(s.work)) {
+    const changed = await run('git', ['-C', s.work, 'diff', '--stat', s.base || 'HEAD']);
+    out.changed = changed ? changed.trim().split('\n').map((l) => l.trim()).slice(-8) : [];
+    if (!out.changed.length) out.changed = 'nothing yet';
+  }
+  try { out.summary = fs.readFileSync(path.join(s.work + '.logs', 'summary.txt'), 'utf8').trim() || undefined; } catch { /* none */ }
+  if (step === 'reinstalled') out.canUndo = 'yes: the one before is in the Trash';
+  return { ok: true, result: out };
+}
+
+// Every process under a pid (children first), then the pid.
+async function tree(pid) {
+  const ps = await run('ps', ['-axo', 'pid=,ppid=']);
+  if (!ps) return [pid];
+  const kids = new Map();
+  for (const line of ps.trim().split('\n')) {
+    const [p, pp] = line.trim().split(/\s+/).map(Number);
+    if (!kids.has(pp)) kids.set(pp, []);
+    kids.get(pp).push(p);
+  }
+  const out = [];
+  const walk = (p) => { for (const k of kids.get(p) || []) walk(k); out.push(p); };
+  walk(pid);
+  return out;
+}
+
+// Remove a job's copy, its branch and its logs (the user's own checkout is not touched).
+async function clearAway(s, repo) {
+  if (s.work && fs.existsSync(s.work)) await run('git', ['-C', repo, 'worktree', 'remove', '--force', s.work]);
+  await run('git', ['-C', repo, 'worktree', 'prune']);
+  if (s.branch) await run('git', ['-C', repo, 'branch', '-D', s.branch]);
+  if (s.work) fs.rmSync(s.work + '.logs', { recursive: true, force: true });
+}
+
+// Cancel the newest job: stop it (agent, engine, checks), and throw its work away.
+export async function cancelJob(dataDir, repo) {
+  const file = latestJob(dataDir);
+  const s = file && readStatus(file);
+  if (!s) return { ok: false, error: 'There is no job to cancel.' };
+  if (s.step === 'reinstalled') return { ok: false, error: 'That job is done and he was reinstalled with it: undo it instead.' };
+  if (s.step === 'cancelled') return { ok: false, error: 'That job was cancelled already.' };
+  const pid = Number(s.pid);
+  if (alive(pid)) {
+    for (const p of await tree(pid)) { try { process.kill(p, 'SIGTERM'); } catch { /* gone */ } }
+  }
+  await new Promise((r) => setTimeout(r, 800));
+  await clearAway(s, repo);
+  fs.writeFileSync(file, Object.entries({ ...s, step: 'cancelled', detail: 'Cancelled from the app; its copy and branch are gone.' }).map(([k, v]) => k + '=' + v).join('\n') + '\n');
+  return { ok: true, result: { cancelled: s.branch, note: 'Stopped, and its copy and branch removed. Nothing of it was installed. The Terminal window can be closed.' } };
+}
+
+// Undo a job he was reinstalled with: the one before comes back from the Trash.
+// He is the app being replaced, so a small script does it after he quits.
+export async function undoJob(dataDir, repo, appPath, { quit, spawnDetached } = {}) {
+  const file = latestJob(dataDir);
+  const s = file && readStatus(file);
+  if (!s) return { ok: false, error: 'There is nothing to undo.' };
+  if (s.step !== 'reinstalled') {
+    return FINISHED.includes(s.step) || !alive(Number(s.pid))
+      ? { ok: false, error: 'The last job was not installed, so there is nothing to undo.' }
+      : { ok: false, error: 'The job is still running: cancel it instead.' };
+  }
+  const before = s.detail;
+  if (!before || !fs.existsSync(before)) return { ok: false, error: 'The one before is not in the Trash any more, so he cannot go back.' };
+  await clearAway(s, repo);
+  fs.writeFileSync(file, Object.entries({ ...s, step: 'cancelled', detail: 'Undone: the one before was put back.' }).map(([k, v]) => k + '=' + v).join('\n') + '\n');
+  const q2 = (x) => "'" + String(x).replace(/'/g, "'\\''") + "'";
+  const sh = 'sleep 2; mv ' + q2(appPath) + ' "$HOME/.Trash/Reaper-undone-$(date +%s).app" && mv ' + q2(before) + ' ' + q2(appPath) + ' && open ' + q2(appPath);
+  spawnDetached(sh);
+  setTimeout(quit, 1500);
+  return { ok: true, result: { undone: s.branch, note: 'He goes back to how he was: he closes, and the one before opens in a moment.' } };
 }
 
 function openInTerminal(file) {

@@ -79,6 +79,13 @@ function browserStandIn() {
       if (mode === 'act') { g.done.push(input); return { ok: true, result: { done: input.action } }; }
       return { ok: true, result: { pullRequests: [{ number: 7, title: 'A bone hound', branch: 'reaper/bone-hound' }] } };
     },
+    async selfWorkJob(action) {
+      const job = window.__companion.job || null;
+      (window.__companion.jobCalls ||= []).push(action);
+      if (action === 'status') return { ok: true, result: job || { job: 'none: he has not worked on himself yet' } };
+      if (!job) return { ok: false, error: 'There is no job to ' + action + '.' };
+      return { ok: true, result: action === 'cancel' ? { cancelled: job.branch } : { undone: job.branch } };
+    },
     async selfWork(input) { (window.__companion.selfWork ||= []).push(input); return { ok: true, result: { opened: 'Terminal', engine: input.engine === 'claude' ? 'Claude Code' : 'OpenCode on Qwen3-Coder 30B', branch: 'reaper/test' } }; },
     async spotify(input) { (window.__companion.spotify ||= []).push(input); return { ok: true, result: input.action === 'pause' ? { paused: true } : { playing: input.query ? input.query + ' by Someone' : 'A song by Someone' } }; },
     async openFile(file, reveal) { (window.__companion.opened ||= []).push((reveal ? 'show:' : 'file:') + file); return { ok: true, result: { opened: file } }; },

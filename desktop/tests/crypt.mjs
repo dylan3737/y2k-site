@@ -165,6 +165,13 @@ got = await heard('quicken', { ok: true, result: { woke: 4, souls: 10 } });
 check('"quicken" wakes the resting sprouts', got && got.action === 'quicken' && /4 sprouts wake/.test(got.reply), JSON.stringify(got));
 got = await heard('buy an heirloom', { ok: true, result: { heirlooms: 2, souls: 5 } });
 check('"buy an heirloom" is for the dragon', got && got.name === 'dragon' && got.action === 'heirloom' && /2 now/.test(got.reply), JSON.stringify(got));
+got = await heard("how's the job going?", { ok: true, result: { request: 'make the ghosts slower', step: 'checking the work', minutes: 7, changed: ['desktop/renderer/abilities.js | 2 +-'] } });
+check('"how\'s the job going?" asks after the job, even with a mind', got && got.name === 'my_work' && got.action === 'status' && /checking the work \(7 min\)/.test(got.reply) &&
+  /abilities\.js/.test(got.reply) && parseCommand("how's the job going?", new Date(), { withModel: true }), JSON.stringify(got));
+got = await heard('cancel the job', { ok: true, result: { cancelled: 'reaper/x' } });
+check('"cancel the job" cancels it', got && got.action === 'cancel' && /Cancelled/.test(got.reply), JSON.stringify(got));
+got = await heard('undo that change', { ok: false, error: 'The last job was not installed, so there is nothing to undo.' });
+check('"undo that change" undoes, and says why it cannot', got && got.action === 'undo' && /nothing to undo/.test(got.reply), JSON.stringify(got));
 got = await heard('summon', { ok: true, result: 'cast' });
 check('"summon" is still the ghost game', got && got.name === 'cast' && got.ability === 'summon');
 

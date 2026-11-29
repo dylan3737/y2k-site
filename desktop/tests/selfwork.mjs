@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import * as selfwork from '../selfwork.js';
 
 let failures = 0;
@@ -17,7 +17,8 @@ check('a branch name from the request', selfwork.slug('Make the ghosts slower!')
 const b = selfwork.brief('Give the lantern a blue flame');
 check('the brief says to search, then read small parts, never whole long files', /grep -n/.test(b) && /offset and limit/.test(b) &&
   /Never read a whole file/.test(b) && /function openRing/.test(b) && /git diff --stat/.test(b));
-check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) && /npm run test:quick/.test(b));
+check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) &&
+  /Do not run the test suites yourself/.test(b) && /already there/.test(b));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-self-'));
 const repo = path.join(tmp, "my repo's folder");
@@ -73,6 +74,66 @@ check('only the two engines', !out.ok);
 out = await selfwork.start({ request: 'x', engine: 'local', info: { commit: 'a', repo: path.join(tmp, 'gone') }, dataDir: tmp, server, open });
 check('a source folder that is gone is said so', !out.ok && /not there/.test(out.error));
 check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp, 'none.json')) === null);
+
+// --- The job, from the app: how it goes, cancelling it, undoing it ------------------------
+{
+  const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' }).toString().trim();
+  const repo = path.join(tmp, 'repo');
+  fs.mkdirSync(repo);
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'one');
+  const base = git('rev-parse', 'HEAD');
+  const data = path.join(tmp, 'jobs');
+  fs.mkdirSync(path.join(data, 'self-work'), { recursive: true });
+  check('with no job yet, the status says so', /none/.test((await selfwork.jobStatus(data)).result.job));
+  const work = path.join(tmp, 'work', 'reaper-ghosts-1');
+  const branch = 'reaper/ghosts-1';
+  git('worktree', 'add', '-q', '-b', branch, work, base);
+  fs.writeFileSync(path.join(work, 'a.txt'), 'two\n');
+  // A running job: a script with a child of its own (the agent).
+  const job = spawn('/bin/sh', ['-c', 'sleep 60 & wait'], { stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 300));
+  const at = Math.floor(Date.now() / 1000) - 180;
+  const statusFile = path.join(data, 'self-work', '202611291500.status');
+  fs.writeFileSync(path.join(data, 'self-work', '202611291500.prompt.txt'), 'x\nThe user asked for this:\nmake the ghosts slower\n\nmore');
+  fs.writeFileSync(statusFile, ['step=coding', 'started=' + at, 'at=' + at, 'pid=' + job.pid, 'branch=' + branch, 'work=' + work, 'base=' + base, 'detail=The coding agent is making the change.'].join('\n') + '\n');
+  let st = (await selfwork.jobStatus(data)).result;
+  check('how the job goes: its request, its step, how long, what it has changed', st.request === 'make the ghosts slower' && /coding agent/.test(st.step) &&
+    st.minutes === 3 && !st.finished && Array.isArray(st.changed) && st.changed.some((l) => /a\.txt/.test(l)), JSON.stringify(st));
+  check('undo is refused while it runs', /still running/.test((await selfwork.undoJob(data, repo, '/nowhere', {})).error));
+  const sleeper = Number(execFileSync('pgrep', ['-P', String(job.pid)]).toString().trim().split('\n')[0]);
+  const out = await selfwork.cancelJob(data, repo);
+  await new Promise((r) => setTimeout(r, 300));
+  const gone = (pid) => { try { process.kill(pid, 0); return false; } catch { return true; } };
+  check('cancelled: the job and its agent are stopped', out.ok && gone(job.pid) && gone(sleeper), JSON.stringify(out));
+  check('and its copy and branch are gone, the user\'s own checkout untouched', !fs.existsSync(work) && !git('branch', '--list', branch) &&
+    fs.readFileSync(path.join(repo, 'a.txt'), 'utf8') === 'one\n');
+  check('the status says cancelled', /cancelled/.test((await selfwork.jobStatus(data)).result.step));
+  check('it cannot be cancelled twice', !(await selfwork.cancelJob(data, repo)).ok);
+  // A job that closed without a word (the Terminal shut) reads as stopped.
+  fs.writeFileSync(path.join(data, 'self-work', '202611291600.status'), ['step=checks', 'started=' + at, 'pid=999999', 'branch=b', 'work=/none', 'base=' + base].join('\n') + '\n');
+  check('a job whose script is gone reads as stopped', /stopped/.test((await selfwork.jobStatus(data)).result.step));
+  // Reinstalled: undo puts the one before back, after he quits.
+  const before = path.join(tmp, 'Reaper-before.app');
+  fs.mkdirSync(before);
+  fs.writeFileSync(path.join(data, 'self-work', '202611291700.status'), ['step=reinstalled', 'started=' + at, 'pid=999999', 'branch=b2', 'work=/none', 'base=' + base, 'detail=' + before].join('\n') + '\n');
+  check('a reinstalled job says it can be undone, and cannot be cancelled', (await selfwork.jobStatus(data)).result.canUndo && /undo it/.test((await selfwork.cancelJob(data, repo)).error));
+  let script = null; let quit = false;
+  const undone = await selfwork.undoJob(data, repo, '/Applications/Reaper.app', { spawnDetached: (sh) => { script = sh; }, quit: () => { quit = true; } });
+  await new Promise((r) => setTimeout(r, 1700));
+  check('undone: the one before goes back in place, and he quits to let it', undone.ok && script.includes("mv '" + before + "' '/Applications/Reaper.app'") && script.includes('open') && quit, script);
+}
+
+{
+  const sh = selfwork.script({ engine: 'local', claudeModel: 'haiku', repo: '/r', base: 'b', branch: 'reaper/x-1', work: '/w', promptFile: '/p', configFile: '/c',
+    appPath: '/Applications/Reaper.app', port: 8791, statusFile: '/s/1.status', server: '/srv', model: '/m' });
+  check('the script reports each step for the app, and what it put in the Trash', ['step copying', 'step coding', 'step checks', 'step waiting', 'step building', 'status reinstalled "$BEFORE"', 'status stopped'].every((x) => sh.includes(x)) &&
+    sh.includes("STATUS='/s/1.status'"));
+  check('the quick checks run before the long page tests', sh.indexOf('test:quick') < sh.indexOf('node tests/desktop.mjs'));
+  check('and with the free engine, a plain summary of the change', sh.includes('summary.txt') && sh.includes('127.0.0.1:8791/v1/chat/completions'));
+}
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll self-work checks passed');
