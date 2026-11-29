@@ -407,6 +407,9 @@ body.is-capturing * { visibility: hidden !important; }
   --glow: rgba(216, 150, 255, 0.85);
 }
 @keyframes dragon-idle { to { background-position: calc(var(--sheet-w) * -1) 0; } }
+/* Its sheets: sitting, and flying (wings beating) while it travels or is carried. */
+.dragon { background-image: var(--idle); }
+.dragon.is-flying:not(.is-egg) { background-image: var(--fly); animation: dragon-idle 0.48s steps(4) infinite; }
 .dragon.is-ember { --glow: rgba(255, 140, 110, 0.85); }
 .dragon.is-frost { --glow: rgba(130, 220, 255, 0.85); }
 .dragon.is-shadow { --glow: rgba(216, 150, 255, 0.85); }

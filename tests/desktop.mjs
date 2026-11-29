@@ -645,7 +645,7 @@ try {
   await page.waitForTimeout(400);
   check('warm enough, it hatches', (await page.evaluate(() => window.__reaper.dragon.get().stage)) === 'hatchling' && !!(await page.$('.field .dragon.is-hatchling')),
     await page.evaluate(() => JSON.stringify(window.__reaper.dragon.get())));
-  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.png/.test(await page.$eval('.field .dragon', (n) => n.style.backgroundImage)));
+  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.png/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
   await page.evaluate(() => window.__reaper.dragon.open());
   await page.waitForTimeout(150);
   check('the card shows how hungry it is', /Hunger/.test(await page.textContent('#card')));
@@ -1008,6 +1008,24 @@ try {
     await kp.waitForTimeout(400);
     check('the knight calls a shade; caught, it is gone', shade && !(await kp.$('.shade:not(.is-caught)')));
     check('no errors in wraith fights', wp.errors.length === 0 && gp.errors.length === 0 && kp.errors.length === 0, wp.errors.concat(gp.errors, kp.errors).join('; '));
+  }
+
+  // Its wings beat while it flies.
+  {
+    const fp = await open({ wander: false, muted: true, crypt: { souls: 0, skeletons: 0, at: Date.now(),
+      dragon: { element: 'storm', stage: 2, xp: 400, bond: 60, energy: 100, lineage: 0, burstAt: Date.now(), at: Date.now(), caredAt: Date.now() } } });
+    await fp.evaluate(() => window.__reaper.dragon.setFinding(false));
+    // (It flies in from where it starts; on a slow machine that takes a while.)
+    await fp.waitForFunction(() => document.querySelector('.dragon') && !document.querySelector('.dragon.is-flying'), null, { timeout: 15000 }).catch(() => {});
+    const sheet = () => fp.$eval('.dragon', (n) => ({ flying: n.classList.contains('is-flying'), bg: getComputedStyle(n).backgroundImage }));
+    const sat = await sheet();
+    check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.png/.test(sat.bg), JSON.stringify(sat));
+    await fp.evaluate(() => window.__reaper.dragon.fireBurst(innerWidth - 120, 120));
+    const flew = await sheet();
+    check('flying across the screen, its wings beat (its flying sheet)', flew.flying && /dragon-drake-storm-fly\.png/.test(flew.bg), JSON.stringify(flew));
+    await fp.waitForFunction(() => !document.querySelector('.dragon.is-flying'), null, { timeout: 6000 }).catch(() => {});
+    check('and landed, it sits again', !(await sheet()).flying);
+    check('no errors with its wings', fp.errors.length === 0, fp.errors.join('; '));
   }
 
   // His Arts: souls spent on him, from his ring; and his robes.

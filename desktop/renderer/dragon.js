@@ -48,10 +48,24 @@ export function createDragon(ctx) {
   }
 
   // --- On screen -----------------------------------------------------------------
+  // Flying: its wings beat while it travels any distance (not a hop).
+  let flyingUntil = 0;
+  let landing = 0;
+  function fly(seconds) {
+    if (!node || now.stage === 'egg') return;
+    flyingUntil = Math.max(flyingUntil, performance.now() + seconds * 1000);
+    node.classList.add('is-flying');
+    clearTimeout(landing);
+    landing = setTimeout(() => { if (node && mode !== 'held') node.classList.remove('is-flying'); }, flyingUntil - performance.now() + 120);
+  }
+
   function place(seconds = 0) {
     const [w, h] = SIZE[now.stage];
+    const fromX = x, fromY = y;
     x = Math.max(4, Math.min(innerWidth - w - 4, x));
     y = Math.max(4, Math.min(innerHeight - h, y));
+    const from = node ? { x: parseFloat(node.style.left) || fromX, y: parseFloat(node.style.top) || fromY } : { x, y };
+    if (seconds >= 0.3 && Math.hypot(x - from.x, y - from.y) > 40) fly(seconds);
     node.style.transitionDuration = seconds.toFixed(2) + 's';
     node.style.left = Math.round(x) + 'px';
     node.style.top = Math.round(y) + 'px';
@@ -81,7 +95,10 @@ export function createDragon(ctx) {
       const [w, h] = SIZE[now.stage];
       node.style.width = w + 'px';
       node.style.height = h + 'px';
-      node.style.backgroundImage = "url('../assets/dragon-" + now.stage.replace('ancient', 'elder') + '-' + now.element + ".png')";
+      // Its sitting sheet, and (hatched) its flying one.
+      const art = '../assets/dragon-' + now.stage.replace('ancient', 'elder') + '-' + now.element;
+      node.style.setProperty('--idle', "url('" + art + ".png')");
+      node.style.setProperty('--fly', now.stage === 'egg' ? "url('" + art + ".png')" : "url('" + art + "-fly.png')");
       node.style.backgroundSize = (w * 4) + 'px ' + h + 'px';
       node.style.setProperty('--sheet-w', (w * 4) + 'px');
       node.className = 'dragon hit is-' + now.stage + ' is-' + now.element + (now.aura ? ' has-aura-' + now.aura : '');
@@ -114,7 +131,7 @@ export function createDragon(ctx) {
     if (now.stage === 'egg') return;
     held.moved = true;
     mode = 'held';
-    node.classList.add('is-held');
+    node.classList.add('is-held', 'is-flying');
     node.classList.remove('is-napping');
     x = e.clientX - held.offX;
     y = e.clientY - held.offY;
@@ -138,6 +155,7 @@ export function createDragon(ctx) {
       return petted(e);
     }
     node.classList.remove('is-held');
+    if (performance.now() > flyingUntil) node.classList.remove('is-flying');
     const snail = ctx.crypt.snailUnder(node.getBoundingClientRect());
     ctx.crypt.snailUnder(null);
     // Down to the ground, then back to following him a while later.
