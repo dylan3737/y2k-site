@@ -6,6 +6,7 @@ import {
   globalShortcut, nativeImage, desktopCapturer, shell, safeStorage, clipboard, systemPreferences
 } from 'electron';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE } from './oracle.js';
@@ -630,6 +631,23 @@ function wireIpc() {
       // The .app this is, to put the rebuilt one in its place.
       appPath: app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app'
     });
+  });
+  // How the job is going; cancelling or undoing it.
+  const sourceRepo = () => (selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')) || {}).repo || null;
+  const installed = () => (app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app');
+  ipcMain.handle('self-work-job', async (_e, action = 'status') => {
+    const dataDir = app.getPath('userData');
+    if (action === 'status') return selfwork.jobStatus(dataDir);
+    const repo = sourceRepo();
+    if (!repo) return { ok: false, error: 'I do not know where my source is.' };
+    if (action === 'cancel') return selfwork.cancelJob(dataDir, repo);
+    if (action === 'undo') {
+      return selfwork.undoJob(dataDir, repo, installed(), {
+        quit: () => app.quit(),
+        spawnDetached: (sh) => spawn('/bin/sh', ['-c', sh], { detached: true, stdio: 'ignore' }).unref()
+      });
+    }
+    return { ok: false, error: 'action must be status, cancel or undo' };
   });
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {

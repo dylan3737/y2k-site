@@ -28,6 +28,7 @@ export const HELP = [
   '• blades / wield the frost blade / buy the ember blade / altar / make an offering / quicken / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
   '• work on yourself: make the ghosts slower (or: work on yourself with Claude: …)',
+  '• how\'s the job going / cancel the job / undo that change',
   '• slash, shatter, glitch, vortex, burn, melt, soul rip, summon, hum, vanish'
 ].join('\n');
 
@@ -258,6 +259,26 @@ function remembering(text, original) {
   return null;
 }
 
+// The job working on himself: how it goes, cancel it, undo it. With a small
+// mind too (it can miss these), so it is exported for the oracle.
+export function jobCommand(text) {
+  const t = String(text || '').trim().toLowerCase().replace(/[!.?]+$/, '');
+  const action = /^(?:how(?:'|’)?s|how is|how are)\s+(?:the|your|that)\s+(?:job|work|change|coding)(?:\s+(?:going|coming along|doing))?$|^(?:is|are)\s+(?:the|your)\s+(?:job|work|change)\s+(?:done|finished|ready)(?:\s+yet)?$|^(?:job|work)\s+status$|^how(?:'|’)?s (?:the )?working on yourself going$/.test(t) ? 'status'
+    : /^(?:cancel|stop|abort|kill)\s+(?:the|your|that)\s+(?:job|work|change)$|^stop working on yourself$/.test(t) ? 'cancel'
+      : /^(?:undo|revert|roll back)\s+(?:the|your|that)\s+(?:last\s+)?(?:job|work|change)$|^put yourself back(?: how you were)?$/.test(t) ? 'undo' : null;
+  if (!action) return null;
+  return async ({ tool }) => {
+    const out = await tool('my_work', { action });
+    if (!out.ok) return out.error || 'I could not.';
+    const r = out.result;
+    if (action === 'cancel') return 'Cancelled. Its copy and branch are gone; nothing was installed.';
+    if (action === 'undo') return 'Undone. I close, and the one before opens in a moment.';
+    if (r.job) return 'There is no job: ' + r.job + '.';
+    const changed = Array.isArray(r.changed) ? '\n' + r.changed.slice(0, 4).join('\n') : '';
+    return (r.request ? '“' + r.request + '”: ' : '') + r.step + ' (' + r.minutes + ' min).' + (r.summary ? '\n' + r.summary : '') + changed;
+  };
+}
+
 // The computer and the web: open an app or a site, search, find a file. With
 // no mind to read a search, he opens it in the browser instead.
 const NOT_APPS = /^(the )?(crypt|speak|ring|hourglass|raven|menu|card)$/;
@@ -443,5 +464,5 @@ export function parseCommand(input, now = new Date(), { withModel = false } = {}
   if (!text) return null;
   if (!withModel && /^(help|commands|\?|what can you do\??)$/.test(text)) return async () => HELP;
   return reminder(original, now) || reminders(text) || timer(text) || tally(text) || cryptwork(text) ||
-    remembering(text, original) || clockwork(text, now) || (withModel ? null : reaching(text, original) || casting(text));
+    remembering(text, original) || clockwork(text, now) || jobCommand(text) || (withModel ? null : reaching(text, original) || casting(text));
 }

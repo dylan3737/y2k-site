@@ -1261,6 +1261,18 @@ try {
   outcome = await toolOut();
   check('declined, nothing opens', outcome && !outcome.ok && (await page.evaluate(() => window.__companion.selfWork.length)) === 1);
 
+  // How the job goes; cancelling it asks first.
+  await page.evaluate(() => { window.__companion.job = { request: 'make the ghosts slower', step: 'checking the work', minutes: 7, branch: 'reaper/x' }; });
+  await toolCall('my_work', { action: 'status' });
+  outcome = await toolOut();
+  check('Speak can tell how the job is going', outcome && outcome.ok && outcome.result.step === 'checking the work', JSON.stringify(outcome));
+  await toolCall('my_work', { action: 'cancel' });
+  await page.waitForTimeout(150);
+  check('cancelling the job asks first', (await page.textContent('.ask:not(.is-answered)')).includes('Cancel the job'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('declined, it goes on', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.jobCalls || []).includes('cancel'))));
+
   await toolCall('spotify', { action: 'play', query: 'Blue Monday' });
   outcome = await toolOut();
   check('Speak can play a song on Spotify, without asking', outcome && outcome.ok && outcome.result.playing.startsWith('Blue Monday') &&

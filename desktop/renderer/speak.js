@@ -31,6 +31,7 @@ const TOOL_LINES = {
     train: '✦ trains the dragon' + (i.kind ? ' to ' + i.kind : ''), ascend: '✦ the dragon ascends', perk: '✦ spends dragon scales', adopt: '✦ takes the dragon egg', wraith: '✦ the dragon calls a wraith', heirloom: '✦ buys an heirloom for the dragon', burst: '✦ the dragon gathers its breath' }[i.action] || '✦ the dragon'),
   github_read: (i) => '✦ looks at GitHub' + (i.what ? ': ' + String(i.what).replace('_', ' ') + (i.number ? ' #' + i.number : '') : ''),
   github_act: (i) => '✦ asks to ' + String(i.action || 'act').replace('_', ' ') + ' on GitHub',
+  my_work: (i) => ({ status: '✦ looks in on the job', cancel: '✦ asks to cancel the job', undo: '✦ asks to undo the change' }[i.action] || '✦ the job'),
   work_on_myself: (i) => '✦ asks to work on himself' + (i.engine === 'local' ? ', with his own coding mind' : ', with Claude'),
   spotify: (i) => ({ pause: '✦ pauses Spotify', next: '✦ skips the song', previous: '✦ goes back a song', now_playing: '✦ listens', volume: '✦ turns Spotify ' + (i.volume ?? '') }[i.action] ||
     '✦ plays ' + (typeof i.query === 'string' && i.query ? i.query : 'Spotify'))
