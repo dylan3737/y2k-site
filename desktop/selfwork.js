@@ -61,6 +61,8 @@ export function brief(request) {
     '- Make the edit as soon as you know enough. Do not re-read what you have already read.',
     '',
     'WHERE THINGS ARE (search for these names):',
+    '- The soul meter (the bar by his feet): <div class="soul"> in desktop/renderer/index.html, drawn by paintSoul in desktop/renderer/app.js (#soulFill), styled by .soul in style.css.',
+    '  The soul amount behind it (soul.get, soul.gain, soul.spend) is spent by the abilities: keep it.',
     '- The ring of abilities (the menu that opens on a click): desktop/renderer/app.js, function openRing, closeRing.',
     '- Every ability (name, cost, what it does): desktop/renderer/abilities.js, `const list = [`; Speak casts them by id (CASTABLE).',
     '- The page styles: desktop/renderer/style.css (search for the class name, e.g. .ring-btn).',
@@ -72,6 +74,9 @@ export function brief(request) {
     '',
     'FIRST, check whether what was asked for is already there (grep for it). If it is, change nothing: say what is already there and stop.',
     '',
+    'REMOVING something: take away only what the user sees (its markup, the lines that draw it, its styles). Keep the logic other code uses.',
+    'Before you delete a function or variable, grep for its name: if anything else uses it, keep it, and take out only the drawing.',
+    'Do not announce the next step and stop: call the edit tool. You are not finished until git diff --stat shows your change.',
     'Make the change with small, careful edits in the style of the code around them. If tests check what you changed, update them.',
     'Do not touch .github/ or anything outside this folder. Do not push.',
     'Do not run the test suites yourself (they take a long time): when you finish, the checks are run for you, and any failures handed back.',
@@ -193,7 +198,16 @@ SNAP0="$(snap)"
   done ) &
 WATCH=$!
 ` : ''}agent "$(cat "$PROMPT_FILE")"
-${local ? `kill $WATCH 2>/dev/null
+${local ? `# A small model often says what it will do and stops. Nudge the same session
+# twice to make the edit before calling the job empty.
+for nudge in 1 2; do
+  [ -f "$LOGS/stalled" ] && break
+  [ -n "$(git status --porcelain)" ] && break
+  say "It stopped without changing anything. Nudging it (try $nudge of 2)…"
+  step coding "It stopped without making the change; nudging it (try $nudge of 2)."
+  (cd "$WORK" && opencode run -c -m reaper/qwen3-coder "You have not changed any file yet: git diff --stat is empty. Do not describe what you will do: call the edit tool now. Make the smallest change that does what was asked, then run git diff --stat.")
+done
+kill $WATCH 2>/dev/null
 [ -f "$LOGS/stalled" ] && say "His coding mind got lost: nothing changed in $STALL_MIN minutes, so it was stopped."
 ` : ''}
 git add -A
@@ -224,9 +238,10 @@ for round in 1 2 3; do
   PASSED=0
   tail -n 25 "$LOGS/checks.log"
   [ $round = 3 ] && break
-  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
+${local ? `  say "The checks failed (round $round). Handing them back to his coding mind: it costs nothing."
+` : `  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
   ask "The checks fail. Hand them back to the agent to fix?" || break
-  step coding "The agent is fixing what the checks found (round $round)."
+`}  step coding "The agent is fixing what the checks found (round $round)."
   agent "The checks fail. Here is the end of their output; fix the cause, then run them again.
 $(tail -n 40 "$LOGS/checks.log")"
   git add -A

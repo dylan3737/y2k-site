@@ -20,6 +20,7 @@ check('the brief says to search, then read small parts, never whole long files',
 const trimmed = selfwork.opencodeConfig(8791);
 check('OpenCode keeps the tools a change needs, and drops the rest', trimmed.tools && trimmed.tools.webfetch === false && trimmed.tools.task === false &&
   !['read', 'edit', 'write', 'bash', 'grep', 'glob', 'list'].some((n) => n in trimmed.tools));
+check('the brief tells him to take away only what is seen, and to act', /take away only what the user sees/.test(b) && /call the edit tool/.test(b) && /soul meter/.test(b));
 check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) &&
   /Do not run the test suites yourself/.test(b) && /already there/.test(b));
 
@@ -51,6 +52,8 @@ for (const engine of ['local', 'claude']) {
   check(engine + ': the request is in its own file', prompt.includes(evil));
   check(engine + ': the right agent', engine === 'local' ? /opencode run -m reaper\/qwen3-coder "\$1"/.test(text) && !/--prompt/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
   check(engine + ': it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
+  check(engine + ': an empty run is nudged before it is given up on', engine === 'local' ? /opencode run -c -m reaper\/qwen3-coder/.test(text) && /try \$nudge of 2/.test(text) : !/opencode run -c/.test(text));
+  check(engine + ': failed checks go back to a free engine by themselves, and ask first for Claude', engine === 'local' ? /Handing them back to his coding mind/.test(text) && !/Hand them back to the agent to fix\?/.test(text) : /ask "The checks fail\. Hand them back/.test(text));
   check(engine + ': it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
 }
 // The model for a big job: Haiku unless another is chosen; nothing else gets into the script.
