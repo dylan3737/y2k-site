@@ -121,8 +121,32 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   fs.writeFileSync(path.join(work2, 'a.txt'), 'two\n');
   fs.writeFileSync(path.join(data, 'self-work', '202611291700.status'), ['step=coding', 'started=' + at, 'pid=999998', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
   const kept = (await selfwork.jobStatus(data)).result;
-  check('a stopped job with changes says they are kept, and what cancelling does', /stopped/.test(kept.step) && /still in/.test(kept.kept || '') && /throw them away/.test(kept.kept), JSON.stringify(kept));
-  fs.rmSync(path.join(data, 'self-work', '202611291700.status'));
+  check('a stopped job with changes says they are kept, and what cancelling does', /stopped/.test(kept.step) && /still in/.test(kept.kept || '') && /resume/.test(kept.kept) && /throw them away/.test(kept.kept), JSON.stringify(kept));
+  // Resume: the same copy and branch, its changes kept, in a new Terminal window.
+  fs.writeFileSync(path.join(data, 'self-work', '202611291700.prompt.txt'), 'x\nThe user asked for this:\nmake the ghosts slower\n\nmore');
+  const reopened = [];
+  const resumeOpts = { engine: 'local', info: { commit: base, repo }, server: path.join(tmp, 'llama-server'), appPath: '/Applications/Reaper.app',
+    open: async (f) => { reopened.push(f); return { ok: true }; }, now: Date.UTC(2026, 10, 29, 18, 0), workRoot: path.join(tmp, 'work') };
+  fs.writeFileSync(path.join(tmp, 'llama-server'), '');
+  const res = await selfwork.resumeJob(data, resumeOpts);
+  const rsh = reopened[0] ? fs.readFileSync(reopened[0], 'utf8') : '';
+  check('resume opens a new Terminal on the same copy and branch', res.ok && reopened.length === 1 && res.result.branch === 'reaper/stopped-1' && res.result.folder === work2, JSON.stringify(res));
+  check('resume: valid bash, no new copy, no reinstall of what is there', (() => { try { execFileSync('bash', ['-n', reopened[0]]); return true; } catch { return false; } })() &&
+    !/git worktree add/.test(rsh) && /Going back to his copy/.test(rsh) && /\[ ! -d node_modules \]/.test(rsh) && /ask "Rebuild and reinstall him now\?"/.test(rsh));
+  const rprompt = fs.readFileSync(reopened[0].replace(/\.command$/, '.prompt.txt'), 'utf8');
+  check('resume: the agent is told some of it is done, with the first request unchanged', /The user asked for this:\nmake the ghosts slower\n/.test(rprompt) && /STOPPED PART-WAY/.test(rprompt));
+  check('resume: the stall guard compares with how it began, not with a clean copy', /SNAP0=/.test(rsh) && !/\[ -n "\$\(git -C "\$WORK" status --porcelain\)" \]/.test(rsh));
+  check('resume: the new job reads as the newest, on the old branch', (await selfwork.jobStatus(data)).result.branch === 'reaper/stopped-1');
+  // Not a job to carry on: one that runs, or one that is finished.
+  const live = spawn('/bin/sh', ['-c', 'sleep 30'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=coding', 'started=' + at, 'pid=' + live.pid, 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  check('resume is refused while it runs', /still running/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  live.kill();
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=kept', 'started=' + at, 'pid=999999', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  check('resume is refused for a finished job', /not stopped part-way/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=stopped', 'started=' + at, 'pid=999999', 'branch=gone', 'work=/none', 'base=' + base].join('\n') + '\n');
+  check('resume is refused when its copy is gone', /copy is gone/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  for (const f of fs.readdirSync(path.join(data, 'self-work'))) if (/^2026112917|^2026112918|^20261129(17|18)/.test(f) || /^202611291[89]/.test(f)) fs.rmSync(path.join(data, 'self-work', f), { force: true });
   // Reinstalled: undo puts the one before back, after he quits.
   const before = path.join(tmp, 'Reaper-before.app');
   fs.mkdirSync(before);

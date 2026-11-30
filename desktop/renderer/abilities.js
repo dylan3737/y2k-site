@@ -1160,7 +1160,8 @@ export function createAbilities(ctx) {
       // The job working on himself: how it goes; cancelling or undoing it, asked first.
       case 'my_work': {
         const action = input.action;
-        if (!['status', 'cancel', 'undo'].includes(action)) return { ok: false, error: 'action must be status, cancel or undo' };
+        if (!['status', 'resume', 'cancel', 'undo'].includes(action)) return { ok: false, error: 'action must be status, resume, cancel or undo' };
+        if (action === 'resume' && !(await ctx.speak.ask('Carry on the job that stopped, from the changes so far? A Terminal window opens.'))) return { ok: false, error: 'The user said no.' };
         if (action === 'cancel' && !(await ctx.speak.ask('Cancel the job working on himself, and throw its work away?'))) return { ok: false, error: 'The user said no.' };
         if (action === 'undo' && !(await ctx.speak.ask('Undo the last change he made to himself? He closes and the one before opens.'))) return { ok: false, error: 'The user said no.' };
         return companion.selfWorkJob(action);

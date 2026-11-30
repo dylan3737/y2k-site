@@ -615,13 +615,12 @@ function wireIpc() {
   // Working on himself: a script in Terminal the user watches (selfwork.js).
   // Asked in the page first. The local coding mind needs the memory, so the
   // free mind is put to sleep first.
-  ipcMain.handle('self-work', (_e, input = {}) => {
+  const jobOptions = (input = {}) => {
     // The one asked for by name, or the one chosen in the tray (free, on this
     // computer, unless Claude Code was chosen there).
     const engine = input.engine === 'claude' || input.model ? 'claude' : input.engine === 'local' ? 'local' : state.selfEngine === 'claude' ? 'claude' : 'local';
     if (engine === 'local') freeMind.unload();
-    return selfwork.start({
-      request: input.request,
+    return {
       engine,
       // Named for this job, or the one chosen in the tray.
       claudeModel: selfwork.pickClaudeModel(input.model || state.bigJobModel),
@@ -630,14 +629,18 @@ function wireIpc() {
       server: process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here }),
       // The .app this is, to put the rebuilt one in its place.
       appPath: app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app'
-    });
-  });
+    };
+  };
+  ipcMain.handle('self-work', (_e, input = {}) => selfwork.start({ request: input.request, ...jobOptions(input) }));
   // How the job is going; cancelling or undoing it.
   const sourceRepo = () => (selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')) || {}).repo || null;
   const installed = () => (app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app');
   ipcMain.handle('self-work-job', async (_e, action = 'status') => {
     const dataDir = app.getPath('userData');
     if (action === 'status') return selfwork.jobStatus(dataDir);
+    if (action === 'resume') {
+      return selfwork.resumeJob(dataDir, jobOptions());
+    }
     const repo = sourceRepo();
     if (!repo) return { ok: false, error: 'I do not know where my source is.' };
     if (action === 'cancel') return selfwork.cancelJob(dataDir, repo);
@@ -647,7 +650,7 @@ function wireIpc() {
         spawnDetached: (sh) => spawn('/bin/sh', ['-c', sh], { detached: true, stdio: 'ignore' }).unref()
       });
     }
-    return { ok: false, error: 'action must be status, cancel or undo' };
+    return { ok: false, error: 'action must be status, resume, cancel or undo' };
   });
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {

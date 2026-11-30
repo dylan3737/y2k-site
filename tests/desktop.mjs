@@ -1272,6 +1272,12 @@ try {
   await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
   outcome = await toolOut();
   check('declined, it goes on', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.jobCalls || []).includes('cancel'))));
+  await toolCall('my_work', { action: 'resume' });
+  await page.waitForTimeout(150);
+  check('carrying on a stopped job asks first', (await page.textContent('.ask:not(.is-answered)')).includes('Carry on the job'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('declined, it does not resume', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.jobCalls || []).includes('resume'))));
 
   await toolCall('spotify', { action: 'play', query: 'Blue Monday' });
   outcome = await toolOut();

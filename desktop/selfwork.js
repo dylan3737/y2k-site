@@ -90,6 +90,7 @@ const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 // and the request itself is read from a file, never spliced into the script.
 export function script(o) {
   const { engine, repo, base, branch, work, promptFile, server, model, configFile, appPath, port } = o;
+  const resume = !!o.resume;
   const claudeModel = pickClaudeModel(o.claudeModel);
   const local = engine === 'local';
   return `#!/bin/bash
@@ -120,7 +121,15 @@ say "The reaper works on himself:"
 cat "$PROMPT_FILE" | sed -n '/^The user asked for this:$/,/^$/p' | sed '1d;$d'
 say "On branch $BRANCH, in $WORK. Your own checkout is left alone."
 
-step copying "Making a fresh copy of his code."
+${resume ? `step copying "Going back to his copy, with the changes so far."
+cd "$WORK" 2>/dev/null || fail "His copy is gone: $WORK"
+mkdir -p "$LOGS"; rm -f "$LOGS/stalled"
+say "Carrying on where it stopped. The changes so far are still there."
+if [ ! -d node_modules ] || [ ! -d desktop/node_modules ]; then
+  step installing "Fetching what he is built with (npm)."
+  npm ci --silent --no-audit --no-fund && (cd desktop && npm ci --silent --no-audit --no-fund) || fail "npm could not install his parts."
+fi
+` : `step copying "Making a fresh copy of his code."
 cd "$REPO" || fail "His source folder is gone: $REPO"
 git cat-file -e "$BASE^{commit}" 2>/dev/null || fail "The commit he was built from ($BASE) is not in $REPO."
 mkdir -p "$(dirname "$WORK")"
@@ -131,7 +140,7 @@ mkdir -p "$LOGS"
 step installing "Fetching what he is built with (npm)."
 say "Fetching what he is built with (npm)…"
 npm ci --silent --no-audit --no-fund && (cd desktop && npm ci --silent --no-audit --no-fund) || fail "npm could not install his parts."
-${local ? `
+`}${local ? `
 command -v opencode >/dev/null || {
   say "OpenCode, the coding agent for his own engine, is not installed."
   ask "Install it now with npm (npm install -g --allow-scripts=opencode-ai opencode-ai)?" && npm install -g --allow-scripts=opencode-ai opencode-ai || fail "Without OpenCode, try again with Claude."
@@ -175,9 +184,11 @@ step coding "The coding agent is making the change."
 ${local ? `# If his coding mind gets lost (nothing changed in STALL_MIN minutes), it is
 # stopped rather than left to go round in circles.
 STALL_MIN=20
+snap() { git -C "$WORK" status --porcelain; git -C "$WORK" diff | cksum; }
+SNAP0="$(snap)"
 ( t=0; while sleep 60; do
     t=$((t + 1))
-    [ -n "$(git -C "$WORK" status --porcelain)" ] && exit 0
+    [ "$(snap)" != "$SNAP0" ] && exit 0
     if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode run -m reaper/qwen3-coder"; exit 0; fi
   done ) &
 WATCH=$!
@@ -287,8 +298,15 @@ export function readBuildInfo(file) {
   }
 }
 
+// Added to the brief when a stopped job is carried on.
+const RESUME_NOTE = [
+  'THIS JOB WAS STOPPED PART-WAY AND IS BEING CARRIED ON. Some of the change may already be made, in this folder, not yet committed.',
+  'Run git diff first (git diff --stat, then read the parts that matter) to see what is done. Do not redo it and do not undo it:',
+  'finish what is missing, then stop.'
+].join('\n');
+
 // Write the script and its files, and open it in Terminal.
-export async function start({ request, engine = 'claude', claudeModel = 'haiku', info, dataDir, server, appPath, port = 8791, open = openInTerminal, now = Date.now(), workRoot = path.join(os.homedir(), 'ReaperWork') }) {
+export async function start({ request, engine = 'claude', claudeModel = 'haiku', info, dataDir, server, appPath, port = 8791, open = openInTerminal, now = Date.now(), workRoot = path.join(os.homedir(), 'ReaperWork'), resume = null }) {
   const text = String(request || '').trim().slice(0, 2000);
   if (!text) return { ok: false, error: 'request must say what to change' };
   if (!ENGINES.includes(engine)) return { ok: false, error: 'engine must be local or claude' };
@@ -298,19 +316,20 @@ export async function start({ request, engine = 'claude', claudeModel = 'haiku',
   if (engine === 'local' && (!server || !fs.existsSync(server))) return { ok: false, error: 'My engine is missing from this install.' };
 
   const stamp = new Date(now).toISOString().slice(0, 16).replace(/[-:T]/g, '');
-  const branch = 'reaper/' + slug(text) + '-' + stamp;
+  const branch = resume ? resume.branch : 'reaper/' + slug(text) + '-' + stamp;
   const dir = path.join(dataDir, 'self-work');
   fs.mkdirSync(dir, { recursive: true });
-  const work = path.join(workRoot, branch.replace('/', '-'));
+  const work = resume ? resume.work : path.join(workRoot, branch.replace('/', '-'));
+  const base = resume ? resume.base : info.commit;
   const promptFile = path.join(dir, stamp + '.prompt.txt');
   const configFile = path.join(dir, 'opencode.json');
   const scriptFile = path.join(dir, stamp + '.command');
   const statusFile = path.join(dir, stamp + '.status');
-  fs.writeFileSync(promptFile, brief(text) + '\n');
-  fs.writeFileSync(statusFile, 'step=opening\nstarted=' + Math.floor(now / 1000) + '\nat=' + Math.floor(now / 1000) + '\nbranch=' + branch + '\nwork=' + work + '\nbase=' + info.commit + '\ndetail=Opening the Terminal.\n');
+  fs.writeFileSync(promptFile, brief(text) + (resume ? '\n' + RESUME_NOTE + '\n' : '\n'));
+  fs.writeFileSync(statusFile, 'step=opening\nstarted=' + Math.floor(now / 1000) + '\nat=' + Math.floor(now / 1000) + '\nbranch=' + branch + '\nwork=' + work + '\nbase=' + base + '\ndetail=Opening the Terminal.\n');
   fs.writeFileSync(configFile, JSON.stringify(opencodeConfig(port), null, 2));
   fs.writeFileSync(scriptFile, script({
-    engine, claudeModel, repo: info.repo, base: info.commit, branch, work, promptFile, configFile, appPath, port, statusFile,
+    engine, claudeModel, repo: info.repo, base, branch, work, promptFile, resume: !!resume, configFile, appPath, port, statusFile,
     server, model: path.join(dataDir, 'models', CODER.file)
   }), { mode: 0o755 });
   const opened = await open(scriptFile);
@@ -321,6 +340,24 @@ export async function start({ request, engine = 'claude', claudeModel = 'haiku',
 }
 
 // --- The job, from the app: how it is going, cancelling it, undoing it ------------------
+
+// Carry on the newest job if it stopped part-way: the same copy and branch, with
+// the changes so far, in a new Terminal window.
+export async function resumeJob(dataDir, options) {
+  const file = latestJob(dataDir);
+  const s = file && readStatus(file);
+  if (!s) return { ok: false, error: 'There is no job to carry on.' };
+  const stopped = s.step === 'stopped' || (!FINISHED.includes(s.step) && s.pid && !alive(Number(s.pid)));
+  if (!stopped) {
+    return { ok: false, error: FINISHED.includes(s.step) ? 'That job is not stopped part-way (' + (STEPS[s.step] || s.step) + '), so there is nothing to carry on.' : 'That job is still running.' };
+  }
+  if (!s.work || !fs.existsSync(path.join(s.work, '.git'))) return { ok: false, error: 'Its copy is gone, so it cannot be carried on. It would have to start again.' };
+  const request = (() => { try { return fs.readFileSync(file.replace(/\.status$/, '.prompt.txt'), 'utf8').split('The user asked for this:\n')[1].split('\n\n')[0]; } catch { return null; } })();
+  if (!request) return { ok: false, error: 'Its request was lost, so it cannot be carried on.' };
+  const out = await start({ ...options, dataDir, request, resume: { branch: s.branch, work: s.work, base: s.base } });
+  if (out.ok) out.result.status = 'Carrying on in a new Terminal window, from the changes so far. Not done yet: the user watches it, it is checked, and they are offered a reinstall at the end.';
+  return out;
+}
 
 // What each step means, for Speak.
 export const STEPS = {
@@ -377,7 +414,7 @@ export async function jobStatus(dataDir, now = Date.now()) {
     if (!out.changed.length) out.changed = 'nothing yet';
     // A job that stopped part-way leaves its work in its copy. Say so, so it is not thrown away unknowingly.
     if ((step === 'stopped' || step === 'failed') && Array.isArray(out.changed)) {
-      out.kept = 'The changes so far are still in ' + s.work + ' on branch ' + s.branch + ', unchecked and not installed. Cancelling would throw them away.';
+      out.kept = 'The changes so far are still in ' + s.work + ' on branch ' + s.branch + ', unchecked and not installed. He can carry it on (resume), or cancelling would throw them away.';
     }
   }
   try { out.summary = fs.readFileSync(path.join(s.work + '.logs', 'summary.txt'), 'utf8').trim() || undefined; } catch { /* none */ }
