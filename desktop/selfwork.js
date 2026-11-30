@@ -231,8 +231,8 @@ fi
 
 for round in 1 2 3; do
   say "Checking his work: the quick checks first, then the page (about 15 minutes)…"
-  step checks "Round $round: lint and the quick checks, then the page tests (about 15 minutes)."
-  if (npm run lint --silent && (cd desktop && npm run test:quick --silent) && node tests/desktop.mjs) > "$LOGS/checks.log" 2>&1; then
+  step checks "Round $round: lint, does the page start, the quick checks, then the page tests (about 15 minutes)."
+  if (npm run lint --silent && node tests/boot.mjs && (cd desktop && npm run test:quick --silent) && node tests/desktop.mjs) > "$LOGS/checks.log" 2>&1; then
     PASSED=1; break
   fi
   PASSED=0

@@ -170,6 +170,7 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   check('the script reports each step for the app, and what it put in the Trash', ['step copying', 'step coding', 'step checks', 'step waiting', 'step building', 'status reinstalled "$BEFORE"', 'status stopped'].every((x) => sh.includes(x)) &&
     sh.includes("STATUS='/s/1.status'"));
   check('the quick checks run before the long page tests', sh.indexOf('test:quick') < sh.indexOf('node tests/desktop.mjs'));
+  check('and a page that will not start fails in seconds, before any of them', sh.indexOf('npm run lint') < sh.indexOf('node tests/boot.mjs') && sh.indexOf('node tests/boot.mjs') < sh.indexOf('test:quick'));
   check('and with the free engine, a plain summary of the change', sh.includes('summary.txt') && sh.includes('127.0.0.1:8791/v1/chat/completions'));
 }
 
