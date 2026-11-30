@@ -77,7 +77,9 @@ export function brief(request) {
     'REMOVING something: take away only what the user sees (its markup, the lines that draw it, its styles). Keep the logic other code uses.',
     'Before you delete a function or variable, grep for its name: if anything else uses it, keep it, and take out only the drawing.',
     'Do not announce the next step and stop: call the edit tool. You are not finished until git diff --stat shows your change.',
-    'Make the change with small, careful edits in the style of the code around them. If tests check what you changed, update them.',
+    'Make the change with small, careful edits in the style of the code around them.',
+    'FIX THE APP, NOT THE TEST. When the checks fail, the cause is almost always in the code you changed: read the error, find the line it names, fix that.',
+    'Edit a test only when the thing it checks was deliberately taken away. Never edit one just to make it pass, and never leave a file that does not parse.',
     'Do not touch .github/ or anything outside this folder. Do not push.',
     'Do not run the test suites yourself (they take a long time): when you finish, the checks are run for you, and any failures handed back.',
     'Before you say you are done, run git diff --stat: if it shows nothing, you have not made the change yet.'
