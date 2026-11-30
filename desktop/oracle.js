@@ -341,14 +341,14 @@ function resultContent(outcome) {
 // for his own things: "your …" or "yourself", after a verb that changes.
 export function selfChange(text) {
   const t = String(text || '').trim();
-  const asked = /^(?:(?:hey|ok|okay|reaper)[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|i want you to\s+|i'd like you to\s+|go\s+)?(?:please\s+)?((?:make|change|add|give|improve|fix|update|remove|redesign|rewrite|tweak|teach|turn|edit|recolou?r|let|work on)\b.+)$/i.exec(t);
+  const asked = /^(?:(?:hey|ok|okay|reaper)[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|i want you to\s+|i'd like you to\s+|go\s+)?(?:please\s+)?((?:make|change|add|give|improve|fix|update|remove|redesign|rewrite|tweak|teach|turn|edit|recolou?r|let|work on|hide|delete|drop|get rid of|move|shrink|enlarge|resize|rename|replace|swap|restyle)\b.+)$/i.exec(t);
   if (!asked) return null;
   const rest = asked[1].replace(/[?.!\s]+$/, '');
   // His own things by name, with no "your": "remove the soul meter", "make the ghosts bigger".
-  const part = /^(?:make|change|add|remove|fix|improve|update|redesign|rewrite|tweak|edit|recolou?r)\b.*\b(?:soul (?:meter|bar|count)|meter|ghosts?|dragon|garden|button|tray|menu|card|sprite|animation)\b/i.test(rest);
+  const part = /^(?:make|change|add|remove|fix|improve|update|redesign|rewrite|tweak|edit|recolou?r|hide|delete|drop|get rid of|move|shrink|enlarge|resize|rename|replace|swap|restyle)\b.*\b(?:soul (?:meter|bar|count)|meter|ghosts?|dragon|garden|button|tray|menu|card|sprite|animation)\b/i.test(rest);
   if (!part && !/\b(yourself|your)\b/i.test(rest)) return null;
   // Not a question about him, and not a thing for the user ("make me a list of your …").
-  if (/^(?:make|give|add|remind)\s+(?:me|us)\b/i.test(rest)) return null;
+  if (/^\S+(?:\s+(?:rid|of))*\s+(?:me|us)\b/i.test(rest)) return null;
   // Nor an everyday command: music off, his dragon fed, him let be.
   if (/^(?:turn\s+(?:on|off|up|down)|turn\s+(?:\S+\s+){1,3}(?:on|off|up|down)$|let\s+(?:me|us|it|him)\b|give\s+(?:your|the)\s+dragon\b)/i.test(rest)) return null;
   // "work on yourself: make the ghosts slower" -> the part after it.
