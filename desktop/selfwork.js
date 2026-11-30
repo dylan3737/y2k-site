@@ -159,7 +159,9 @@ for i in $(seq 1 300); do
   sleep 1
 done
 export OPENCODE_CONFIG=${q(configFile)}
-agent() { opencode "$WORK" -m reaper/qwen3-coder --prompt "$1"; }
+# Run, not the interactive view: it works on its own and ends when it is done,
+# so the job goes on to the checks without anyone having to quit it.
+agent() { (cd "$WORK" && opencode run -m reaper/qwen3-coder "$1"); }
 ` : `
 command -v claude >/dev/null || fail "Claude Code is not installed: see https://claude.com/claude-code"
 # Signed in with a Claude plan, Claude Code uses it: no charge by the token.
@@ -168,7 +170,7 @@ if grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null; then unset ANTHROP
 # The model chosen in the tray (Mind > Working on himself), or for this job. /model in Claude Code changes it mid-job.
 agent() { claude --model ${claudeModel} "$1"; }
 `}
-say "Handing over to ${local ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[claudeModel]}. Quit it when the work is done."
+say "Handing over to ${local ? 'OpenCode on ' + CODER.name + '. It works on its own and finishes by itself.' : 'Claude Code on ' + CLAUDE_MODELS[claudeModel] + '. Quit it when the work is done.'}"
 step coding "The coding agent is making the change."
 ${local ? `# If his coding mind gets lost (nothing changed in STALL_MIN minutes), it is
 # stopped rather than left to go round in circles.
@@ -176,7 +178,7 @@ STALL_MIN=20
 ( t=0; while sleep 60; do
     t=$((t + 1))
     [ -n "$(git -C "$WORK" status --porcelain)" ] && exit 0
-    if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode $WORK"; exit 0; fi
+    if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode run -m reaper/qwen3-coder"; exit 0; fi
   done ) &
 WATCH=$!
 ` : ''}agent "$(cat "$PROMPT_FILE")"

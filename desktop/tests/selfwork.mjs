@@ -46,7 +46,7 @@ for (const engine of ['local', 'claude']) {
   check(engine + ': it is executable', (fs.statSync(opened[0]).mode & 0o111) !== 0);
   const prompt = fs.readFileSync(text.match(/PROMPT_FILE='([^']+)'/)[1], 'utf8');
   check(engine + ': the request is in its own file', prompt.includes(evil));
-  check(engine + ': the right agent', engine === 'local' ? /opencode "\$WORK" -m reaper\/qwen3-coder/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
+  check(engine + ': the right agent', engine === 'local' ? /opencode run -m reaper\/qwen3-coder "\$1"/.test(text) && !/--prompt/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
   check(engine + ': it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
   check(engine + ': it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
 }
