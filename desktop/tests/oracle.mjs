@@ -230,6 +230,7 @@ try {
 // --- Working on himself, with a small mind -------------------------------------------
 {
   check('a plain request to change himself is known', selfChange('can you make your ghosts slower?') === 'make your ghosts slower' &&
+    selfChange('remove the soul meter') === 'remove the soul meter' && selfChange('Please make the ghosts bigger.') === 'make the ghosts bigger' &&
     selfChange('give yourself a hat') === 'give yourself a hat' && selfChange('work on yourself: make the ghosts slower') === 'make the ghosts slower');
   check('everyday things are not', ['turn off your music', 'turn your music off', 'what is your name', 'make me a list of your abilities',
     'give your dragon a snail', 'remind me to fix your code', 'work on yourself'].every((t) => selfChange(t) === null));
