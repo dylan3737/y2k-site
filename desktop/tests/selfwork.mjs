@@ -17,6 +17,9 @@ check('a branch name from the request', selfwork.slug('Make the ghosts slower!')
 const b = selfwork.brief('Give the lantern a blue flame');
 check('the brief says to search, then read small parts, never whole long files', /grep -n/.test(b) && /offset and limit/.test(b) &&
   /Never read a whole file/.test(b) && /function openRing/.test(b) && /git diff --stat/.test(b));
+const trimmed = selfwork.opencodeConfig(8791);
+check('OpenCode keeps the tools a change needs, and drops the rest', trimmed.tools && trimmed.tools.webfetch === false && trimmed.tools.task === false &&
+  !['read', 'edit', 'write', 'bash', 'grep', 'glob', 'list'].some((n) => n in trimmed.tools));
 check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) &&
   /Do not run the test suites yourself/.test(b) && /already there/.test(b));
 

@@ -270,6 +270,12 @@ read -r -p "Press Return to close." _
 `;
 }
 
+// Tools his coding mind never needs for a change to his own code. Each one is
+// described to the model on every request: switched off, the first prompt is
+// about 4,500 tokens instead of 10,900, which is about 20 seconds less before it
+// starts (measured on the M4 Pro, from a cold engine).
+export const UNUSED_TOOLS = ['webfetch', 'websearch', 'todowrite', 'todoread', 'task', 'patch', 'skill', 'question'];
+
 // OpenCode's settings: one provider, his own engine.
 export function opencodeConfig(port) {
   return {
@@ -283,6 +289,7 @@ export function opencodeConfig(port) {
       }
     },
     model: 'reaper/qwen3-coder',
+    tools: Object.fromEntries(UNUSED_TOOLS.map((t) => [t, false])),
     autoupdate: false,
     share: 'disabled'
   };
