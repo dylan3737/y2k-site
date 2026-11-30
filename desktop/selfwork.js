@@ -375,6 +375,10 @@ export async function jobStatus(dataDir, now = Date.now()) {
     const changed = await run('git', ['-C', s.work, 'diff', '--stat', s.base || 'HEAD']);
     out.changed = changed ? changed.trim().split('\n').map((l) => l.trim()).slice(-8) : [];
     if (!out.changed.length) out.changed = 'nothing yet';
+    // A job that stopped part-way leaves its work in its copy. Say so, so it is not thrown away unknowingly.
+    if ((step === 'stopped' || step === 'failed') && Array.isArray(out.changed)) {
+      out.kept = 'The changes so far are still in ' + s.work + ' on branch ' + s.branch + ', unchecked and not installed. Cancelling would throw them away.';
+    }
   }
   try { out.summary = fs.readFileSync(path.join(s.work + '.logs', 'summary.txt'), 'utf8').trim() || undefined; } catch { /* none */ }
   if (step === 'reinstalled') out.canUndo = 'yes: the one before is in the Trash';

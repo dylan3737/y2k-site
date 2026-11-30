@@ -115,6 +115,14 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   // A job that closed without a word (the Terminal shut) reads as stopped.
   fs.writeFileSync(path.join(data, 'self-work', '202611291600.status'), ['step=checks', 'started=' + at, 'pid=999999', 'branch=b', 'work=/none', 'base=' + base].join('\n') + '\n');
   check('a job whose script is gone reads as stopped', /stopped/.test((await selfwork.jobStatus(data)).result.step));
+  // A stopped job that had already changed files says its work is kept.
+  const work2 = path.join(tmp, 'stopped-copy');
+  git('worktree', 'add', '-b', 'reaper/stopped-1', work2, base);
+  fs.writeFileSync(path.join(work2, 'a.txt'), 'two\n');
+  fs.writeFileSync(path.join(data, 'self-work', '202611291700.status'), ['step=coding', 'started=' + at, 'pid=999998', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  const kept = (await selfwork.jobStatus(data)).result;
+  check('a stopped job with changes says they are kept, and what cancelling does', /stopped/.test(kept.step) && /still in/.test(kept.kept || '') && /throw them away/.test(kept.kept), JSON.stringify(kept));
+  fs.rmSync(path.join(data, 'self-work', '202611291700.status'));
   // Reinstalled: undo puts the one before back, after he quits.
   const before = path.join(tmp, 'Reaper-before.app');
   fs.mkdirSync(before);
