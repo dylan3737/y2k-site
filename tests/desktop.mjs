@@ -389,7 +389,7 @@ try {
   await page.evaluate(() => window.__companion.emit('speech', { type: 'error', code: 'free', message: 'My free mind would not wake.' }));
   await page.waitForTimeout(100);
   check('trouble with the free mind is shown', (await page.textContent('.log')).includes('would not wake'));
-  // Ollama, for those who run it, from the tray menu (Mind).
+  // Ollama, for those who run it, from the Speak card.
   await page.evaluate(() => window.__reaper.speak.close());
   await page.evaluate(async () => {
     const { companion } = await import('./bridge.js');

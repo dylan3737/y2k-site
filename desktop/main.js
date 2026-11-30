@@ -387,37 +387,6 @@ function rebuildMenu() {
       label: 'Screen access…',
       click: () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
     }] : []),
-    {
-      label: 'Mind',
-      submenu: [
-        { label: 'Free, on this computer', type: 'radio', checked: getBrain().kind === 'free', click: () => setBrain({ kind: 'free' }) },
-        { label: 'Claude (your API key)', type: 'radio', checked: getBrain().kind === 'claude', click: () => setBrain({ kind: 'claude' }) },
-        { label: 'Your own Ollama', type: 'radio', checked: getBrain().kind === 'ollama', click: () => setBrain({ kind: 'ollama' }) },
-        { label: 'None (plain commands)', type: 'radio', checked: getBrain().kind === 'offline', click: () => setBrain({ kind: 'offline' }) },
-        { type: 'separator' },
-        {
-          label: 'Working on himself',
-          submenu: [
-            { label: 'Free, on this computer (OpenCode)', type: 'radio', checked: state.selfEngine !== 'claude', click: () => { state.selfEngine = 'local'; writeState(); } },
-            { label: 'Claude Code (uses your Claude plan)', type: 'radio', checked: state.selfEngine === 'claude', click: () => { state.selfEngine = 'claude'; writeState(); } }
-          ]
-        },
-        {
-          label: 'Working on himself with Claude (model)',
-          submenu: Object.entries(selfwork.CLAUDE_MODELS).map(([id, name]) => ({
-            label: name, type: 'radio', checked: selfwork.pickClaudeModel(state.bigJobModel) === id,
-            click: () => { state.bigJobModel = id; writeState(); }
-          }))
-        },
-        ...(getBrain().kind === 'ollama' && localModels.length ? [
-          { type: 'separator' },
-          { label: 'Pick the model for me', type: 'radio', checked: !localModels.includes(state.localModel), click: () => setBrain({ model: null }) },
-          ...localModels.map((name) => ({
-            label: name, type: 'radio', checked: state.localModel === name, click: () => setBrain({ model: name })
-          }))
-        ] : [])
-      ]
-    },
     { type: 'separator' },
     {
       label: 'Wander', type: 'checkbox', checked: state.wander,
@@ -454,11 +423,6 @@ function rebuildMenu() {
       label: state.memories.length ? `Forget what he remembers (${state.memories.length})` : 'He remembers nothing',
       enabled: state.memories.length > 0,
       click: () => { state.memories = []; writeState(); rebuildMenu(); }
-    },
-    {
-      label: 'Forget API key', enabled: !!state.apiKey,
-      // A key in the environment still works after the saved one is gone.
-      click: () => { setKey(''); rebuildMenu(); send('settings', { hasKey: hasKey() }); }
     },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' }
@@ -616,13 +580,12 @@ function wireIpc() {
   // Asked in the page first. The local coding mind needs the memory, so the
   // free mind is put to sleep first.
   const jobOptions = (input = {}) => {
-    // The one asked for by name, or the one chosen in the tray (free, on this
-    // computer, unless Claude Code was chosen there).
-    const engine = input.engine === 'claude' || input.model ? 'claude' : input.engine === 'local' ? 'local' : state.selfEngine === 'claude' ? 'claude' : 'local';
+    // Free, on this computer, unless Claude Code is asked for by name.
+    const engine = input.engine === 'claude' || input.model ? 'claude' : 'local';
     if (engine === 'local') freeMind.unload();
     return {
       engine,
-      // Named for this job, or the one chosen in the tray.
+      // Named for this job.
       claudeModel: selfwork.pickClaudeModel(input.model || state.bigJobModel),
       info: selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')),
       dataDir: app.getPath('userData'),

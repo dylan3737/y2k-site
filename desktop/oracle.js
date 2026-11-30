@@ -261,7 +261,7 @@ const localTools = (canSee) => TOOL_DEFS
   .map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }));
 
 const ALONE = ' Until then, say "help" to see what I can do alone.';
-const NO_MIND = 'I have no mind to borrow for that. Say "help" to see what I can do alone, or give me one from the tray menu (Mind).';
+const NO_MIND = 'I have no mind to borrow for that. Say "help" to see what I can do alone, or give me one in the Speak card.';
 // Everything but Look: the free mind can't see pictures.
 export const FREE_TOOLS_EXCLUDE = ['look_at_screen'];
 

@@ -52,7 +52,6 @@ The first time he appears, he shows you around: a few steps at the top of the sc
 
 The tray icon has the same commands, plus:
 
-- **Mind:** whose mind Speak borrows: Claude, a local model, or none. See [Speak](#speak).
 - **Wander:** on or off.
 - **Talk on his own**
 - **Sounds:** turn his sounds on or off.
@@ -61,7 +60,6 @@ The tray icon has the same commands, plus:
 - **Hide**
 - **Open at login:** macOS and Windows only.
 - **Forget what he remembers**
-- **Forget API key**
 - **Quit**
 
 ## More than one monitor
@@ -272,7 +270,7 @@ The first prints the three over six weeks. The second prints a line a day for on
 
 ## Speak
 
-Speak can borrow one of four minds. Choose one in the card, or any time from **Mind** in the tray menu.
+Speak can borrow one of four minds. Choose one in the card. The free one is the default.
 
 | Mind | Cost | What you need | What he can do |
 |---|---|---|---|
@@ -314,7 +312,7 @@ The API is billed separately from a Claude Pro or Max subscription: it runs on p
 
 - The key is encrypted with your system keychain (Keychain on macOS, DPAPI on Windows, the Secret Service on Linux) and kept in the app's settings file. It never reaches the page.
 - If there's no keychain, which is common on Linux, the key isn't saved. Set `ANTHROPIC_API_KEY` in the environment before starting the app instead. A profile saved with `ant auth login` also works.
-- **Forget API key** in the tray menu removes the saved key.
+- To remove a saved key, delete `apiKey` from the settings file in the app's data folder.
 
 ### Your own Ollama
 
@@ -325,9 +323,9 @@ The API is billed separately from a Claude Pro or Max subscription: it runs on p
    ollama pull llama3.2
    ```
 
-3. Choose **Mind → Your own Ollama** in the tray menu.
+3. Choose **Your own Ollama** in the Speak card.
 
-He picks a model from the ones you have, preferring those that handle tools well. To choose yourself, pick one under **Mind** in the tray menu.
+He picks a model from the ones you have, preferring those that handle tools well. To choose yourself, pick one in the Speak card.
 
 - A local model is slower and less capable than Claude, and small ones sometimes misuse an ability or miss a request.
 - **Abilities** need a model that supports tools, and **Look** needs one that can also see pictures. If the model can't, he tells you and just talks.
@@ -403,7 +401,7 @@ Ask him to change himself in Speak, in your own words ("can you make your ghosts
 | Engine | When | What runs |
 |---|---|---|
 | **His own** (the default) | Unless you choose Claude Code | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. **Free**: nothing is billed and nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. Small, clear changes suit it best; it can lose track on big ones, and the checks stop a bad change from being installed. A job takes a few minutes. |
-| **Claude Code** | When chosen in the tray (**Mind → Working on himself → Claude Code**), or named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you choose otherwise: in the tray, **Mind → Working on himself with Claude**, for one job by naming it ("with Claude Opus"), or mid-job with `/model`. |
+| **Claude Code** | Only when named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you name another for the job ("with Claude Opus"), or change it mid-job with `/model`. |
 
 Ask him how it is going ("how's the job going?", "is it done?") and he says what step it is on, how long it has run, which files it has changed and, once the checks pass, what the change does in plain words. "Cancel the job" stops it and throws its copy and branch away; "undo that change", after he was reinstalled with it, puts the one before back from the Trash (he closes, and it opens). Both ask first.
 
