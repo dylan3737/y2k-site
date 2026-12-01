@@ -2,6 +2,7 @@
 // to run before the long page tests (tests/desktop.mjs, about 15 minutes). A
 // change that breaks the page's startup, such as removing an element the code
 // still draws into, fails here at once. Run with `npm run test:boot`.
+import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
@@ -15,6 +16,19 @@ function check(name, ok, detail = '') {
   if (!ok) failures++;
 }
 
+// Where an error happened, for whoever has to fix it: the first frame inside the
+// page's own files, as "desktop/renderer/app.js:128", with that line's text.
+function where(stack) {
+  for (const line of String(stack || '').split('\n')) {
+    const m = /\/y2k-site\/(desktop\/[^\s:)]+):(\d+):\d+/.exec(line);
+    if (!m) continue;
+    let text = '';
+    try { text = fs.readFileSync(m[1], 'utf8').split('\n')[Number(m[2]) - 1].trim().slice(0, 120); } catch { /* not found */ }
+    return ' [at ' + m[1] + ':' + m[2] + (text ? ': ' + text : '') + ']';
+  }
+  return '';
+}
+
 // A fresh page with the saved state given, and its errors collected.
 async function open(storage) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -25,7 +39,7 @@ async function open(storage) {
   }, storage);
   const page = await context.newPage();
   page.errors = [];
-  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.on('pageerror', (e) => page.errors.push(e.message + where(e.stack)));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 400) page.errors.push(r.status() + ' ' + r.url()); });
   await page.goto(URL_);

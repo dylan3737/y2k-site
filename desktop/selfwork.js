@@ -438,7 +438,9 @@ export async function jobStatus(dataDir, now = Date.now()) {
     if (!out.changed.length) out.changed = 'nothing yet';
     // A job that stopped part-way leaves its work in its copy. Say so, so it is not thrown away unknowingly.
     if ((step === 'stopped' || step === 'failed') && Array.isArray(out.changed)) {
-      out.kept = 'The changes so far are still in ' + s.work + ' on branch ' + s.branch + ', unchecked and not installed. He can carry it on (resume), or cancelling would throw them away.';
+      out.kept = step === 'stopped'
+        ? 'The changes so far are still in ' + s.work + ' on branch ' + s.branch + ', unchecked and not installed. He can carry it on (resume), or cancelling would throw them away.'
+        : 'The changes are still in ' + s.work + ' on branch ' + s.branch + '. The checks were run and still fail, so he was not reinstalled. It cannot be carried on; cancelling would throw the changes away.';
     }
   }
   try { out.summary = fs.readFileSync(path.join(s.work + '.logs', 'summary.txt'), 'utf8').trim() || undefined; } catch { /* none */ }

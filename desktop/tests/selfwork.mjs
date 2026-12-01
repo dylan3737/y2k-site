@@ -129,6 +129,11 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   fs.writeFileSync(path.join(data, 'self-work', '202611291700.status'), ['step=coding', 'started=' + at, 'pid=999998', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
   const kept = (await selfwork.jobStatus(data)).result;
   check('a stopped job with changes says they are kept, and what cancelling does', /stopped/.test(kept.step) && /still in/.test(kept.kept || '') && /resume/.test(kept.kept) && /throw them away/.test(kept.kept), JSON.stringify(kept));
+  // A job whose checks failed says so, and is not offered a resume.
+  fs.writeFileSync(path.join(data, 'self-work', '202611291710.status'), ['step=failed', 'started=' + at, 'pid=999997', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  const failedJob = (await selfwork.jobStatus(data)).result;
+  check('a failed job says its checks failed, and that it cannot be carried on', /still fail/.test(failedJob.kept || '') && /cannot be carried on/.test(failedJob.kept) && !/\(resume\)/.test(failedJob.kept), JSON.stringify(failedJob.kept));
+  fs.rmSync(path.join(data, 'self-work', '202611291710.status'));
   // Resume: the same copy and branch, its changes kept, in a new Terminal window.
   fs.writeFileSync(path.join(data, 'self-work', '202611291700.prompt.txt'), 'x\nThe user asked for this:\nmake the ghosts slower\n\nmore');
   const reopened = [];
