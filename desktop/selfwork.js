@@ -76,6 +76,7 @@ export function brief(request) {
     '',
     'REMOVING something: take away only what the user sees (its markup, the lines that draw it, its styles). Keep the logic other code uses.',
     'Before you delete a function or variable, grep for its name: if anything else uses it, keep it, and take out only the drawing.',
+    'To stop something being drawn, delete or guard only the line that touches it, never the function around it: a function that draws often does other things too (saving, locking, counting).',
     'Do not announce the next step and stop: call the edit tool. You are not finished until git diff --stat shows your change.',
     'Make the change with small, careful edits in the style of the code around them.',
     'FIX THE APP, NOT THE TEST. When the checks fail, the cause is almost always in the code you changed: read the error, find the line it names, fix that.',

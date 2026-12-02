@@ -20,6 +20,7 @@ check('the brief says to search, then read small parts, never whole long files',
 const trimmed = selfwork.opencodeConfig(8791);
 check('OpenCode keeps the tools a change needs, and drops the rest', trimmed.tools && trimmed.tools.webfetch === false && trimmed.tools.task === false &&
   !['read', 'edit', 'write', 'bash', 'grep', 'glob', 'list'].some((n) => n in trimmed.tools));
+check('the brief says to delete only the line that draws, not the function', /only the line that touches it, never the function around it/.test(b));
 check('the brief says to fix the app, not the test', /FIX THE APP, NOT THE TEST/.test(b) && /never leave a file that does not parse/i.test(b) && !/update them/.test(b));
 check('the brief tells him to take away only what is seen, and to act', /take away only what the user sees/.test(b) && /call the edit tool/.test(b) && /soul meter/.test(b));
 check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) &&
