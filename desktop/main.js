@@ -375,6 +375,57 @@ function trayImage() {
   return img;
 }
 
+// A focus timer's time left, beside his icon in the menu bar (macOS).
+let hourglassTimer = null;
+function updateTrayTitle(timeLeft) {
+  if (process.platform === 'darwin' && tray) tray.setTitle(timeLeft);
+}
+
+function clearTrayTitle() {
+  if (process.platform === 'darwin' && tray) tray.setTitle('');
+}
+
+function startHourglassTimer(ends) {
+  if (process.platform !== 'darwin') return;
+
+  if (hourglassTimer) {
+    clearInterval(hourglassTimer);
+  }
+
+  const now = Date.now();
+  const timeLeft = ends - now;
+  updateTrayTitle(formatTime(timeLeft));
+
+  hourglassTimer = setInterval(() => {
+    const now = Date.now();
+    const timeLeft = ends - now;
+    if (timeLeft <= 0) {
+      clearInterval(hourglassTimer);
+      hourglassTimer = null;
+      clearTrayTitle();
+    } else {
+      updateTrayTitle(formatTime(timeLeft));
+    }
+  }, 1000);
+}
+
+function stopHourglassTimer() {
+  if (process.platform !== 'darwin') return;
+
+  if (hourglassTimer) {
+    clearInterval(hourglassTimer);
+    hourglassTimer = null;
+  }
+  clearTrayTitle();
+}
+
+function formatTime(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+}
+
 function rebuildMenu() {
   const items = [
     { label: 'Come here', accelerator: COME_KEY, click: () => comeHere() },
@@ -504,7 +555,12 @@ function wireIpc() {
     if (Number.isFinite(patch.soul)) state.soul = Math.max(0, Math.min(100, patch.soul));
     if (Number.isFinite(patch.best)) state.best = Math.max(state.best, patch.best);
     if (Array.isArray(patch.ravens)) state.ravens = patch.ravens.slice(0, 50);
-    if ('hourglass' in patch) state.hourglass = patch.hourglass || null;
+    if ('hourglass' in patch) {
+      state.hourglass = patch.hourglass || null;
+      // The time left shows beside his icon in the menu bar (macOS only; the helpers check).
+      if (patch.hourglass && Number.isFinite(patch.hourglass.ends)) startHourglassTimer(patch.hourglass.ends);
+      else stopHourglassTimer();
+    }
     if (typeof patch.greeted === 'string') state.greeted = patch.greeted.slice(0, 20);
     if (patch.guided === true) state.guided = true;
     if (Array.isArray(patch.hiddenKinds)) state.hiddenKinds = patch.hiddenKinds.filter((k) => typeof k === 'string' && k.length < 20).slice(0, 20);
@@ -763,6 +819,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
 
     tray = new Tray(trayImage());
+    if (state.hourglass && state.hourglass.ends > Date.now()) startHourglassTimer(state.hourglass.ends);
     tray.setToolTip('Reaper');
     tray.on('click', () => comeHere());
     rebuildMenu();
