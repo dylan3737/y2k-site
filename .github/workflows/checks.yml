@@ -55,3 +55,46 @@ jobs:
           printf 'allowed_users=anybody\nneeds_root_rights=no\n' | sudo tee /etc/X11/Xwrapper.config
           tests/plp-desktop.sh node tests/roam.mjs
         working-directory: desktop
+
+  # The same app on Windows. Each test is its own step and runs even when an
+  # earlier one failed, so one run shows everything that does not work there.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: node tests/packaged.mjs
+        working-directory: desktop
+      - run: node tests/oracle.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/minds.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/crypt.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/reach.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/spotify.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/github.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/dragon.mjs
+        if: always()
+        working-directory: desktop
+      - run: node tests/launch.mjs
+        if: always()
+        working-directory: desktop
