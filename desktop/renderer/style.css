@@ -170,8 +170,9 @@ body.is-capturing * { visibility: hidden !important; }
   50% { transform: translate(4px, -4px); opacity: 0.6; }
 }
 
-/* Soul meter */
+/* Soul meter: kept in the page (it still counts), but not shown. */
 .soul {
+  display: none;
   width: 84px;
   height: 8px;
   margin: 2px auto 0;
