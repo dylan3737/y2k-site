@@ -1,5 +1,8 @@
 // Speak's reach (reach.js) in plain Node: the parsers on saved pages, the
 // address guard, and app names. Nothing here goes out to the web.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import * as reach from '../reach.js';
 
 let failures = 0;
@@ -70,8 +73,36 @@ const two = reach.matchApp('microsoft', list);
 check('two equally good matches are a question', !two.app && two.near.join() === 'Microsoft Word,Microsoft Excel', JSON.stringify(two));
 check('and nothing is nothing', !reach.matchApp('xyzzy', list).app && !reach.matchApp('', list).app);
 
+// Windows: the Start menu's shortcuts are the apps, opened with start.
+{
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-win-'));
+  const progs = path.join(base, 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  fs.mkdirSync(path.join(progs, 'Notepad++'), { recursive: true });
+  fs.writeFileSync(path.join(progs, 'Notepad++', 'Notepad++.lnk'), '');
+  fs.writeFileSync(path.join(progs, 'Notepad++', 'Uninstall Notepad++.lnk'), '');
+  fs.writeFileSync(path.join(progs, 'Google Chrome.lnk'), '');
+  const winApps = reach.windowsApps({ ProgramData: base });
+  check('Windows apps come from the Start menu, without uninstallers', winApps.map((a) => a.name).join() === 'Google Chrome,Notepad++', winApps.map((a) => a.name).join());
+  const calls = [];
+  const opened = await reach.openApp('chrome', { platform: 'win32', list: winApps, runner: async (cmd, args) => { calls.push([cmd, ...args]); return ''; } });
+  check('and one opens with start', opened.ok && opened.result.opened === 'Google Chrome' && calls[0][0] === 'cmd' && calls[0].includes('start'), JSON.stringify([opened, calls]));
+  const other = await reach.openApp('chrome', { platform: 'linux' });
+  check('other systems say so', !other.ok && /Windows/.test(other.error));
+  // Files: a walk, not Spotlight.
+  const home = path.join(base, 'home');
+  fs.mkdirSync(path.join(home, 'Documents'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'AppData'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.secret'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'Documents', 'taxes 2025.txt'), '');
+  fs.writeFileSync(path.join(home, 'AppData', 'taxes cache.txt'), '');
+  fs.writeFileSync(path.join(home, '.secret', 'taxes.txt'), '');
+  const found = await reach.findFiles('taxes', { platform: 'win32', root: home });
+  check('files are found by a walk, not in AppData or hidden folders', found.ok && found.result.files.length === 1 && /taxes 2025/.test(found.result.files[0].path), JSON.stringify(found));
+  fs.rmSync(base, { recursive: true, force: true });
+}
+
 // Paths: real and absolute only.
-check('a real path may be opened', reach.realPath('~') !== null && reach.realPath('/') === '/');
+check('a real path may be opened', reach.realPath('~') !== null && reach.realPath('/') === path.normalize('/'));
 check('a relative or missing one may not', reach.realPath('notes.txt') === null && reach.realPath('/no/such/thing') === null);
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll reach checks passed');
