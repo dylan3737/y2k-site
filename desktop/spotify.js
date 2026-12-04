@@ -221,10 +221,57 @@ function refused(error) {
   return 'Spotify did not answer: ' + error.slice(0, 160);
 }
 
+// Windows has no scripting for Spotify, so: its window title says what is
+// playing ("Artist - Song", or just "Spotify" when idle), the media keys do
+// pause, next and previous, and a spotify: link opens a search.
+const MEDIA_KEYS = { toggle: 0xB3, next: 0xB0, previous: 0xB1 };
+function powershell(script, ms = 8000) {
+  return new Promise((resolve) => {
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: ms, windowsHide: true }, (err, stdout, stderr) => {
+      if (err) resolve({ ok: false, error: String(stderr || err.message).trim() });
+      else resolve({ ok: true, out: String(stdout).trim() });
+    });
+  });
+}
+const pressKey = (code) => powershell('Add-Type -MemberDefinition \'[DllImport("user32.dll")] public static extern void keybd_event(byte b, byte s, uint f, int e);\' -Name K -Namespace W; ' +
+  '[W.K]::keybd_event(' + code + ',0,0,0); [W.K]::keybd_event(' + code + ',0,2,0)');
+const windowTitle = () => powershell('(Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1).MainWindowTitle');
+const nowPlayingWindows = async (title) => {
+  const out = await title();
+  return out.ok && out.out && !/^spotify(\s|$)/i.test(out.out) ? out.out.replace(/\s+-\s+/, ' by ').split(' by ').reverse().join(' by ') : null;
+};
+
+async function spotifyWindows(input, { key = pressKey, title = windowTitle, open = (uri) => powershell('Start-Process "' + uri + '"'), settle = 1500 } = {}) {
+  const action = String(input.action || 'play');
+  const playing = () => nowPlayingWindows(title);
+  if (action === 'now_playing') return { ok: true, result: { playing: await playing() || 'Nothing is playing.' } };
+  if (action === 'volume') return { ok: false, error: 'Spotify volume cannot be set from here on Windows. Use the volume mixer.' };
+  if (action === 'pause') {
+    if (await playing()) await key(MEDIA_KEYS.toggle);
+    return { ok: true, result: { paused: true } };
+  }
+  if (action === 'next' || action === 'previous') {
+    await key(MEDIA_KEYS[action]);
+    await wait(Math.min(settle, 700));
+    return { ok: true, result: { playing: await playing() } };
+  }
+  if (action !== 'play') return { ok: false, error: 'action must be play, pause, next, previous, now_playing or volume' };
+  const query = String(input.query || '').trim().slice(0, 200);
+  if (!query) {
+    if (!(await playing())) await key(MEDIA_KEYS.toggle);
+    await wait(Math.min(settle, 700));
+    return { ok: true, result: { playing: await playing() } };
+  }
+  const out = await open('spotify:search:' + encodeURIComponent(query));
+  return out.ok ? { ok: true, result: { opened: 'a search for "' + query + '" in Spotify', note: 'On Windows it opens the search; press play on the result.' } }
+    : { ok: false, error: 'Spotify did not open: ' + out.error.slice(0, 160) };
+}
+
 // action: play (with a query, or none to carry on), pause, next, previous,
 // now_playing or volume (0-100). `run` and `find` are for the tests.
-export async function spotify(input = {}, { platform = process.platform, run = osascript, find = search, lookup = shared, settle = 1500 } = {}) {
-  if (platform !== 'darwin') return { ok: false, error: 'Spotify control works on macOS for now.' };
+export async function spotify(input = {}, { platform = process.platform, run = osascript, find = search, lookup = shared, settle = 1500, win = {} } = {}) {
+  if (platform === 'win32') return spotifyWindows(input, { settle, ...win });
+  if (platform !== 'darwin') return { ok: false, error: 'Spotify control works on macOS and Windows.' };
   const action = String(input.action || 'play');
   const simple = { pause: 'pause', next: 'next track', previous: 'previous track' };
 

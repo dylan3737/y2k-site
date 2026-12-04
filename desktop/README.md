@@ -351,11 +351,11 @@ These need no model at all. Type them the way they are written here, or close to
 | `remember I like tea` | keeps a note |
 | `what do you remember` | lists his notes |
 | `forget tea` | drops the notes that mention "tea" (`forget everything` for all) |
-| `play Blue Monday by New Order`, `play the album Discovery`, `play my playlist Gym`, `start a radio for this song`, `play music`, `pause`, `next song`, `previous song`, `what's playing` | controls Spotify (macOS) |
-| `open Spotify`, `launch VS Code` | opens the app, after asking (macOS) |
+| `play Blue Monday by New Order`, `play the album Discovery`, `play my playlist Gym`, `start a radio for this song`, `play music`, `pause`, `next song`, `previous song`, `what's playing` | controls Spotify (macOS; on Windows pause, skip, what's playing, and a search that opens in Spotify) |
+| `open Spotify`, `launch VS Code` | opens the app, after asking (macOS and Windows) |
 | `go to youtube.com` | opens the site in your browser, after asking |
 | `search for pixel art` | opens the search in your browser, after asking |
-| `find resume` | lists matching files, after asking (macOS) |
+| `find resume` | lists matching files, after asking (macOS and Windows) |
 | `repos`, `prs`, `issues`, `did ci pass`, `notifications` | reads GitHub, with your `gh` login |
 | `work on yourself: make the ghosts slower`, `work on yourself with Claude: …` | works on himself in a Terminal you watch, after asking (macOS) |
 | `slash`, `shatter`, `glitch`, `vortex`, `burn`, `melt`, `soul rip`, `summon`, `hum`, `vanish` | casts it |
@@ -376,8 +376,8 @@ These need no model at all. Type them the way they are written here, or close to
 | "How's the garden?" / "Plant two moss sprites" / "Buy green thumbs" | **Garden**: counts your souls, workers, upgrades and milestones, raises workers, or buys an upgrade. He spends souls only when you ask. |
 | "What's the latest on…" / "Look up…" | **Web**: searches the web (DuckDuckGo, or Bing when DuckDuckGo turns him away; no key) and reads the pages it finds, then says where the answer came from |
 | "Open youtube.com" | **Browser**: opens a page in your browser, after asking |
-| "Open Spotify" / "Launch Notes" | **Apps**: opens an app by name, after asking (macOS) |
-| "Find my resume" / "Show it in Finder" | **Files**: finds files by name with Spotlight and opens or shows one, after asking each time (macOS) |
+| "Open Spotify" / "Launch Notes" | **Apps**: opens an app by name (from the Start menu on Windows), after asking (macOS and Windows) |
+| "Find my resume" / "Show it in Finder" | **Files**: finds files by name (Spotlight on macOS, a search of your home folder on Windows) and opens or shows one, after asking each time |
 | "Play Blue Monday" / "Play the album Discovery" / "Start a radio for this song" / "Skip" / "What's playing?" | **Spotify**: finds the song, album, artist or song radio and plays it in the Spotify app; pauses, skips, goes back, sets the volume, says what is playing (macOS). To find things it asks Apple's iTunes Search for the proper name, MusicBrainz for the Spotify link, and Spotify's public embed page for the track; none needs a key, and only playlists fall back to a web search. It can't play your **Liked Songs** or change the **output device**: Spotify only allows those through its online API, with you logged in (and Premium for devices). |
 | "Break my screen" / "Burn it" / "Do the ghost game" | **Abilities**: casts Slash, Shatter, Glitch, Vortex, Burn, Melt, Soul Rip, Summon, Hum or Vanish |
 
@@ -526,7 +526,7 @@ npm run dist:linux
 | `ollama.js` | The link to Ollama: finding its models and streaming a chat turn |
 | `offline.js` | The plain commands he follows with no model |
 | `reach.js` | Speak's reach: web search and page reading, opening apps, finding files, and the guard that keeps him to public addresses |
-| `spotify.js` | Spotify control through the app's own scripting on macOS |
+| `spotify.js` | Spotify control: the app's own scripting on macOS; media keys and the window title on Windows |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
 | `selfwork.js` | Working on himself: the Terminal script that runs a coding agent on a branch of its own |
 | `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |

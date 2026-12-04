@@ -375,18 +375,23 @@ function trayImage() {
   return img;
 }
 
-// A focus timer's time left, beside his icon in the menu bar (macOS).
+// A focus timer's time left: beside his icon in the menu bar (macOS), or in the
+// icon's tooltip (Windows has no room beside it).
 let hourglassTimer = null;
 function updateTrayTitle(timeLeft) {
-  if (process.platform === 'darwin' && tray) tray.setTitle(timeLeft);
+  if (!tray) return;
+  if (process.platform === 'darwin') tray.setTitle(timeLeft);
+  else if (process.platform === 'win32') tray.setToolTip('Reaper: ' + timeLeft + ' left');
 }
 
 function clearTrayTitle() {
-  if (process.platform === 'darwin' && tray) tray.setTitle('');
+  if (!tray) return;
+  if (process.platform === 'darwin') tray.setTitle('');
+  else if (process.platform === 'win32') tray.setToolTip('Reaper');
 }
 
 function startHourglassTimer(ends) {
-  if (process.platform !== 'darwin') return;
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return;
 
   if (hourglassTimer) {
     clearInterval(hourglassTimer);
@@ -410,7 +415,7 @@ function startHourglassTimer(ends) {
 }
 
 function stopHourglassTimer() {
-  if (process.platform !== 'darwin') return;
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return;
 
   if (hourglassTimer) {
     clearInterval(hourglassTimer);

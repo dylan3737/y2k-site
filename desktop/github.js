@@ -10,8 +10,9 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 
 // Apps opened from the Finder get a short PATH, so look where gh and git live.
-const GH_PLACES = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'];
-const GIT_PLACES = ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git'];
+const PF = process.env.ProgramFiles || 'C:\\Program Files';
+const GH_PLACES = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh', PF + '\\GitHub CLI\\gh.exe'];
+const GIT_PLACES = ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git', PF + '\\Git\\cmd\\git.exe'];
 const found = (places, name) => places.find((p) => fs.existsSync(p)) || name;
 
 export const READS = ['repos', 'overview', 'issues', 'prs', 'issue', 'pr', 'runs', 'run', 'notifications', 'my_branches'];
