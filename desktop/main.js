@@ -577,8 +577,8 @@ function wireIpc() {
   ipcMain.on('stat', (_e, { key, n, worth } = {}) => {
     if (!STAT_KEYS.includes(key) || !Number.isFinite(n)) return;
     today()[key] += n;
-    const { gained, reached } = crypt.deed(state.crypt, key, Number.isFinite(worth) ? worth : n);
-    if (gained) tendCrypt({ gained, reached });
+    const { gained, reached, streak } = crypt.deed(state.crypt, key, Number.isFinite(worth) ? worth : n);
+    if (gained) tendCrypt({ gained, reached, streak });
     writeState();
   });
 
