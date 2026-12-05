@@ -52,7 +52,6 @@ The first time he appears, he shows you around: a few steps at the top of the sc
 
 The tray icon has the same commands, plus:
 
-- **Mind:** whose mind Speak borrows: Claude, a local model, or none. See [Speak](#speak).
 - **Wander:** on or off.
 - **Talk on his own**
 - **Sounds:** turn his sounds on or off.
@@ -61,7 +60,6 @@ The tray icon has the same commands, plus:
 - **Hide**
 - **Open at login:** macOS and Windows only.
 - **Forget what he remembers**
-- **Forget API key**
 - **Quit**
 
 ## More than one monitor
@@ -97,7 +95,7 @@ When it's low, he fades.
 | **Melt** | 20 | The screen sags and drips downward like hot wax in uneven columns, then snaps back into shape. |
 | **Soul Rip** | 20 | The patch of screen at your cursor tears loose as a pale ghost, drifts over to him and is swallowed; the hole it left fills back in. |
 | **Summon** | 40 | The Gathering: every moss sprite in the [Garden](#the-garden) bursts into its ghosts at once, for one big hunt. Sometimes a **wraith** answers too. See [Reaping and the hunt](#reaping-and-the-hunt). |
-| **Hourglass** | 10 | A focus timer (5, 15, 25 or 50 minutes). Sand drains in a ring around him; hover over him to see the time left. When it runs out, a bell rings, you get a notification, and he offers a 5-minute break or another round. |
+| **Hourglass** | 10 | A focus timer (5, 15, 25 or 50 minutes). Sand drains in a ring around him; hover over him to see the time left. On a Mac the minutes and seconds left (12:34) also show beside his icon in the menu bar. When it runs out, a bell rings, you get a notification, and he offers a 5-minute break or another round. |
 | **Raven** | 5 | A reminder. When it's due, a raven flies in with your note, and you get a notification. Snooze it or mark it done. Reminders are kept if you quit and reopen the app. |
 | **Garden** | free | Your banked souls and your workers. See [The Garden](#the-garden). |
 | **Hum** | 5 | A slow minor music-box tune over a drone. Cast again to stop it. |
@@ -272,7 +270,7 @@ The first prints the three over six weeks. The second prints a line a day for on
 
 ## Speak
 
-Speak can borrow one of four minds. Choose one in the card, or any time from **Mind** in the tray menu.
+Speak can borrow one of four minds. Choose one in the card. The free one is the default.
 
 | Mind | Cost | What you need | What he can do |
 |---|---|---|---|
@@ -314,7 +312,7 @@ The API is billed separately from a Claude Pro or Max subscription: it runs on p
 
 - The key is encrypted with your system keychain (Keychain on macOS, DPAPI on Windows, the Secret Service on Linux) and kept in the app's settings file. It never reaches the page.
 - If there's no keychain, which is common on Linux, the key isn't saved. Set `ANTHROPIC_API_KEY` in the environment before starting the app instead. A profile saved with `ant auth login` also works.
-- **Forget API key** in the tray menu removes the saved key.
+- To remove a saved key, delete `apiKey` from the settings file in the app's data folder.
 
 ### Your own Ollama
 
@@ -325,9 +323,9 @@ The API is billed separately from a Claude Pro or Max subscription: it runs on p
    ollama pull llama3.2
    ```
 
-3. Choose **Mind → Your own Ollama** in the tray menu.
+3. Choose **Your own Ollama** in the Speak card.
 
-He picks a model from the ones you have, preferring those that handle tools well. To choose yourself, pick one under **Mind** in the tray menu.
+He picks a model from the ones you have, preferring those that handle tools well. To choose yourself, pick one in the Speak card.
 
 - A local model is slower and less capable than Claude, and small ones sometimes misuse an ability or miss a request.
 - **Abilities** need a model that supports tools, and **Look** needs one that can also see pictures. If the model can't, he tells you and just talks.
@@ -403,15 +401,17 @@ Ask him to change himself in Speak, in your own words ("can you make your ghosts
 | Engine | When | What runs |
 |---|---|---|
 | **His own** (the default) | Unless you choose Claude Code | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. **Free**: nothing is billed and nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. Small, clear changes suit it best; it can lose track on big ones, and the checks stop a bad change from being installed. A job takes a few minutes. |
-| **Claude Code** | When chosen in the tray (**Mind → Working on himself → Claude Code**), or named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you choose otherwise: in the tray, **Mind → Working on himself with Claude**, for one job by naming it ("with Claude Opus"), or mid-job with `/model`. |
+| **Claude Code** | Only when named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you name another for the job ("with Claude Opus"), or change it mid-job with `/model`. |
 
 Ask him how it is going ("how's the job going?", "is it done?") and he says what step it is on, how long it has run, which files it has changed and, once the checks pass, what the change does in plain words. "Cancel the job" stops it and throws its copy and branch away; "undo that change", after he was reinstalled with it, puts the one before back from the Trash (he closes, and it opens). Both ask first.
+
+If the Terminal is closed part-way, the job reads as stopped, and his answer says its changes are still in their copy. "Carry on" (asks first) opens a new Terminal on the same copy and branch, tells the agent some of it is already done, and goes on to the checks. A job whose checks failed cannot be carried on; its changes are kept on their branch.
 
 The script in that window:
 
 1. Makes a fresh copy of his code on a branch of its own (`reaper/<what you asked>-<time>`, in `~/ReaperWork/`), from the exact commit this app was built from. Your own checkout is never touched.
 2. Hands your request to the agent. You see and approve its work the way that agent always asks. It is told to look first whether what you asked for is already there, and to leave the checks to the script.
-3. Runs the checks, the quick ones first, then the page tests (about 15 minutes). If they fail, it offers to hand the failures back to the agent (up to three rounds). With the free engine, his coding mind then sums up the change in two plain sentences.
+3. Runs the checks: lint, a page-start check (11 seconds: the page loads, his ring opens, and nothing throws, with the file and line when it does), the quick ones, then the page tests (about 15 minutes). If they fail, the failures go back to the agent (up to three rounds): by themselves with the free engine, and after asking with Claude. If the free engine ends without having changed anything, it is nudged twice before Claude Code is offered. With the free engine, his coding mind then sums up the change in two plain sentences.
 4. Commits the work on that branch, and only if the checks pass, asks whether to rebuild and reinstall him. The app it replaces goes to the Trash, so you can have him back as he was.
 
 Nothing is pushed. To keep a change for good, merge its branch.
@@ -579,4 +579,4 @@ Last, `npm test` runs `tests/launch.mjs`, which starts the real app and checks t
 
 On Linux without a display, run it under `xvfb-run -a npm test`.
 
-From the repo root, `npm run test:desktop` checks the page itself in a headless browser.
+From the repo root, `npm run test:desktop` checks the page itself in a headless browser (about 15 minutes), and `npm run test:boot` checks only that it starts and runs without errors (about 11 seconds).

@@ -230,9 +230,10 @@ try {
 // --- Working on himself, with a small mind -------------------------------------------
 {
   check('a plain request to change himself is known', selfChange('can you make your ghosts slower?') === 'make your ghosts slower' &&
+    selfChange('remove the soul meter') === 'remove the soul meter' && selfChange('hide the soul meter') === 'hide the soul meter' && selfChange('Can you get rid of the dragon?') === 'get rid of the dragon' && selfChange('move your ring to the left') === 'move your ring to the left' && selfChange('Please make the ghosts bigger.') === 'make the ghosts bigger' &&
     selfChange('give yourself a hat') === 'give yourself a hat' && selfChange('work on yourself: make the ghosts slower') === 'make the ghosts slower');
   check('everyday things are not', ['turn off your music', 'turn your music off', 'what is your name', 'make me a list of your abilities',
-    'give your dragon a snail', 'remind me to fix your code', 'work on yourself'].every((t) => selfChange(t) === null));
+    'drop me a note about the dragon', 'give your dragon a snail', 'remind me to fix your code', 'work on yourself'].every((t) => selfChange(t) === null));
   const calls = [];
   const sleepy = { status: () => ({ installed: true }), reset() {}, chat: () => { throw new Error('the model was asked'); } };
   const o = createOracle({ getKey: () => null, getBrain: () => ({ kind: 'free', model: null }), freeMind: sleepy, memory: { list: () => [] },

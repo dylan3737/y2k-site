@@ -17,6 +17,12 @@ check('a branch name from the request', selfwork.slug('Make the ghosts slower!')
 const b = selfwork.brief('Give the lantern a blue flame');
 check('the brief says to search, then read small parts, never whole long files', /grep -n/.test(b) && /offset and limit/.test(b) &&
   /Never read a whole file/.test(b) && /function openRing/.test(b) && /git diff --stat/.test(b));
+const trimmed = selfwork.opencodeConfig(8791);
+check('OpenCode keeps the tools a change needs, and drops the rest', trimmed.tools && trimmed.tools.webfetch === false && trimmed.tools.task === false &&
+  !['read', 'edit', 'write', 'bash', 'grep', 'glob', 'list'].some((n) => n in trimmed.tools));
+check('the brief says to delete only the line that draws, not the function', /only the line that touches it, never the function around it/.test(b));
+check('the brief says to fix the app, not the test', /FIX THE APP, NOT THE TEST/.test(b) && /never leave a file that does not parse/i.test(b) && !/update them/.test(b));
+check('the brief tells him to take away only what is seen, and to act', /take away only what the user sees/.test(b) && /call the edit tool/.test(b) && /soul meter/.test(b));
 check('the brief carries the request, and the rules', b.includes('The user asked for this:\nGive the lantern a blue flame\n') && /Do not push/.test(b) &&
   /Do not run the test suites yourself/.test(b) && /already there/.test(b));
 
@@ -46,8 +52,10 @@ for (const engine of ['local', 'claude']) {
   check(engine + ': it is executable', (fs.statSync(opened[0]).mode & 0o111) !== 0);
   const prompt = fs.readFileSync(text.match(/PROMPT_FILE='([^']+)'/)[1], 'utf8');
   check(engine + ': the request is in its own file', prompt.includes(evil));
-  check(engine + ': the right agent', engine === 'local' ? /opencode "\$WORK" -m reaper\/qwen3-coder/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
+  check(engine + ': the right agent', engine === 'local' ? /opencode run -m reaper\/qwen3-coder "\$1"/.test(text) && !/--prompt/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
   check(engine + ': it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
+  check(engine + ': an empty run is nudged before it is given up on', engine === 'local' ? /opencode run -c -m reaper\/qwen3-coder/.test(text) && /try \$nudge of 2/.test(text) : !/opencode run -c/.test(text));
+  check(engine + ': failed checks go back to a free engine by themselves, and ask first for Claude', engine === 'local' ? /Handing them back to his coding mind/.test(text) && !/Hand them back to the agent to fix\?/.test(text) : /ask "The checks fail\. Hand them back/.test(text));
   check(engine + ': it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
 }
 // The model for a big job: Haiku unless another is chosen; nothing else gets into the script.
@@ -115,6 +123,43 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   // A job that closed without a word (the Terminal shut) reads as stopped.
   fs.writeFileSync(path.join(data, 'self-work', '202611291600.status'), ['step=checks', 'started=' + at, 'pid=999999', 'branch=b', 'work=/none', 'base=' + base].join('\n') + '\n');
   check('a job whose script is gone reads as stopped', /stopped/.test((await selfwork.jobStatus(data)).result.step));
+  // A stopped job that had already changed files says its work is kept.
+  const work2 = path.join(tmp, 'stopped-copy');
+  git('worktree', 'add', '-b', 'reaper/stopped-1', work2, base);
+  fs.writeFileSync(path.join(work2, 'a.txt'), 'two\n');
+  fs.writeFileSync(path.join(data, 'self-work', '202611291700.status'), ['step=coding', 'started=' + at, 'pid=999998', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  const kept = (await selfwork.jobStatus(data)).result;
+  check('a stopped job with changes says they are kept, and what cancelling does', /stopped/.test(kept.step) && /still in/.test(kept.kept || '') && /resume/.test(kept.kept) && /throw them away/.test(kept.kept), JSON.stringify(kept));
+  // A job whose checks failed says so, and is not offered a resume.
+  fs.writeFileSync(path.join(data, 'self-work', '202611291710.status'), ['step=failed', 'started=' + at, 'pid=999997', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  const failedJob = (await selfwork.jobStatus(data)).result;
+  check('a failed job says its checks failed, and that it cannot be carried on', /still fail/.test(failedJob.kept || '') && /cannot be carried on/.test(failedJob.kept) && !/\(resume\)/.test(failedJob.kept), JSON.stringify(failedJob.kept));
+  fs.rmSync(path.join(data, 'self-work', '202611291710.status'));
+  // Resume: the same copy and branch, its changes kept, in a new Terminal window.
+  fs.writeFileSync(path.join(data, 'self-work', '202611291700.prompt.txt'), 'x\nThe user asked for this:\nmake the ghosts slower\n\nmore');
+  const reopened = [];
+  const resumeOpts = { engine: 'local', info: { commit: base, repo }, server: path.join(tmp, 'llama-server'), appPath: '/Applications/Reaper.app',
+    open: async (f) => { reopened.push(f); return { ok: true }; }, now: Date.UTC(2026, 10, 29, 18, 0), workRoot: path.join(tmp, 'work') };
+  fs.writeFileSync(path.join(tmp, 'llama-server'), '');
+  const res = await selfwork.resumeJob(data, resumeOpts);
+  const rsh = reopened[0] ? fs.readFileSync(reopened[0], 'utf8') : '';
+  check('resume opens a new Terminal on the same copy and branch', res.ok && reopened.length === 1 && res.result.branch === 'reaper/stopped-1' && res.result.folder === work2, JSON.stringify(res));
+  check('resume: valid bash, no new copy, no reinstall of what is there', (() => { try { execFileSync('bash', ['-n', reopened[0]]); return true; } catch { return false; } })() &&
+    !/git worktree add/.test(rsh) && /Going back to his copy/.test(rsh) && /\[ ! -d node_modules \]/.test(rsh) && /ask "Rebuild and reinstall him now\?"/.test(rsh));
+  const rprompt = fs.readFileSync(reopened[0].replace(/\.command$/, '.prompt.txt'), 'utf8');
+  check('resume: the agent is told some of it is done, with the first request unchanged', /The user asked for this:\nmake the ghosts slower\n/.test(rprompt) && /STOPPED PART-WAY/.test(rprompt));
+  check('resume: the stall guard compares with how it began, not with a clean copy', /SNAP0=/.test(rsh) && !/\[ -n "\$\(git -C "\$WORK" status --porcelain\)" \]/.test(rsh));
+  check('resume: the new job reads as the newest, on the old branch', (await selfwork.jobStatus(data)).result.branch === 'reaper/stopped-1');
+  // Not a job to carry on: one that runs, or one that is finished.
+  const live = spawn('/bin/sh', ['-c', 'sleep 30'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=coding', 'started=' + at, 'pid=' + live.pid, 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  check('resume is refused while it runs', /still running/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  live.kill();
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=kept', 'started=' + at, 'pid=999999', 'branch=reaper/stopped-1', 'work=' + work2, 'base=' + base].join('\n') + '\n');
+  check('resume is refused for a finished job', /not stopped part-way/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  fs.writeFileSync(path.join(data, 'self-work', '202611291800.status'), ['step=stopped', 'started=' + at, 'pid=999999', 'branch=gone', 'work=/none', 'base=' + base].join('\n') + '\n');
+  check('resume is refused when its copy is gone', /copy is gone/.test((await selfwork.resumeJob(data, resumeOpts)).error));
+  for (const f of fs.readdirSync(path.join(data, 'self-work'))) if (/^2026112917|^2026112918|^20261129(17|18)/.test(f) || /^202611291[89]/.test(f)) fs.rmSync(path.join(data, 'self-work', f), { force: true });
   // Reinstalled: undo puts the one before back, after he quits.
   const before = path.join(tmp, 'Reaper-before.app');
   fs.mkdirSync(before);
@@ -132,6 +177,7 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   check('the script reports each step for the app, and what it put in the Trash', ['step copying', 'step coding', 'step checks', 'step waiting', 'step building', 'status reinstalled "$BEFORE"', 'status stopped'].every((x) => sh.includes(x)) &&
     sh.includes("STATUS='/s/1.status'"));
   check('the quick checks run before the long page tests', sh.indexOf('test:quick') < sh.indexOf('node tests/desktop.mjs'));
+  check('and a page that will not start fails in seconds, before any of them', sh.indexOf('npm run lint') < sh.indexOf('node tests/boot.mjs') && sh.indexOf('node tests/boot.mjs') < sh.indexOf('test:quick'));
   check('and with the free engine, a plain summary of the change', sh.includes('summary.txt') && sh.includes('127.0.0.1:8791/v1/chat/completions'));
 }
 

@@ -389,7 +389,7 @@ try {
   await page.evaluate(() => window.__companion.emit('speech', { type: 'error', code: 'free', message: 'My free mind would not wake.' }));
   await page.waitForTimeout(100);
   check('trouble with the free mind is shown', (await page.textContent('.log')).includes('would not wake'));
-  // Ollama, for those who run it, from the tray menu (Mind).
+  // Ollama, for those who run it, from the Speak card.
   await page.evaluate(() => window.__reaper.speak.close());
   await page.evaluate(async () => {
     const { companion } = await import('./bridge.js');
@@ -1272,6 +1272,12 @@ try {
   await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
   outcome = await toolOut();
   check('declined, it goes on', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.jobCalls || []).includes('cancel'))));
+  await toolCall('my_work', { action: 'resume' });
+  await page.waitForTimeout(150);
+  check('carrying on a stopped job asks first', (await page.textContent('.ask:not(.is-answered)')).includes('Carry on the job'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('declined, it does not resume', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.jobCalls || []).includes('resume'))));
 
   await toolCall('spotify', { action: 'play', query: 'Blue Monday' });
   outcome = await toolOut();

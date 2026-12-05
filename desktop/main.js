@@ -375,6 +375,57 @@ function trayImage() {
   return img;
 }
 
+// A focus timer's time left, beside his icon in the menu bar (macOS).
+let hourglassTimer = null;
+function updateTrayTitle(timeLeft) {
+  if (process.platform === 'darwin' && tray) tray.setTitle(timeLeft);
+}
+
+function clearTrayTitle() {
+  if (process.platform === 'darwin' && tray) tray.setTitle('');
+}
+
+function startHourglassTimer(ends) {
+  if (process.platform !== 'darwin') return;
+
+  if (hourglassTimer) {
+    clearInterval(hourglassTimer);
+  }
+
+  const now = Date.now();
+  const timeLeft = ends - now;
+  updateTrayTitle(formatTime(timeLeft));
+
+  hourglassTimer = setInterval(() => {
+    const now = Date.now();
+    const timeLeft = ends - now;
+    if (timeLeft <= 0) {
+      clearInterval(hourglassTimer);
+      hourglassTimer = null;
+      clearTrayTitle();
+    } else {
+      updateTrayTitle(formatTime(timeLeft));
+    }
+  }, 1000);
+}
+
+function stopHourglassTimer() {
+  if (process.platform !== 'darwin') return;
+
+  if (hourglassTimer) {
+    clearInterval(hourglassTimer);
+    hourglassTimer = null;
+  }
+  clearTrayTitle();
+}
+
+function formatTime(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+}
+
 function rebuildMenu() {
   const items = [
     { label: 'Come here', accelerator: COME_KEY, click: () => comeHere() },
@@ -387,37 +438,6 @@ function rebuildMenu() {
       label: 'Screen access…',
       click: () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
     }] : []),
-    {
-      label: 'Mind',
-      submenu: [
-        { label: 'Free, on this computer', type: 'radio', checked: getBrain().kind === 'free', click: () => setBrain({ kind: 'free' }) },
-        { label: 'Claude (your API key)', type: 'radio', checked: getBrain().kind === 'claude', click: () => setBrain({ kind: 'claude' }) },
-        { label: 'Your own Ollama', type: 'radio', checked: getBrain().kind === 'ollama', click: () => setBrain({ kind: 'ollama' }) },
-        { label: 'None (plain commands)', type: 'radio', checked: getBrain().kind === 'offline', click: () => setBrain({ kind: 'offline' }) },
-        { type: 'separator' },
-        {
-          label: 'Working on himself',
-          submenu: [
-            { label: 'Free, on this computer (OpenCode)', type: 'radio', checked: state.selfEngine !== 'claude', click: () => { state.selfEngine = 'local'; writeState(); } },
-            { label: 'Claude Code (uses your Claude plan)', type: 'radio', checked: state.selfEngine === 'claude', click: () => { state.selfEngine = 'claude'; writeState(); } }
-          ]
-        },
-        {
-          label: 'Working on himself with Claude (model)',
-          submenu: Object.entries(selfwork.CLAUDE_MODELS).map(([id, name]) => ({
-            label: name, type: 'radio', checked: selfwork.pickClaudeModel(state.bigJobModel) === id,
-            click: () => { state.bigJobModel = id; writeState(); }
-          }))
-        },
-        ...(getBrain().kind === 'ollama' && localModels.length ? [
-          { type: 'separator' },
-          { label: 'Pick the model for me', type: 'radio', checked: !localModels.includes(state.localModel), click: () => setBrain({ model: null }) },
-          ...localModels.map((name) => ({
-            label: name, type: 'radio', checked: state.localModel === name, click: () => setBrain({ model: name })
-          }))
-        ] : [])
-      ]
-    },
     { type: 'separator' },
     {
       label: 'Wander', type: 'checkbox', checked: state.wander,
@@ -454,11 +474,6 @@ function rebuildMenu() {
       label: state.memories.length ? `Forget what he remembers (${state.memories.length})` : 'He remembers nothing',
       enabled: state.memories.length > 0,
       click: () => { state.memories = []; writeState(); rebuildMenu(); }
-    },
-    {
-      label: 'Forget API key', enabled: !!state.apiKey,
-      // A key in the environment still works after the saved one is gone.
-      click: () => { setKey(''); rebuildMenu(); send('settings', { hasKey: hasKey() }); }
     },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' }
@@ -540,7 +555,12 @@ function wireIpc() {
     if (Number.isFinite(patch.soul)) state.soul = Math.max(0, Math.min(100, patch.soul));
     if (Number.isFinite(patch.best)) state.best = Math.max(state.best, patch.best);
     if (Array.isArray(patch.ravens)) state.ravens = patch.ravens.slice(0, 50);
-    if ('hourglass' in patch) state.hourglass = patch.hourglass || null;
+    if ('hourglass' in patch) {
+      state.hourglass = patch.hourglass || null;
+      // The time left shows beside his icon in the menu bar (macOS only; the helpers check).
+      if (patch.hourglass && Number.isFinite(patch.hourglass.ends)) startHourglassTimer(patch.hourglass.ends);
+      else stopHourglassTimer();
+    }
     if (typeof patch.greeted === 'string') state.greeted = patch.greeted.slice(0, 20);
     if (patch.guided === true) state.guided = true;
     if (Array.isArray(patch.hiddenKinds)) state.hiddenKinds = patch.hiddenKinds.filter((k) => typeof k === 'string' && k.length < 20).slice(0, 20);
@@ -615,29 +635,31 @@ function wireIpc() {
   // Working on himself: a script in Terminal the user watches (selfwork.js).
   // Asked in the page first. The local coding mind needs the memory, so the
   // free mind is put to sleep first.
-  ipcMain.handle('self-work', (_e, input = {}) => {
-    // The one asked for by name, or the one chosen in the tray (free, on this
-    // computer, unless Claude Code was chosen there).
-    const engine = input.engine === 'claude' || input.model ? 'claude' : input.engine === 'local' ? 'local' : state.selfEngine === 'claude' ? 'claude' : 'local';
+  const jobOptions = (input = {}) => {
+    // Free, on this computer, unless Claude Code is asked for by name.
+    const engine = input.engine === 'claude' || input.model ? 'claude' : 'local';
     if (engine === 'local') freeMind.unload();
-    return selfwork.start({
-      request: input.request,
+    return {
       engine,
-      // Named for this job, or the one chosen in the tray.
+      // Named for this job.
       claudeModel: selfwork.pickClaudeModel(input.model || state.bigJobModel),
       info: selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')),
       dataDir: app.getPath('userData'),
       server: process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here }),
       // The .app this is, to put the rebuilt one in its place.
       appPath: app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app'
-    });
-  });
+    };
+  };
+  ipcMain.handle('self-work', (_e, input = {}) => selfwork.start({ request: input.request, ...jobOptions(input) }));
   // How the job is going; cancelling or undoing it.
   const sourceRepo = () => (selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')) || {}).repo || null;
   const installed = () => (app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app');
   ipcMain.handle('self-work-job', async (_e, action = 'status') => {
     const dataDir = app.getPath('userData');
     if (action === 'status') return selfwork.jobStatus(dataDir);
+    if (action === 'resume') {
+      return selfwork.resumeJob(dataDir, jobOptions());
+    }
     const repo = sourceRepo();
     if (!repo) return { ok: false, error: 'I do not know where my source is.' };
     if (action === 'cancel') return selfwork.cancelJob(dataDir, repo);
@@ -647,7 +669,7 @@ function wireIpc() {
         spawnDetached: (sh) => spawn('/bin/sh', ['-c', sh], { detached: true, stdio: 'ignore' }).unref()
       });
     }
-    return { ok: false, error: 'action must be status, cancel or undo' };
+    return { ok: false, error: 'action must be status, resume, cancel or undo' };
   });
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {
@@ -797,6 +819,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
 
     tray = new Tray(trayImage());
+    if (state.hourglass && state.hourglass.ends > Date.now()) startHourglassTimer(state.hourglass.ends);
     tray.setToolTip('Reaper');
     tray.on('click', () => comeHere());
     rebuildMenu();
