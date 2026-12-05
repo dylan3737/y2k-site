@@ -660,7 +660,7 @@ export function createCrypt(ctx) {
     if (ctx.arts) { ctx.arts.dress(now.robe, now.blade); ctx.arts.refresh(); }
     paint();
     // Souls for a deed pop over the reaper; what the garden gathered, over them.
-    if (event.gained) ctx.pop('+' + event.gained, 'is-souls');
+    if (event.gained) ctx.pop('+' + event.gained + (event.streak > 1 ? ' (' + event.streak + ' in a row)' : ''), 'is-souls');
     else if (event.dug && next.souls > before.souls) unearthed(next.souls - before.souls);
     celebrate(event.reached);
   }

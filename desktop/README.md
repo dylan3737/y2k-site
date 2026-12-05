@@ -111,7 +111,7 @@ You earn souls by using him:
 |---|---|
 | A ghost caught in a hunt | 10 (30 for a spirit-light) |
 | A file he eats | 5 |
-| A finished Hourglass | 1 for each minute |
+| A finished Hourglass | 1 for each minute; one finished within 90 minutes of the last is a **streak**, and each earlier glass in it adds a tenth (up to half again) |
 
 Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
 

@@ -37,6 +37,11 @@ const LISTED = 60;
 
 // What each deed is worth, per unit: a ghost, a file, a minute of finished focus.
 export const WORTH = { caught: 1, reaped: 5, focus: 1 };
+// Hourglasses finished one after another (each within this long of the last) are
+// a streak: every earlier glass in it adds a tenth to the next one's souls, to half.
+export const STREAK_MS = 90 * 60000;
+export const STREAK_STEP = 0.1;
+export const STREAK_MAX = 0.5;
 
 // Ghosts: what one caught banks (a golden one, three times as much), the
 // points it scores before the combo, and how ripe a skeleton can get.
@@ -262,6 +267,11 @@ export function clean(raw, now = Date.now()) {
     },
     // The reaper's dragon (dragon.js), once it has one.
     dragon: dragons.cleanDragon(c.dragon, now),
+    // The hourglass streak: how many in a row, and when the last finished.
+    streak: {
+      n: Math.floor(whole(c.streak && c.streak.n, 1000)),
+      at: Number.isFinite(c.streak && c.streak.at) && c.streak.at <= now ? c.streak.at : 0
+    },
     score: Math.floor(whole(c.score, 1e12)),
     rank: Math.floor(whole(c.rank, RANKS.length - 1)),
     done: Array.isArray(c.done) ? MILESTONES.map((m) => m.id).filter((id) => c.done.includes(id)) : [],
@@ -314,12 +324,15 @@ export function settle(c, now = Date.now()) {
 
 // Souls for a deed: n ghosts, n files, or a finished hourglass of n minutes.
 // Returns the souls added (0 for anything unknown).
-export function earn(c, deed, n) {
+export function earn(c, deed, n, now = Date.now()) {
   if (!(deed in WORTH) || !Number.isFinite(n) || n <= 0) return 0;
   const count = Math.min(1000, n);
   let gained = count * WORTH[deed];
   if (deed === 'focus') {
-    gained = Math.round(gained * SAND[level(c, 'sand')] * (1 + dragons.sandBonus(c.dragon)));
+    // One that follows another soon enough continues the streak.
+    const before = c.streak.at && now >= c.streak.at && now - c.streak.at <= STREAK_MS ? c.streak.n : 0;
+    c.streak = { n: before + 1, at: now };
+    gained = Math.round(gained * SAND[level(c, 'sand')] * (1 + dragons.sandBonus(c.dragon)) * (1 + Math.min(STREAK_MAX, STREAK_STEP * before)));
     c.deeds.glasses += 1;
     c.deeds.longest = Math.max(c.deeds.longest, Math.min(180, count));
   } else {
@@ -709,10 +722,10 @@ export function reach(c) {
 // A deed, with the digging counted first and milestones paid after.
 export function deed(c, key, n, now = Date.now()) {
   settle(c, now);
-  const gained = earn(c, key, n);
+  const gained = earn(c, key, n, now);
   // A finished hourglass warms the egg, or teaches the dragon.
   const dragon = c.dragon && key === 'focus' ? dragons.focus(c.dragon, n, now) : null;
-  return { gained, reached: reach(c), ...(dragon ? { dragon: dragon } : {}) };
+  return { gained, reached: reach(c), ...(key === 'focus' ? { streak: c.streak.n } : {}), ...(dragon ? { dragon: dragon } : {}) };
 }
 
 // The dragon: { adopt }, { pet }, { feed: souls }, { snail } (its favourite:
