@@ -74,7 +74,30 @@ check('a silly volume is refused', !out.ok);
 out = await spotify({ action: 'pause' }, opts({ refuse: true }));
 check('without macOS permission, he says where to give it', !out.ok && /Automation/.test(out.error), out.error);
 out = await spotify({ action: 'play', query: 'x' }, { platform: 'linux' });
-check('macOS only, for now', !out.ok && /macOS/.test(out.error));
+check('other systems are told which ones work', !out.ok && /macOS and Windows/.test(out.error));
+// Windows: media keys and the window title.
+{
+  const keys = [];
+  let titleNow = 'New Order - Blue Monday';
+  const opened = [];
+  const win = { key: async (k) => { keys.push(k); }, title: async () => ({ ok: true, out: titleNow }), open: async (u) => { opened.push(u); return { ok: true }; }, settle: 0 };
+  const w = (input) => spotify(input, { platform: 'win32', settle: 0, win });
+  out = await w({ action: 'now_playing' });
+  check('Windows: what is playing, from the window title', out.ok && out.result.playing === 'Blue Monday by New Order', JSON.stringify(out));
+  out = await w({ action: 'pause' });
+  check('Windows: pause presses the play/pause key when playing', out.ok && keys.join() === '179', keys.join());
+  titleNow = 'Spotify Free';
+  out = await w({ action: 'pause' });
+  check('Windows: and not when nothing plays', keys.length === 1);
+  out = await w({ action: 'now_playing' });
+  check('Windows: an idle window is nothing playing', out.result.playing === 'Nothing is playing.');
+  out = await w({ action: 'next' });
+  check('Windows: next presses the next key', out.ok && keys[keys.length - 1] === 0xB0);
+  out = await w({ action: 'play', query: 'Blue Monday' });
+  check('Windows: a query opens a search', out.ok && opened[0] === 'spotify:search:Blue%20Monday', JSON.stringify([out, opened]));
+  out = await w({ action: 'volume', volume: 30 });
+  check('Windows: volume says it cannot', !out.ok && /volume mixer/.test(out.error));
+}
 
 // The catalog: iTunes names it, MusicBrainz has its Spotify link, Spotify's embed page its tracks.
 check('titles compare plainly', plain('Hotline Bling (feat. X) - 2016 Remaster') === 'hotline bling' && plain('Fire & Desire') === 'fire and desire');

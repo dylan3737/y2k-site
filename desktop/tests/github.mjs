@@ -27,7 +27,7 @@ const replies = {
 const fake = (state = {}) => async (cmd, args, opts) => {
   calls.push({ cmd, args, cwd: opts && opts.cwd });
   if (state.fail) return { ok: false, error: state.fail };
-  if (cmd.endsWith('git')) {
+  if (/git(\.exe)?$/.test(cmd)) {
     if (args[0] === 'rev-parse') return state.noBranch ? { ok: false, error: '' } : { ok: true, out: 'abc\n' };
     if (args[0] === 'for-each-ref') return { ok: true, out: 'reaper/bone-hound|2 hours ago|Reaper works on himself: add a bone hound\n' };
     return { ok: true, out: '' };

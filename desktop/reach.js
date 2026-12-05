@@ -229,28 +229,76 @@ const run = (cmd, args, ms = 6000) => new Promise((resolve) => {
   execFile(cmd, args, { timeout: ms, maxBuffer: 4_000_000 }, (err, stdout) => resolve(err && !stdout ? null : String(stdout || '')));
 });
 
-export async function openApp(name, { platform = process.platform } = {}) {
-  if (platform !== 'darwin') return { ok: false, error: 'Opening apps works on macOS for now.' };
-  const list = apps();
+// On Windows, the apps are the Start menu's shortcuts (all users, and this user's).
+export function windowsApps(env = process.env) {
+  const roots = [env.ProgramData && path.join(env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    env.APPDATA && path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs')].filter(Boolean);
+  const found = new Map();
+  const walk = (dir, depth) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 3) walk(full, depth + 1); continue; }
+      const name = e.name.replace(/\.lnk$/i, '');
+      if (name !== e.name && !/^(uninstall|readme|release notes)/i.test(name) && !found.has(name.toLowerCase())) found.set(name.toLowerCase(), { name, path: full });
+    }
+  };
+  roots.forEach((r) => walk(r, 0));
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function openApp(name, { platform = process.platform, list: given, runner = run } = {}) {
+  if (platform !== 'darwin' && platform !== 'win32') return { ok: false, error: 'Opening apps works on macOS and Windows.' };
+  const list = given || (platform === 'win32' ? windowsApps() : apps());
   const { app, near } = matchApp(name, list);
   if (!app) {
     return near.length
       ? { ok: false, error: 'Which one? ' + near.join(', ') + '.' }
       : { ok: false, error: 'No app called ' + name + ' is installed.' };
   }
-  const out = await run('open', [app.path]);
-  return out === null ? { ok: false, error: 'macOS would not open ' + app.name + '.' } : { ok: true, result: { opened: app.name } };
+  // start "" <path>: Windows opens the shortcut as a double-click would.
+  const out = platform === 'win32' ? await runner('cmd', ['/c', 'start', '', app.path]) : await runner('open', [app.path]);
+  return out === null ? { ok: false, error: (platform === 'win32' ? 'Windows' : 'macOS') + ' would not open ' + app.name + '.' } : { ok: true, result: { opened: app.name } };
 }
 
-// Files by name, under the home folder, newest first (Spotlight's index, on macOS).
-export async function findFiles(query, { platform = process.platform, most = 15 } = {}) {
+// Without Spotlight, a bounded walk of the home folder: no hidden folders, no
+// AppData, no node_modules, and it stops after a while.
+const SKIP = new Set(['appdata', 'node_modules', 'library', '$recycle.bin']);
+export function walkFor(q, top, { limit = 60000, ms = 6000 } = {}) {
+  const want = q.toLowerCase();
+  const out = [];
+  const until = Date.now() + ms;
+  let seen = 0;
+  const stack = [top];
+  while (stack.length && seen < limit && Date.now() < until && out.length < 500) {
+    const dir = stack.pop();
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      seen++;
+      if (e.name.startsWith('.') || SKIP.has(e.name.toLowerCase())) continue;
+      const full = path.join(dir, e.name);
+      if (e.name.toLowerCase().includes(want)) out.push(full);
+      if (e.isDirectory()) stack.push(full);
+    }
+  }
+  return out;
+}
+
+// Files by name, under the home folder, newest first (Spotlight's index on macOS, a walk elsewhere).
+export async function findFiles(query, { platform = process.platform, most = 15, root } = {}) {
   const q = String(query || '').trim().slice(0, 200);
   if (!q) return { ok: false, error: 'query must be a non-empty string' };
-  if (platform !== 'darwin') return { ok: false, error: 'Finding files works on macOS for now.' };
-  const out = await run('mdfind', ['-onlyin', HOME, '-name', q], 8000);
-  if (out === null) return { ok: false, error: 'Spotlight did not answer.' };
-  const hidden = (p) => p.split('/').some((part) => part.startsWith('.')) || p.startsWith(path.join(HOME, 'Library') + '/');
-  const paths = out.split('\n').filter((p) => p && !hidden(p));
+  let paths;
+  if (platform === 'darwin') {
+    const out = await run('mdfind', ['-onlyin', HOME, '-name', q], 8000);
+    if (out === null) return { ok: false, error: 'Spotlight did not answer.' };
+    const hidden = (p) => p.split('/').some((part) => part.startsWith('.')) || p.startsWith(path.join(HOME, 'Library') + '/');
+    paths = out.split('\n').filter((p) => p && !hidden(p));
+  } else {
+    paths = walkFor(q, root || HOME);
+  }
   const files = paths.map((p) => {
     try { const st = fs.statSync(p); return { path: p, kind: st.isDirectory() ? 'folder' : 'file', modified: st.mtimeMs }; } catch { return null; }
   }).filter(Boolean).sort((a, b) => b.modified - a.modified).slice(0, most)
