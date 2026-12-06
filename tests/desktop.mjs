@@ -462,7 +462,8 @@ try {
     (await page.textContent('#card .crypt-kinds')).includes('Opens at Ghost catcher'));
 
   // Upgrades
-  await page.evaluate(async () => (await import('./bridge.js')).companion.stat('focus', 1, 50));
+  // A second hourglass within 90 minutes of the first is a streak (a tenth more): worth 45, it pays 50.
+  await page.evaluate(async () => (await import('./bridge.js')).companion.stat('focus', 1, 45));
   await page.click('#card .chip[data-tab="upgrades"]');
   check('the upgrades are listed with prices', (await page.$$('#card .crypt-item')).length === 4 &&
     (await page.textContent('#card .crypt-item')).includes('Green thumbs 0/10') && (await page.textContent('#card .crypt-item .chip')) === '60');
