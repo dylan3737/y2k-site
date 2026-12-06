@@ -100,6 +100,19 @@ function browserStandIn() {
       if (action === 'read') return { ok: true, result: { path: input.path, lines: 2, from: 1, to: 2, text: '1: export const total = 1;\n2: export const tax = 2;\n' } };
       return { ok: true, result: { query: input.query, matches: ['src/cart.js:2: // TODO: tax'] } };
     },
+    // What he watches, made up for the page tests.
+    async overseer(action, input = {}) {
+      const o = window.__companion.overseerState ||= { watching: [], calls: [] };
+      o.calls.push({ action, ...input });
+      if (action === 'watch') {
+        if (!['pr', 'run', 'job'].includes(input.what)) return { ok: false, error: 'what must be pr, run or job' };
+        o.watching.push({ what: input.what === 'job' ? 'the job' : (input.what === 'pr' ? 'PR #' : 'run ') + input.number, now: 'checks are running.' });
+        return { ok: true, result: { watching: o.watching[o.watching.length - 1].what, now: 'checks are running.', count: o.watching.length } };
+      }
+      if (action === 'unwatch') { const n = o.watching.length; o.watching = []; return { ok: true, result: { stopped: n, watching: 0 } }; }
+      if (action === 'watching') return { ok: true, result: { watching: o.watching } };
+      return { ok: true, result: { watching: o.watching, repo: 'me/site', openPullRequests: [{ number: 7 }], latestRuns: [], needsYou: 'nothing' } };
+    },
     async openFile(file, reveal) { (window.__companion.opened ||= []).push((reveal ? 'show:' : 'file:') + file); return { ok: true, result: { opened: file } }; },
     trash: async (paths) => ({ ok: 0, failed: paths.length }),
     pathForFile: () => '',
@@ -141,6 +154,7 @@ function browserStandIn() {
     onCommand: listen('command'),
     onSettings: listen('settings'),
     onCrypt: listen('crypt'),
+    onOverseer: listen('overseer'),
     onDoors: listen('doors'),
     onFreeProgress: listen('free-progress'),
     onSpeech: listen('speech'),

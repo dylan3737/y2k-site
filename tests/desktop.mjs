@@ -1261,6 +1261,30 @@ try {
   await toolCall('project', { action: 'clear' });
   await toolOut();
 
+  // What he watches: reading GitHub is free, so adding a watch asks nothing.
+  await toolCall('watch', { action: 'add', what: 'pr', number: 22 });
+  outcome = await toolOut();
+  check('watch: a pull request is watched without asking', outcome && outcome.ok && outcome.result.watching === 'PR #22' && !(await page.$('.ask:not(.is-answered)')), JSON.stringify(outcome));
+  await toolCall('watch', { action: 'list' });
+  outcome = await toolOut();
+  check('watch: and listed', outcome && outcome.ok && outcome.result.watching.length === 1);
+  await toolCall('watch', { action: 'add', what: 'branch' });
+  outcome = await toolOut();
+  check('watch: a kind he cannot watch is refused', outcome && !outcome.ok);
+  await toolCall('watch', { action: 'sell' });
+  outcome = await toolOut();
+  check('watch: an unknown action is refused', outcome && !outcome.ok);
+  await toolCall('overview', {});
+  outcome = await toolOut();
+  check('overview: one look at everything running', outcome && outcome.ok && outcome.result.repo === 'me/site' && outcome.result.watching.length === 1);
+  // When something he watches changes, he says so; a failing one with a bell.
+  await page.evaluate(() => window.__companion.emit('overseer', { id: 'w1', text: 'Pull request #22: checks failed (windows).', level: 'attention' }));
+  await page.waitForTimeout(200);
+  check('watch: a change is said in his bubble', (await page.textContent('#bubble')).includes('checks failed (windows)'));
+  await toolCall('watch', { action: 'remove', all: true });
+  outcome = await toolOut();
+  check('watch: and stopped', outcome && outcome.ok && outcome.result.stopped === 1);
+
   await toolCall('github_read', { what: 'prs' });
   outcome = await toolOut();
   check('GitHub reads without asking', outcome && outcome.ok && outcome.result.pullRequests[0].number === 7 && !(await page.$('.ask:not(.is-answered)')));

@@ -15,6 +15,7 @@ import * as reach from './reach.js';
 import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
 import * as project from './project.js';
+import { createOverseer } from './overseer.js';
 import { createGithub } from './github.js';
 import { listModels } from './ollama.js';
 import * as crypt from './crypt.js';
@@ -40,7 +41,7 @@ app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 // --- Saved state ---------------------------------------------------------
 const state = {
   soul: 100, best: 0, wander: true, chatty: true, muted: false,
-  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], project: null, greeted: null,
+  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], project: null, watches: [], greeted: null,
   // Whether the first-run guide has been seen (finished or skipped).
   guided: false,
   // Whose mind Speak borrows: 'free' (built in, on this computer), 'claude' (an
@@ -499,7 +500,7 @@ let toolSeq = 0;
 // Tools that wait for the user to allow them get longer to answer.
 const ASKS_FIRST = ['look_at_screen', 'read_clipboard', 'open_url', 'open_app', 'find_files', 'open_file', 'work_on_myself', 'github_act', 'project'];
 // Tools that go out to the web get longer too.
-const SLOW = ['web_search', 'read_webpage', 'spotify', 'github_read', 'github_act'];
+const SLOW = ['web_search', 'read_webpage', 'spotify', 'github_read', 'github_act', 'watch', 'overview'];
 
 function runTool(name, input, signal) {
   return new Promise((resolve) => {
@@ -637,6 +638,27 @@ function wireIpc() {
     if (mode === 'describe') return github.describe(i);
     if (mode === 'act') return github.act(i);
     return github.read(i);
+  });
+  // The overseer (overseer.js): what he watches for the user, and says when it
+  // changes. Polled once a minute, and only while something is watched.
+  const overseer = createOverseer({
+    github,
+    jobStatus: () => selfwork.jobStatus(app.getPath('userData')),
+    load: () => (Array.isArray(state.watches) ? state.watches : []),
+    save: (watches) => { state.watches = watches; writeState(); },
+    notify: (event) => {
+      send('overseer', event);
+      if (Notification.isSupported()) new Notification({ title: event.level === 'attention' ? 'Reaper: this needs you' : 'Reaper', body: event.text, icon: asset('icon.png'), silent: true }).show();
+    }
+  });
+  setInterval(() => { if (overseer.count()) overseer.tick().catch(() => {}); }, 60000).unref();
+  ipcMain.handle('overseer', async (_e, { action, input } = {}) => {
+    const i = input && typeof input === 'object' ? input : {};
+    if (action === 'watch') return overseer.add(i);
+    if (action === 'unwatch') return overseer.remove(i);
+    if (action === 'watching') return overseer.list();
+    if (action === 'overview') return overseer.overview(i);
+    return { ok: false, error: 'action must be watch, unwatch, watching or overview' };
   });
   // Working on himself: a script in Terminal the user watches (selfwork.js).
   // Asked in the page first. The local coding mind needs the memory, so the

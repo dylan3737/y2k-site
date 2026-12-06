@@ -101,6 +101,14 @@ export function createAbilities(ctx) {
     return box;
   }
   const glassOwner = {};
+  // What he watches (overseer.js) tells him when it changes: a bubble, a bell if it needs the user.
+  if (companion.onOverseer) {
+    companion.onOverseer((event) => {
+      if (!event || typeof event.text !== 'string') return;
+      if (event.level === 'attention') sound.bell();
+      say(event.text.slice(0, 220), 12000);
+    });
+  }
   // Projects he has been allowed to read, until the page is reloaded.
   const projectsAllowed = new Set();
 
@@ -1136,6 +1144,16 @@ export function createAbilities(ctx) {
         return { ok: true, result: what.art ? { learned: out.name, level: out.level, souls } : what.robe ? { wearing: out.name, souls } : what.blade ? { wielding: out.name, souls }
           : what.offer ? { offerings: out.altar, bonus: '+' + out.bonus + '% souls', souls } : what.quicken ? { woke: out.woke, souls } : { roused: true, souls } };
       }
+      // What he watches for the user, and one look at everything that is running.
+      case 'watch': {
+        const a = input.action;
+        if (a === 'list') return companion.overseer('watching', {});
+        if (a === 'remove') return companion.overseer('unwatch', { what: input.what, number: input.number, all: input.all === true });
+        if (a !== 'add') return { ok: false, error: 'action must be add, remove or list' };
+        return companion.overseer('watch', { what: input.what, number: input.number, repo: input.repo });
+      }
+      case 'overview':
+        return companion.overseer('overview', { repo: input.repo });
       // His project: a folder the user chose, and a read-only look inside it. The
       // first look into a folder is asked; choosing one is its own dialog.
       case 'project': {
