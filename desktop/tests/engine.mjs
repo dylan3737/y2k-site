@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createFreeMind, serverPath } from '../freemind.js';
+import { createFreeMind, serverPath, trimConversation } from '../freemind.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -69,6 +69,16 @@ try {
   check('the packaged app looks for it beside its resources', serverPath({ packaged: true, resources: '/app/res', here: '/x', platform: 'linux' }) === '/app/res/llama/llama-server' &&
     serverPath({ packaged: true, resources: 'C:\\r', here: '', platform: 'win32' }).endsWith('llama-server.exe'));
   check('from source it looks in vendor/', serverPath({ packaged: false, here: '/src', platform: 'darwin', arch: 'arm64' }) === '/src/vendor/llama/darwin-arm64/llama-server');
+
+  // --- Trimming a long conversation ---------------------------------------------
+  const convo = [{ role: 'system', content: 'S' }, { role: 'user', content: 'u1' }, { role: 'assistant', content: 'a1' }, { role: 'user', content: 'u2' },
+    { role: 'assistant', content: '', tool_calls: [{ id: 'c', type: 'function', function: { name: 'x', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'c', content: 't'.repeat(2000) },
+    { role: 'assistant', content: 'a2 ' + 'w'.repeat(3000) }, { role: 'user', content: 'u3' }, { role: 'assistant', content: 'a3' }];
+  const cut = trimConversation(convo);
+  check('trimming keeps the instructions and the last two exchanges, and nothing before', cut[0].content === 'S' && cut[1].content === 'u2' && cut.at(-1).content === 'a3' && !cut.some((x) => x.content === 'u1'), JSON.stringify(cut.map((x) => x.role)));
+  check('a tool call is never left without its result, or the result without its call', cut.filter((x) => x.role === 'tool').length === 1 && cut[2].tool_calls && cut[3].role === 'tool');
+  check('long messages are shortened', cut[3].content.length <= 501 && cut[4].content.length <= 1201);
+  check('a short conversation is left whole', trimConversation(convo.slice(0, 3)).length === 3 && trimConversation([convo[0]]).length === 1);
 
   // --- The download ---------------------------------------------------------------
   let m = mind();
@@ -133,11 +143,22 @@ try {
   await ask(m, 'hi');
   check('and the hushed exchange is not kept', !requests().at(-1).messages.some((x) => x.content === 'tell me a long story'));
 
-  // A conversation grown too long for the model starts afresh.
-  script([{ say: ['Long.'], usage: 10000 }, { say: ['Fresh.'] }]);
+  // A conversation grown too long for the model is trimmed: the last two exchanges are kept.
+  script([{ say: ['a.'] }, { say: ['b.'] }, { say: ['Long.'], usage: 12000 }, { say: ['Fresh.'] }]);
   await ask(m, 'one');
-  out = await ask(m, 'two');
-  check('past most of its context, the conversation starts afresh, and says so', out.full === true && requests()[1].messages.length === 2);
+  await ask(m, 'two');
+  await ask(m, 'three');
+  out = await ask(m, 'four');
+  const trimmed = requests()[3].messages.map((x) => x.content).join('|');
+  check('past most of its context, the older conversation is let go, and says so', out.full === true && !trimmed.includes('one') && /two/.test(trimmed) && /three/.test(trimmed) && /four/.test(trimmed), trimmed);
+  check('and its instructions are kept', requests()[3].messages[0].role === 'system');
+  // When even the instructions and tools alone take most of its memory, there is nothing to trim to: it starts afresh.
+  script([{ say: ['x'], usage: 16000 }, { say: ['y'], usage: 16000 }]);
+  const crowded = mind();
+  await ask(crowded, 'five');
+  out = await ask(crowded, 'six');
+  check('if nothing can be kept, it starts afresh', out.full === true && requests()[1].messages.length === 2, JSON.stringify(requests()[1].messages.length));
+  crowded.unload();
 
   m.unload();
   check('it can be stopped', !m.status().loaded);

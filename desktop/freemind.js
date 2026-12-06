@@ -25,10 +25,12 @@ export const MODEL = {
   url: 'https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf'
 };
 
-// Tokens it keeps in view. His tools and instructions alone take about 4,400,
-// so this leaves room for a conversation and a web page read. Its working
-// memory is kept at 8 bits (below), about 1 GB at this length.
-const CONTEXT = 12288;
+// Tokens it keeps in view. His tools and instructions alone take about 6,300
+// (the tool descriptions are shortened for it: see compactTool), so this leaves
+// room for a conversation and a web page read. Its working memory is kept at 8
+// bits (below), about 1.2 GB at this length. At 12,288 it had 2,200 tokens of
+// chat before it was wiped; with every tool described in full, 480.
+const CONTEXT = 16384;
 const IDLE_MS = 10 * 60 * 1000; // unused this long, the server is stopped
 const MAX_ANSWER = 1200;        // tokens in one answer
 const MAX_TOOL_TURNS = 6;
@@ -57,6 +59,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const lastError = (text) => text.trim().split('\n').filter((l) => /error|fail/i.test(l)).pop() || '';
 
 // `model` and `idleMs` are for the tests: a tiny pretend model, a short idle.
+// The conversation, cut down to make room: the system prompt and the last few
+// exchanges (each user message with everything that followed it), each long
+// message shortened. What was said just now is kept; what came before is let go.
+export function trimConversation(messages, keep = 2) {
+  const users = messages.reduce((at, m, i) => (m.role === 'user' ? [...at, i] : at), []);
+  const from = users.length > keep ? users[users.length - keep] : (users[0] ?? messages.length);
+  const shorten = (m) => {
+    if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > 500) return { ...m, content: m.content.slice(0, 500) + '…' };
+    if (m.role !== 'tool' && typeof m.content === 'string' && m.content.length > 1200) return { ...m, content: m.content.slice(0, 1200) + '…' };
+    return m;
+  };
+  return [messages[0], ...messages.slice(from).map(shorten)];
+}
+
 export function createFreeMind({ dir, system, tools, server, model = MODEL, idleMs = IDLE_MS }) {
   let proc = null;
   let port = 0;
@@ -66,6 +82,7 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
   let download = null;     // { done, total, cancel, promise } while downloading
   let messages = [{ role: 'system', content: system }];
   let used = 0;            // tokens the last request took up
+  let floor = Infinity;    // the fewest any request took: his instructions and tools, and little else
 
   const file = () => path.join(dir, model.file);
   const installed = () => {
@@ -226,7 +243,10 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
       if (!data || data === '[DONE]') return;
       let part;
       try { part = JSON.parse(data); } catch { return; }
-      if (part.usage && Number.isFinite(part.usage.prompt_tokens)) used = part.usage.prompt_tokens + (part.usage.completion_tokens || 0);
+      if (part.usage && Number.isFinite(part.usage.prompt_tokens)) {
+        used = part.usage.prompt_tokens + (part.usage.completion_tokens || 0);
+        floor = Math.min(floor, part.usage.prompt_tokens);
+      }
       const delta = part.choices && part.choices[0] && part.choices[0].delta;
       if (!delta) return;
       if (typeof delta.content === 'string' && delta.content) {
@@ -262,8 +282,12 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
     await start();
     let full = false;
     if (used > CONTEXT * 0.7) {
-      messages = messages.slice(0, 1);
-      used = 0;
+      // Make room, keeping the last exchanges; if even those are too much (a long page
+      // read), only his instructions.
+      messages = trimConversation(messages);
+      const kept = messages.slice(1).reduce((n, m) => n + String(m.content || '').length, 0);
+      used = (Number.isFinite(floor) ? floor : CONTEXT * 0.3) + Math.round(kept / 3);
+      if (used > CONTEXT * 0.5) { messages = messages.slice(0, 1); used = 0; }
       full = true;
     }
     const before = messages.slice();

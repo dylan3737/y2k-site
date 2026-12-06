@@ -55,6 +55,8 @@ export function named(raw) {
 
 // Bare words that mean his own repository, not one called that.
 const MEANS_OWN = /^(your|my|the|this|our|his)?[ _-]?(repo|repository|project|app|code|source)$|^(user|owner|you|me)$/i;
+// A made-up owner in front of a real-looking name ("your-username/portfolio"): the name is the user's own repo.
+const PLACEHOLDER_OWNER = /^(user|owner|username|your[-_]?user(?:name)?|your[-_]?name|me|my|example|you)$/i;
 // What small models put in when they mean "the user's own".
 const PLACEHOLDER = /^(user|owner|username|your-?username|me|my|example|you)\/(repo|name|repository|my-?repo|project)$/i;
 
@@ -68,7 +70,9 @@ export function createGithub({ repoDir = null, run = exec } = {}) {
   // nothing, his own. A name that matches none of theirs is said so, never
   // quietly swapped for his own.
   async function where(input) {
-    const raw = String(input.repo || '').trim();
+    let raw = String(input.repo || '').trim();
+    const guessed = /^([^/\s]+)\/([^/\s]+)$/.exec(raw);
+    if (guessed && PLACEHOLDER_OWNER.test(guessed[1]) && !PLACEHOLDER.test(raw)) raw = guessed[2];
     let other = named(raw);
     if (!other && raw && !raw.includes('/') && !MEANS_OWN.test(raw)) {
       other = await byName(raw);

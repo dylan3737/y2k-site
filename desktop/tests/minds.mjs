@@ -289,7 +289,7 @@ try {
   check('↺ starts its conversation afresh', free.resets === resetsBefore + 1 && free.asked.at(-1).includes('What you remember'));
   free.script = [{ say: 'A long one.', full: true }];
   events = await askFree('and another');
-  check('a conversation too long for it is started afresh, and he says so', events.some((e) => e.type === 'note' && /Starting fresh/.test(e.text)) && last(events).type === 'done');
+  check('a conversation too long for it is trimmed, and he says so', events.some((e) => e.type === 'note' && /older part is let go/.test(e.text)) && last(events).type === 'done');
 
   free.script = [{ hang: true }];
   const hush = new Promise((resolve) => freeOracle.ask('tell me everything', (e) => { if (e.type === 'error' || e.type === 'done') resolve(e); }));
@@ -309,6 +309,30 @@ try {
   toolCalls.length = 0;
   events = await askFree('burn it and tell me a story');
   check('a failure after a spell is reported, and the spell is not cast twice', toolCalls.length === 1 && last(events).code === 'error', JSON.stringify(toolCalls));
+
+  // --- A plain request to change their project goes straight to the job -----------------
+  const projectCalls = [];
+  const projectFree = { ...free, asked: [], async ask(text) { this.asked.push(text); return { text: 'x', full: false }; }, status: () => free.status(), reset() {} };
+  const chosen = { yes: false };
+  const projOracle = createOracle({ getKey: () => null, getBrain: () => ({ kind: 'free', model: null }), memory, freeMind: projectFree, runTool: async (name, input) => {
+    projectCalls.push(name + (input.action ? ':' + input.action : ''));
+    if (name === 'project' && input.action === 'choose') { chosen.yes = true; return { ok: true, result: { project: 'shop' } }; }
+    if (name === 'project_work') {
+      return chosen.yes ? { ok: true, result: { engine: 'the free local mind', project: 'shop', branch: 'reaper/add-1' } }
+        : { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+    }
+    return { ok: true, result: {} };
+  } });
+  const askProj = (text) => new Promise((resolve) => { const ev = []; projOracle.ask(text, (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
+  let pev = await askProj('add a dark mode toggle to my project');
+  check('a request to change their project starts the job, choosing the folder first if there is none, and asks no model',
+    projectCalls.join() === 'project_work:start,project:choose,project_work:start' && projectFree.asked.length === 0 && /It has begun/.test(said(pev)) && /shop/.test(said(pev)) && /reaper\/add-1/.test(said(pev)), projectCalls.join() + ' | ' + said(pev));
+  projectCalls.length = 0;
+  pev = await askProj('create hello.js in the hello-world folder');
+  check('with a project chosen it starts at once', projectCalls.join() === 'project_work:start', projectCalls.join());
+  projectCalls.length = 0;
+  pev = await askProj('where is the tax code in my project?');
+  check('a question about the project goes to the model, not the job', projectCalls.length === 0 && projectFree.asked.length === 1);
 
   // --- The command parser ----------------------------------------------------------
   const at2pm = new Date(2026, 10, 17, 14, 0);
