@@ -364,6 +364,16 @@ function reaching(text, original) {
   }
   if (/^(list |show )?(my )?(github )?repos(itories)?\??$/.test(text)) return gh({ what: 'repos' }, (r) => list(r.repositories, (x) => x.repo + (x.private ? ' (private)' : '')));
   if (/^(github )?notifications\??$/.test(text)) return gh({ what: 'notifications' }, (r) => list(r.notifications, (x) => x.repo + ': ' + x.title));
+  // "open my ruinborne repo": GitHub says where it is. A name is never turned into a web address.
+  const repo = /^(?:open|show|go to|take me to|pull up)\s+(?:my\s+|the\s+)?([\w.-]+(?:\/[\w.-]+)?)\s+(?:repo|repository)(?:\s+on github)?$/.exec(text);
+  if (repo) {
+    return async ({ tool }) => {
+      const info = await tool('github_read', { what: 'overview', repo: repo[1] });
+      if (!info.ok) return info.error || 'GitHub would not answer.';
+      const out = await tool('open_url', { url: info.result.url });
+      return out.ok ? 'There: ' + info.result.repo + '.' : out.error || 'I could not.';
+    };
+  }
   // The user's own spelling of the last words, for what goes to a search.
   const words = (part) => original.trim().replace(/[!.?]+$/, '').replace(/\s+on spotify$/i, '').split(/\s+/).slice(-part.split(' ').length).join(' ');
   const music = (input, line) => async ({ tool }) => {

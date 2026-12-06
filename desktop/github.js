@@ -128,7 +128,7 @@ export function createGithub({ repoDir = null, run = exec } = {}) {
       const list = await theirs();
       if (!list.length) return { ok: false, error: 'GitHub listed no repositories for this login.' };
       return { ok: true, result: { count: list.length, repositories: [...list].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 40)
-        .map((r) => ({ repo: r.nameWithOwner, private: r.visibility === 'PRIVATE', fork: r.isFork || undefined, about: clip(r.description, 120) || undefined })) } };
+        .map((r) => ({ repo: r.nameWithOwner, url: 'https://github.com/' + r.nameWithOwner, private: r.visibility === 'PRIVATE', fork: r.isFork || undefined, about: clip(r.description, 120) || undefined })) } };
     }
     if (what === 'notifications') {
       const out = await ghJson(['api', 'notifications?per_page=15']);

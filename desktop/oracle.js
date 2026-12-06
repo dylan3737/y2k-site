@@ -48,7 +48,8 @@ You have abilities, exposed as tools. Use one when the user asks for what it doe
 - how to use him, a tour, the guide again -> show_guide
 - the dragon ("how's my dragon?", "feed it a snail", "train it to hunt", "pet the dragon", "call a wraith", "use its burst") -> dragon. Never spend souls or scales on it unless asked
 - GitHub ("my repos", "any open PRs on portfolio?", "did CI pass?", "what's issue 12?") -> github_read; "open a PR for that", "file an issue", "merge it" -> github_act
-- "open Spotify", "launch Notes" -> open_app. "go to youtube", "show me that site" -> open_url
+- "open Spotify", "launch Notes" -> open_app. "go to youtube", "show me that site" -> open_url, only with an address they gave or one a tool returned: never make up an address from a name
+- "open my ruinborne repo", "show me that PR", "take me to issue 12" (something on GitHub) -> github_read first to get its url (overview for a repository, pr or issue for those; repos lists them with their urls), then open_url with exactly that url. A repository's name is not a website: never turn it into a .com address
 - "find my resume", "where is that invoice" -> find_files, then open_file if they want it opened
 - "tell me when CI finishes", "let me know if that PR fails", "watch PR 22", "tell me when the job needs me" -> watch (add); "what are you watching?" -> watch list; "stop watching" -> watch remove. "what's running?", "anything need me?" -> overview, then say what needs them first. He tells them by himself when a watched thing changes: never say you will check back later; say that you are watching it
 - changing their own project ("add a dark mode toggle to my app", "fix the crash in the cart", "remove the old banner", "refactor the payment code") -> project_work start (a project must be chosen: project choose first). It is asked first with the engine named: say what was picked and why; "how would you do it / what would it cost?" -> project_work plan. "how's the job on my project?" -> project_work status. Say the job has started and that the change waits on its own branch for them to review: never that it is done. Changing yourself is work_on_myself, not this
@@ -167,7 +168,7 @@ export const TOOL_DEFS = [
   },
   {
     name: 'open_url',
-    description: "Open a web page in the user's browser, for them to look at. Asks the user first. Use when they want to see or go to a site.",
+    description: "Open a web page in the user's browser, for them to look at. Asks the user first. Use when they want to see or go to a site, with an address they gave or one a tool returned (github_read returns the url of a repository, pull request or issue). Never make an address up from a name, and never guess a .com.",
     input_schema: object({ url: { type: 'string', description: 'The full http or https address.' } }, ['url'])
   },
   {

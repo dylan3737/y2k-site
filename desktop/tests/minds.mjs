@@ -327,6 +327,17 @@ try {
     const got = await sent(text);
     check(text, !!got && got.minutes === minutes && got.text === 'Stretch', JSON.stringify(got));
   }
+  // "open my X repo" goes through GitHub for the address; it is never guessed from the name.
+  const repoCalls = [];
+  const repoRun = parseCommand('open my ruinborne repo', at2pm);
+  const repoSaid = repoRun && await repoRun({ tool: async (name, input) => { repoCalls.push({ name, ...input }); return name === 'github_read' ? { ok: true, result: { repo: 'me/ruinborne', url: 'https://github.com/me/ruinborne' } } : { ok: true, result: {} }; }, memory });
+  check('"open my ruinborne repo" asks GitHub, then opens the address GitHub gave', repoCalls.length === 2 && repoCalls[0].name === 'github_read' && repoCalls[0].what === 'overview' && repoCalls[0].repo === 'ruinborne' &&
+    repoCalls[1].name === 'open_url' && repoCalls[1].url === 'https://github.com/me/ruinborne' && /me\/ruinborne/.test(repoSaid), JSON.stringify(repoCalls));
+  repoCalls.length = 0;
+  const missing = await parseCommand('open the nothing repo', at2pm)({ tool: async (name) => { repoCalls.push(name); return { ok: false, error: 'None of your repositories is called "nothing".' }; }, memory });
+  check('a repository GitHub does not know is said so, and nothing is opened', repoCalls.join() === 'github_read' && /None of your repositories/.test(missing), missing);
+  const siteGot = await sent('open ruinborne.com');
+  check('an address the user typed is still opened as typed', siteGot && siteGot.name === 'open_url' && siteGot.url === 'https://ruinborne.com');
   check('a long sentence that mentions fire is not an order', parseCommand('please explain why fire burns hotter in pure oxygen') === null);
   check('small talk is not a command', parseCommand('hello there') === null && parseCommand('what is the capital of France') === null);
   check('a reminder past a week is turned down', (await sent('remind me in 3 weeks to stretch')) === null);
