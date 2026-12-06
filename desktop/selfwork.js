@@ -92,7 +92,86 @@ export function slug(request) {
   return String(request).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '') || 'work';
 }
 
-const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+export const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+
+// The shell that gets the coding agent ready: for the free engine, OpenCode and
+// his own engine (downloading the model if it is missing); for Claude, Claude
+// Code. It leaves an agent() function for the rest of the script to call, which
+// works in $WORK. Shared by the job on himself and the job on a project.
+export function engineSetup({ local, claudeModel, model, server, port, configFile }) {
+  return local ? `
+command -v opencode >/dev/null || {
+  say "OpenCode, the coding agent for his own engine, is not installed."
+  ask "Install it now with npm (npm install -g --allow-scripts=opencode-ai opencode-ai)?" && npm install -g --allow-scripts=opencode-ai opencode-ai || fail "Without OpenCode, try again with Claude."
+}
+MODEL=${q(model)}
+if [ ! -f "$MODEL" ]; then
+  say "His coding mind, ${CODER.name}, is not here yet: a one-time download of 13.8 GB."
+  ask "Download it now?" || fail "Not downloaded."
+  curl -L --fail -C - --progress-bar -o "$MODEL.part" ${q(CODER.url)} || fail "The download stopped. Run this again to carry on from there."
+  [ "$(stat -f%z "$MODEL.part")" = ${q(String(CODER.bytes))} ] && mv "$MODEL.part" "$MODEL" || fail "The download is not whole. Run this again to carry on."
+fi
+step waking "Loading his coding mind (about a minute)."
+say "Waking his coding mind (this takes a minute)…"
+# It needs nearly all the memory: any small free mind left running is put to
+# sleep first (the app wakes it again when it is next asked something).
+pkill -f "Reaper/models/Qwen3-4B" 2>/dev/null; sleep 1
+SERVER=${q(server)}
+DYLD_LIBRARY_PATH="$(dirname "$SERVER")" "$SERVER" -m "$MODEL" --host 127.0.0.1 --port ${q(String(port))} --jinja \\
+  -c ${CODER.context} -np 1 ${CODER.flags} --no-webui > "$LOGS/server.log" 2>&1 &
+SERVER_PID=$!
+trap 'kill $SERVER_PID 2>/dev/null; case "$STEP" in done|kept|nothing|failed|reinstalled) ;; *) STEP=stopped; status stopped "The Terminal window was closed, or the job was cancelled." ;; esac' EXIT
+for i in $(seq 1 300); do
+  curl -sf http://127.0.0.1:${port}/health >/dev/null && break
+  kill -0 $SERVER_PID 2>/dev/null || fail "His coding mind would not wake. The log is in $LOGS/server.log"
+  sleep 1
+done
+export OPENCODE_CONFIG=${q(configFile)}
+# Run, not the interactive view: it works on its own and ends when it is done,
+# so the job goes on to the checks without anyone having to quit it.
+agent() { (cd "$WORK" && opencode run -m reaper/qwen3-coder "$1"); }
+` : `
+command -v claude >/dev/null || fail "Claude Code is not installed: see https://claude.com/claude-code"
+# Signed in with a Claude plan, Claude Code uses it: no charge by the token.
+# An API key in the environment would be billed instead, so it is set aside.
+if grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null; then unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; fi
+# The model chosen in the tray (Mind > Working on himself), or for this job. /model in Claude Code changes it mid-job.
+agent() { claude --model ${claudeModel} "$1"; }
+`;
+}
+
+// The shell that runs the agent on the request in $PROMPT_FILE: a watch against
+// a free engine getting lost, then nudges if it stops having changed nothing.
+// Shared by the job on himself and the job on a project.
+export function agentRun({ local, claudeModel }) {
+  return `say "Handing over to ${local ? 'OpenCode on ' + CODER.name + '. It works on its own and finishes by itself.' : 'Claude Code on ' + CLAUDE_MODELS[claudeModel] + '. Quit it when the work is done.'}"
+step coding "The coding agent is making the change."
+${local ? `# If his coding mind gets lost (nothing changed in STALL_MIN minutes), it is
+# stopped rather than left to go round in circles.
+STALL_MIN=20
+snap() { git -C "$WORK" status --porcelain; git -C "$WORK" diff | cksum; }
+SNAP0="$(snap)"
+( t=0; while sleep 60; do
+    t=$((t + 1))
+    [ "$(snap)" != "$SNAP0" ] && exit 0
+    if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode run -m reaper/qwen3-coder"; exit 0; fi
+  done ) &
+WATCH=$!
+` : ''}agent "$(cat "$PROMPT_FILE")"
+${local ? `# A small model often says what it will do and stops. Nudge the same session
+# twice to make the edit before calling the job empty.
+for nudge in 1 2; do
+  [ -f "$LOGS/stalled" ] && break
+  [ -n "$(git status --porcelain)" ] && break
+  say "It stopped without changing anything. Nudging it (try $nudge of 2)…"
+  step coding "It stopped without making the change; nudging it (try $nudge of 2)."
+  (cd "$WORK" && opencode run -c -m reaper/qwen3-coder "You have not changed any file yet: git diff --stat is empty. Do not describe what you will do: call the edit tool now. Make the smallest change that does what was asked, then run git diff --stat.")
+done
+kill $WATCH 2>/dev/null
+[ -f "$LOGS/stalled" ] && say "His coding mind got lost: nothing changed in $STALL_MIN minutes, so it was stopped."
+` : ''}`;
+}
 
 // The script the Terminal runs. Every value from outside is single-quoted,
 // and the request itself is read from a file, never spliced into the script.
@@ -148,71 +227,8 @@ mkdir -p "$LOGS"
 step installing "Fetching what he is built with (npm)."
 say "Fetching what he is built with (npm)…"
 npm ci --silent --no-audit --no-fund && (cd desktop && npm ci --silent --no-audit --no-fund) || fail "npm could not install his parts."
-`}${local ? `
-command -v opencode >/dev/null || {
-  say "OpenCode, the coding agent for his own engine, is not installed."
-  ask "Install it now with npm (npm install -g --allow-scripts=opencode-ai opencode-ai)?" && npm install -g --allow-scripts=opencode-ai opencode-ai || fail "Without OpenCode, try again with Claude."
-}
-MODEL=${q(model)}
-if [ ! -f "$MODEL" ]; then
-  say "His coding mind, ${CODER.name}, is not here yet: a one-time download of 13.8 GB."
-  ask "Download it now?" || fail "Not downloaded."
-  curl -L --fail -C - --progress-bar -o "$MODEL.part" ${q(CODER.url)} || fail "The download stopped. Run this again to carry on from there."
-  [ "$(stat -f%z "$MODEL.part")" = ${q(String(CODER.bytes))} ] && mv "$MODEL.part" "$MODEL" || fail "The download is not whole. Run this again to carry on."
-fi
-step waking "Loading his coding mind (about a minute)."
-say "Waking his coding mind (this takes a minute)…"
-# It needs nearly all the memory: any small free mind left running is put to
-# sleep first (the app wakes it again when it is next asked something).
-pkill -f "Reaper/models/Qwen3-4B" 2>/dev/null; sleep 1
-SERVER=${q(server)}
-DYLD_LIBRARY_PATH="$(dirname "$SERVER")" "$SERVER" -m "$MODEL" --host 127.0.0.1 --port ${q(String(port))} --jinja \\
-  -c ${CODER.context} -np 1 ${CODER.flags} --no-webui > "$LOGS/server.log" 2>&1 &
-SERVER_PID=$!
-trap 'kill $SERVER_PID 2>/dev/null; case "$STEP" in done|kept|nothing|failed|reinstalled) ;; *) STEP=stopped; status stopped "The Terminal window was closed, or the job was cancelled." ;; esac' EXIT
-for i in $(seq 1 300); do
-  curl -sf http://127.0.0.1:${port}/health >/dev/null && break
-  kill -0 $SERVER_PID 2>/dev/null || fail "His coding mind would not wake. The log is in $LOGS/server.log"
-  sleep 1
-done
-export OPENCODE_CONFIG=${q(configFile)}
-# Run, not the interactive view: it works on its own and ends when it is done,
-# so the job goes on to the checks without anyone having to quit it.
-agent() { (cd "$WORK" && opencode run -m reaper/qwen3-coder "$1"); }
-` : `
-command -v claude >/dev/null || fail "Claude Code is not installed: see https://claude.com/claude-code"
-# Signed in with a Claude plan, Claude Code uses it: no charge by the token.
-# An API key in the environment would be billed instead, so it is set aside.
-if grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null; then unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; fi
-# The model chosen in the tray (Mind > Working on himself), or for this job. /model in Claude Code changes it mid-job.
-agent() { claude --model ${claudeModel} "$1"; }
-`}
-say "Handing over to ${local ? 'OpenCode on ' + CODER.name + '. It works on its own and finishes by itself.' : 'Claude Code on ' + CLAUDE_MODELS[claudeModel] + '. Quit it when the work is done.'}"
-step coding "The coding agent is making the change."
-${local ? `# If his coding mind gets lost (nothing changed in STALL_MIN minutes), it is
-# stopped rather than left to go round in circles.
-STALL_MIN=20
-snap() { git -C "$WORK" status --porcelain; git -C "$WORK" diff | cksum; }
-SNAP0="$(snap)"
-( t=0; while sleep 60; do
-    t=$((t + 1))
-    [ "$(snap)" != "$SNAP0" ] && exit 0
-    if [ $t -ge $STALL_MIN ]; then touch "$LOGS/stalled"; pkill -f "opencode run -m reaper/qwen3-coder"; exit 0; fi
-  done ) &
-WATCH=$!
-` : ''}agent "$(cat "$PROMPT_FILE")"
-${local ? `# A small model often says what it will do and stops. Nudge the same session
-# twice to make the edit before calling the job empty.
-for nudge in 1 2; do
-  [ -f "$LOGS/stalled" ] && break
-  [ -n "$(git status --porcelain)" ] && break
-  say "It stopped without changing anything. Nudging it (try $nudge of 2)…"
-  step coding "It stopped without making the change; nudging it (try $nudge of 2)."
-  (cd "$WORK" && opencode run -c -m reaper/qwen3-coder "You have not changed any file yet: git diff --stat is empty. Do not describe what you will do: call the edit tool now. Make the smallest change that does what was asked, then run git diff --stat.")
-done
-kill $WATCH 2>/dev/null
-[ -f "$LOGS/stalled" ] && say "His coding mind got lost: nothing changed in $STALL_MIN minutes, so it was stopped."
-` : ''}
+`}${engineSetup({ local, claudeModel, model, server, port, configFile })}
+${agentRun({ local, claudeModel })}
 git add -A
 ${local ? `# The local model can believe it has finished when it has not. Check, and
 # offer the job to Claude Code instead.
@@ -298,10 +314,10 @@ read -r -p "Press Return to close." _
 // failed) and either took out far more than it put in, or failed it a second
 // time. Rather than go round again, offer the job to Claude Code, and only if
 // the user says yes. Local engine only: Claude is already the best on offer.
-export const escalateBlock = (claudeModel) => `  if [ -z "$ESCALATED" ] && command -v claude >/dev/null; then
+export const escalateBlock = (claudeModel, fast = ['lint', 'boot']) => `  if [ -z "$ESCALATED" ] && command -v claude >/dev/null; then
     STAGE="$(cat "$LOGS/stage" 2>/dev/null)"
     read -r ADDED DELETED <<< "$(git diff --cached --numstat | awk '{a += $1; d += $2} END {print a + 0, d + 0}')"
-    if { [ "$STAGE" = lint ] || [ "$STAGE" = boot ]; } && { [ "$round" -ge 2 ] || { [ "$DELETED" -ge 15 ] && [ "$DELETED" -gt $((ADDED * 2)) ]; }; }; then
+    if { ${fast.map((name) => `[ "$STAGE" = ${name} ]`).join(' || ')}; } && { [ "$round" -ge 2 ] || { [ "$DELETED" -ge 15 ] && [ "$DELETED" -gt $((ADDED * 2)) ]; }; }; then
       step waiting "His coding mind broke the page (it took out $DELETED lines and put in $ADDED). It is asking in the Terminal whether to hand the job to Claude Code."
       say "His coding mind broke the page: it took out $DELETED lines and put in $ADDED, and the $STAGE check fails. Another go with the same mind is unlikely to do better."
       if ask "Hand the job to Claude Code (${CLAUDE_MODELS[claudeModel]}) instead?"; then
@@ -546,7 +562,7 @@ export async function undoJob(dataDir, repo, appPath, { quit, spawnDetached } = 
   return { ok: true, result: { undone: s.branch, note: 'He goes back to how he was: he closes, and the one before opens in a moment.' } };
 }
 
-function openInTerminal(file) {
+export function openInTerminal(file) {
   return new Promise((resolve) => {
     execFile('open', ['-a', 'Terminal', file], (err) => resolve(err ? { ok: false, error: 'Terminal would not open: ' + err.message } : { ok: true }));
   });
