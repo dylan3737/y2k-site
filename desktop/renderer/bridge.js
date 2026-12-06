@@ -88,6 +88,18 @@ function browserStandIn() {
     },
     async selfWork(input) { (window.__companion.selfWork ||= []).push(input); return { ok: true, result: { opened: 'Terminal', engine: input.engine === 'claude' ? 'Claude Code' : 'OpenCode on Qwen3-Coder 30B', branch: 'reaper/test' } }; },
     async spotify(input) { (window.__companion.spotify ||= []).push(input); return { ok: true, result: input.action === 'pause' ? { paused: true } : { playing: input.query ? input.query + ' by Someone' : 'A song by Someone' } }; },
+    // A made-up project, for the page tests: three files, one folder.
+    async project(action, input = {}) {
+      const p = window.__companion.projectState ||= { folder: null, calls: [] };
+      p.calls.push({ action, ...input });
+      if (action === 'choose') { p.folder = 'shop'; return { ok: true, result: { project: 'shop', git: true } }; }
+      if (action === 'clear') { p.folder = null; return { ok: true, result: { cleared: true } }; }
+      if (action === 'status') return { ok: true, result: p.folder ? { project: p.folder, git: true } : { project: 'none chosen yet: the user can choose a folder' } };
+      if (!p.folder) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+      if (action === 'list') return { ok: true, result: { path: input.path || '.', entries: ['src/', 'package.json  (18 bytes)'] } };
+      if (action === 'read') return { ok: true, result: { path: input.path, lines: 2, from: 1, to: 2, text: '1: export const total = 1;\n2: export const tax = 2;\n' } };
+      return { ok: true, result: { query: input.query, matches: ['src/cart.js:2: // TODO: tax'] } };
+    },
     async openFile(file, reveal) { (window.__companion.opened ||= []).push((reveal ? 'show:' : 'file:') + file); return { ok: true, result: { opened: file } }; },
     trash: async (paths) => ({ ok: 0, failed: paths.length }),
     pathForFile: () => '',

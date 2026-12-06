@@ -86,6 +86,9 @@ jobs:
       - run: node tests/reach.mjs
         if: always()
         working-directory: desktop
+      - run: node tests/project.mjs
+        if: always()
+        working-directory: desktop
       - run: node tests/spotify.mjs
         if: always()
         working-directory: desktop
