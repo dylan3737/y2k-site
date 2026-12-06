@@ -1144,6 +1144,26 @@ export function createAbilities(ctx) {
         return { ok: true, result: what.art ? { learned: out.name, level: out.level, souls } : what.robe ? { wearing: out.name, souls } : what.blade ? { wielding: out.name, souls }
           : what.offer ? { offerings: out.altar, bonus: '+' + out.bonus + '% souls', souls } : what.quicken ? { woke: out.woke, souls } : { roused: true, souls } };
       }
+      // A change to the user's project: the engine is picked for the job and named in
+      // the question; the work happens in a Terminal, on a fresh branch, merged by no one.
+      case 'project_work': {
+        const a = input.action;
+        if (!['plan', 'start', 'status', 'cancel', 'undo'].includes(a)) return { ok: false, error: 'action must be plan, start, status, cancel or undo' };
+        if (a === 'status') return companion.projectWork('status', {});
+        if (a === 'cancel' || a === 'undo') {
+          const asked = a === 'cancel' ? 'Stop the job on your project? What it did is kept on its branch, and you are put back on your own.' : 'Throw away the job\'s branch? Your own work is never touched.';
+          if (!(await ctx.speak.ask(asked))) return { ok: false, error: 'The user said no.' };
+          return companion.projectWork(a, {});
+        }
+        if (typeof input.request !== 'string' || !input.request.trim()) return { ok: false, error: 'request must say what to change' };
+        const wanted = { request: input.request.slice(0, 2000), engine: ['local', 'claude'].includes(input.engine) ? input.engine : undefined, model: ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined };
+        const planned = await companion.projectWork('plan', wanted);
+        if (!planned.ok || a === 'plan') return planned;
+        const r = planned.result;
+        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '” on a new branch, using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
+        if (!(await ctx.speak.ask(question))) return { ok: false, error: 'The user said no.' };
+        return companion.projectWork('start', wanted);
+      }
       // What he watches for the user, and one look at everything that is running.
       case 'watch': {
         const a = input.action;

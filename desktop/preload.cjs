@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('companion', {
   findFiles: (query) => ipcRenderer.invoke('find-files', query),
   project: (action, input) => ipcRenderer.invoke('project', { action, input }),
   overseer: (action, input) => ipcRenderer.invoke('overseer', { action, input }),
+  projectWork: (action, input) => ipcRenderer.invoke('project-work', { action, input }),
   openFile: (file, reveal) => ipcRenderer.invoke('open-file', { file, reveal }),
   spotify: (input) => ipcRenderer.invoke('spotify', input),
   selfWork: (input) => ipcRenderer.invoke('self-work', input),

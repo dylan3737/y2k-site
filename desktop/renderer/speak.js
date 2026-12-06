@@ -26,6 +26,7 @@ const TOOL_LINES = {
   open_app: (i) => '✦ asks to open ' + (typeof i.name === 'string' ? i.name : 'an app'),
   find_files: () => '✦ asks to look through your files',
   open_file: () => '✦ asks to open a file',
+  project_work: (i) => ({ plan: '✦ weighs up the job on your project', start: '✦ asks to change your project', status: '✦ checks the job on your project', cancel: '✦ asks to stop the job on your project', undo: '✦ asks to throw the job away' })[i.action] || '✦ works on your project',
   watch: (i) => ({ add: '✦ keeps an eye on ' + (i.what === 'job' ? 'the job' : i.what === 'run' ? 'a CI run' : 'a pull request'), remove: '✦ stops watching', list: '✦ checks what he is watching' })[i.action] || '✦ watches',
   overview: () => '✦ looks over everything running',
   project: (i) => ({ choose: '✦ asks which folder your project is in', status: '✦ checks your project', clear: '✦ lets go of your project',

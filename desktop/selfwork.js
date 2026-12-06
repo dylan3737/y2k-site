@@ -467,6 +467,13 @@ export function latestJob(dataDir) {
   return path.join(dir, files[files.length - 1]);
 }
 
+// Is the job on himself running now?
+export function isRunning(dataDir) {
+  const file = latestJob(dataDir);
+  const s = file && readStatus(file);
+  return !!s && !FINISHED.includes(s.step) && !!s.pid && !!alive(Number(s.pid));
+}
+
 export const alive = (pid) => { try { return pid > 0 && process.kill(pid, 0); } catch { return false; } };
 const run = (cmd, args, opts = {}) => new Promise((resolve) => execFile(cmd, args, { timeout: 20000, ...opts }, (err, stdout) => resolve(err ? null : String(stdout))));
 

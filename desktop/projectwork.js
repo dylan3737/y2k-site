@@ -287,7 +287,7 @@ export const STEPS = {
   nothing: 'done: nothing was changed', stopped: 'stopped: what was done is kept on its branch', cancelled: 'cancelled'
 };
 
-function latest(dataDir) {
+export function latest(dataDir) {
   const dir = path.join(dataDir, DIR);
   let files = [];
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.status')).sort(); } catch { return null; }
