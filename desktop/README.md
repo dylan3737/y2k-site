@@ -111,7 +111,7 @@ You earn souls by using him:
 |---|---|
 | A ghost caught in a hunt | 10 (30 for a spirit-light) |
 | A file he eats | 5 |
-| A finished Hourglass | 1 for each minute |
+| A finished Hourglass | 1 for each minute; one finished within 90 minutes of the last is a **streak**, and each earlier glass in it adds a tenth (up to half again) |
 
 Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
 
@@ -414,7 +414,7 @@ The script in that window:
 
 1. Makes a fresh copy of his code on a branch of its own (`reaper/<what you asked>-<time>`, in `~/ReaperWork/`), from the exact commit this app was built from. Your own checkout is never touched.
 2. Hands your request to the agent. You see and approve its work the way that agent always asks. It is told to look first whether what you asked for is already there, and to leave the checks to the script.
-3. Runs the checks: lint, a page-start check (11 seconds: the page loads, his ring opens, and nothing throws, with the file and line when it does), the quick ones, then the page tests (about 15 minutes). If they fail, the failures go back to the agent (up to three rounds): by themselves with the free engine, and after asking with Claude. If the free engine ends without having changed anything, it is nudged twice before Claude Code is offered. With the free engine, his coding mind then sums up the change in two plain sentences.
+3. Runs the checks: lint, a page-start check (11 seconds: the page loads, his ring opens, and nothing throws, with the file and line when it does), the quick ones, then the page tests (about 15 minutes). If they fail, the failures go back to the agent (up to three rounds): by themselves with the free engine, and after asking with Claude. If the free engine ends without having changed anything, it is nudged twice before Claude Code is offered. If it breaks the page (lint or the page-start check fails) after taking out far more than it put in, or fails the same way a second time, Claude Code is offered at once instead of another round; it is only ever started if you say yes. With the free engine, his coding mind then sums up the change in two plain sentences.
 4. Commits the work on that branch, and only if the checks pass, asks whether to rebuild and reinstall him. The app it replaces goes to the Trash, so you can have him back as he was.
 
 Nothing is pushed. To keep a change for good, merge its branch.

@@ -29,6 +29,21 @@ check('a new crypt is empty', c.souls === 0 && c.skeletons === 0 && crypt.view(c
 check('a ghost is worth one soul', crypt.earn(c, 'caught', 7) === 7 && c.souls === 7);
 check('a file is worth five', crypt.earn(c, 'reaped', 2) === 10 && c.souls === 17);
 check('a finished hourglass is worth its minutes', crypt.earn(c, 'focus', 25) === 25 && c.souls === 42);
+{
+  // A streak: glasses within 90 minutes of each other, a tenth more each, to half more.
+  const k = crypt.clean(null, 0);
+  const T = 1e9;
+  const one = crypt.deed(k, 'focus', 20, T);
+  const two = crypt.deed(k, 'focus', 20, T + 30 * 60000);
+  const three = crypt.deed(k, 'focus', 20, T + 60 * 60000);
+  check('the first glass of a streak is worth its minutes', one.gained === 20 && one.streak === 1, JSON.stringify(one));
+  check('the next is worth a tenth more, and the next two tenths', two.gained === 22 && two.streak === 2 && three.gained === 24 && three.streak === 3, JSON.stringify([two, three]));
+  const late = crypt.deed(k, 'focus', 20, T + 60 * 60000 + 91 * 60000);
+  check('a gap of over 90 minutes starts again', late.gained === 20 && late.streak === 1, JSON.stringify(late));
+  for (let i = 0; i < 8; i++) crypt.deed(k, 'focus', 20, T + 1e7 + i * 60000);
+  check('the bonus stops at half again', crypt.deed(k, 'focus', 20, T + 1e7 + 9 * 60000).gained === 30);
+  check('and the streak is saved and cleaned', crypt.clean(JSON.parse(JSON.stringify(k)), T + 1e8).streak.n === k.streak.n && crypt.clean({ streak: { n: -4, at: 'x' } }).streak.n === 0);
+}
 check('an unknown deed is worth nothing', crypt.earn(c, 'cheat', 1e9) === 0 && crypt.earn(c, 'caught', -5) === 0 && crypt.earn(c, 'caught', NaN) === 0 && c.souls === 42);
 check('deeds are counted for good', c.deeds.caught === 7 && c.deeds.reaped === 2 && c.deeds.glasses === 1 && c.deeds.longest === 25, JSON.stringify(c.deeds));
 
@@ -86,9 +101,11 @@ check('the card is told each upgrade\'s level, price and effect', shop.length ==
 const m = blank(T0);
 let did = crypt.deed(m, 'focus', 25, T0);
 check('the first hourglass is a milestone, paid at once', did.gained === 25 && did.reached.length === 1 && did.reached[0].name === 'First sand' && m.souls === 40, JSON.stringify(did));
-did = crypt.deed(m, 'focus', 25, T0);
+// (Two hours on, so this one is not in a streak with the first.)
+const T1 = T0 + 2 * 3600000;
+did = crypt.deed(m, 'focus', 25, T1);
 check('a milestone pays only once', did.reached.length === 0 && m.souls === 65);
-let acted = crypt.act(m, { raise: 1 }, T0);
+let acted = crypt.act(m, { raise: 1 }, T1);
 check('raising the first skeleton reaches one', acted.ok && acted.reached.some((r) => r.name === 'It stirs') && m.souls === 65 - 25 + 10, JSON.stringify(acted));
 acted = crypt.act(m, { buy: 'lure' }, T0);
 check('a failed purchase reaches nothing', !acted.ok && acted.reached.length === 0);
