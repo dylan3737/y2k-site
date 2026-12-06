@@ -314,18 +314,18 @@ read -r -p "Press Return to close." _
 // failed) and either took out far more than it put in, or failed it a second
 // time. Rather than go round again, offer the job to Claude Code, and only if
 // the user says yes. Local engine only: Claude is already the best on offer.
-export const escalateBlock = (claudeModel, fast = ['lint', 'boot']) => `  if [ -z "$ESCALATED" ] && command -v claude >/dev/null; then
+export const escalateBlock = (claudeModel, fast = ['lint', 'boot'], what = 'the page') => `  if [ -z "$ESCALATED" ] && command -v claude >/dev/null; then
     STAGE="$(cat "$LOGS/stage" 2>/dev/null)"
     read -r ADDED DELETED <<< "$(git diff --cached --numstat | awk '{a += $1; d += $2} END {print a + 0, d + 0}')"
     if { ${fast.map((name) => `[ "$STAGE" = ${name} ]`).join(' || ')}; } && { [ "$round" -ge 2 ] || { [ "$DELETED" -ge 15 ] && [ "$DELETED" -gt $((ADDED * 2)) ]; }; }; then
-      step waiting "His coding mind broke the page (it took out $DELETED lines and put in $ADDED). It is asking in the Terminal whether to hand the job to Claude Code."
-      say "His coding mind broke the page: it took out $DELETED lines and put in $ADDED, and the $STAGE check fails. Another go with the same mind is unlikely to do better."
+      step waiting "His coding mind broke ${what} (it took out $DELETED lines and put in $ADDED). It is asking in the Terminal whether to hand the job to Claude Code."
+      say "His coding mind broke ${what}: it took out $DELETED lines and put in $ADDED, and the $STAGE check fails. Another go with the same mind is unlikely to do better."
       if ask "Hand the job to Claude Code (${CLAUDE_MODELS[claudeModel]}) instead?"; then
         kill $SERVER_PID 2>/dev/null
         agent() { claude --model ${claudeModel} "$1"; }
         ESCALATED=1
         step coding "Claude Code is putting right what the first try broke."
-        agent "A smaller coding model started this change and it broke the page: the checks below fail. Look at git diff. Undo what is wrong (never delete a function that other code still uses), then make the change properly.
+        agent "A smaller coding model started this change and it broke ${what}: the checks below fail. Look at git diff. Undo what is wrong (never delete a function that other code still uses), then make the change properly.
 
 $(cat "$PROMPT_FILE")
 
@@ -467,7 +467,7 @@ export function latestJob(dataDir) {
   return path.join(dir, files[files.length - 1]);
 }
 
-const alive = (pid) => { try { return pid > 0 && process.kill(pid, 0); } catch { return false; } };
+export const alive = (pid) => { try { return pid > 0 && process.kill(pid, 0); } catch { return false; } };
 const run = (cmd, args, opts = {}) => new Promise((resolve) => execFile(cmd, args, { timeout: 20000, ...opts }, (err, stdout) => resolve(err ? null : String(stdout))));
 
 // How the newest job is going: its step, how long it has run, what it has changed.
@@ -500,7 +500,7 @@ export async function jobStatus(dataDir, now = Date.now()) {
 }
 
 // Every process under a pid (children first), then the pid.
-async function tree(pid) {
+export async function tree(pid) {
   const ps = await run('ps', ['-axo', 'pid=,ppid=']);
   if (!ps) return [pid];
   const kids = new Map();
