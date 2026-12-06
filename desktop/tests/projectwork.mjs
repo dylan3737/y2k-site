@@ -202,6 +202,60 @@ check('the work is on the branch', /export const b/.test(git(dir, 'show', git(di
 child.kill('SIGKILL');
 check('a finished job can be cancelled no more', !(await pw.cancelJob(dataDir)).ok);
 
+// --- Hardening: what real repositories do
+// A hook that always fails, and signing that cannot work: his snapshot commits skip both,
+// so the work is saved and nothing is carried onto the user's branch.
+dir = makeRepo('hooks');
+fs.writeFileSync(path.join(dir, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\necho "no commits today"; exit 1\n', { mode: 0o755 });
+git(dir, 'config', 'commit.gpgsign', 'true'); git(dir, 'config', 'gpg.program', '/usr/bin/false');
+r = await job(dir, ['echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('a failing hook and failing signing do not stop the work being saved on its branch', r.status.step === 'kept' && /export const b/.test(git(dir, 'show', r.branch + ':app.js')), JSON.stringify(r.status));
+check('and the user is back on their branch, with nothing carried onto it', git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'main' && git(dir, 'status', '--porcelain') === '' && !/export const b/.test(fs.readFileSync(path.join(dir, 'app.js'), 'utf8')));
+
+// An agent that switches to the user's branch itself, then edits: he moves back before saving anything.
+dir = makeRepo('switcher');
+r = await job(dir, ['git checkout -q main; echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('an agent that switched branches is moved back, and its change is saved on the job\'s branch', r.status.step === 'kept' && /export const b/.test(git(dir, 'show', r.branch + ':app.js')) &&
+  git(dir, 'rev-list', '--count', 'main') === '1' && /moved to another branch/.test(r.ran.stdout), JSON.stringify(r.status));
+check('and the user\'s branch has no commit of his', git(dir, 'log', '--format=%s', 'main').trim() === 'base');
+
+// An agent that commits on the user's branch: nothing can undo that, so he says so.
+dir = makeRepo('committer');
+r = await job(dir, ['git checkout -q main; echo "export const b = 2;" >> app.js; git commit -qam "by the agent"'], '\n\n\n');
+check('an agent that commits on the user\'s branch is named in a warning', /Warning: main moved/.test(r.ran.stdout), r.ran.stdout.slice(-400));
+
+// A project folder with a space and an apostrophe in its name.
+dir = makeRepo("it's a project");
+r = await job(dir, ['echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('a folder named with a space and an apostrophe works', r.status.step === 'kept' && git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'main' && /export const b/.test(git(dir, 'show', r.branch + ':app.js')), JSON.stringify(r.status));
+
+// The user was on a detached HEAD: they are put back there.
+dir = makeRepo('detached');
+const sha = git(dir, 'rev-parse', 'HEAD');
+git(dir, 'checkout', '-q', '--detach');
+r = await job(dir, ['echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('from a detached HEAD, the user is put back on the same commit', r.status.step === 'kept' && git(dir, 'rev-parse', 'HEAD') === sha && git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'HEAD', JSON.stringify(r.status));
+
+// The agents' own session files are kept out of the commit.
+dir = makeRepo('sessions');
+r = await job(dir, ['mkdir -p .opencode; echo x > .opencode/session.json; echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('his coding agents\' session files are not in the change', !/\.opencode/.test(git(dir, 'show', '--stat', '--format=', r.branch)) && /\.opencode\//.test(fs.readFileSync(path.join(dir, '.git', 'info', 'exclude'), 'utf8')), git(dir, 'show', '--stat', '--format=', r.branch));
+
+// A stopped job records where its branch ended, so undo can tell if someone added to it.
+dir = makeRepo('stopundo');
+r = await job(dir, ['echo "export const b = 2;" >> app.js; kill -TERM $PPID; sleep 5'], '\n\n');
+check('a stopped job records its branch\'s tip', r.status.step === 'stopped' && r.status.head === git(dir, 'rev-parse', r.branch), JSON.stringify(r.status));
+git(dir, 'checkout', '-q', r.branch); fs.writeFileSync(path.join(dir, 'later.txt'), 'mine'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'mine'); git(dir, 'checkout', '-q', 'main');
+undone = await pw.undoJob(r.dataDir);
+check('undo leaves a stopped job\'s branch that has his own commits on it', !undone.ok && /not his/.test(undone.error), JSON.stringify(undone));
+
+// --- A search stops when its time is up
+const bigDir = path.join(root, 'big');
+fs.mkdirSync(bigDir);
+for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(bigDir, 'f' + i + '.txt'), 'needle here\n');
+const timed = (await import('../project.js')).search(bigDir, 'needle', '.', { ms: -1 });
+check('a search that is out of time stops, and says so', timed.ok && /Stopped early/.test(timed.result.note) && timed.result.matches.length < 30, JSON.stringify(timed.result));
+
 // --- Learning from outcomes, once
 const ds = fs.mkdtempSync(path.join(root, 'data-'));
 fs.mkdirSync(path.join(ds, 'project-work'));

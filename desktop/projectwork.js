@@ -60,7 +60,7 @@ export function fileHits(folder, request, find = project.search) {
   const seen = new Set();
   let searched = 0;
   for (const w of words) {
-    const out = find(folder, w);
+    const out = find(folder, w, '.', { ms: 700 });
     if (!out.ok) continue;
     searched++;
     for (const m of out.result.matches) seen.add(m.split(':')[0]);
@@ -176,25 +176,55 @@ status() {
   printf 'step=%s\\nkind=project\\nstarted=%s\\nat=%s\\npid=%s\\nproject=%s\\nfolder=%s\\nbranch=%s\\norig=%s\\nbase=%s\\nhead=%s\\nplan_kind=%s\\nplan_rung=%s\\ndetail=%s\\n' "$1" "$STARTED" "$(date +%s)" "$$" "$NAME" "$FOLDER" "$BRANCH" "$ORIG" "$BASE" "$HEADSHA" "$KIND" "$RUNG" "$(printf '%s' "\${2:-}" | tr '\\n' ' ')" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
 }
 STEP=start
-# Whatever happens, what has been done is kept on the job's branch, and you are put back on yours.
+here() { git rev-parse --abbrev-ref HEAD 2>/dev/null; }
+# Everything done so far, as a commit on the job's branch. Hooks and signing are
+# skipped: this is a snapshot on a branch of his own. True only when nothing is
+# left uncommitted, so nothing can be carried onto your branch.
+snapshot() {
+  [ -n "$(git status --porcelain)" ] || return 0
+  git add -A && git -c user.name="$(git config user.name || echo Reaper)" -c user.email="$(git config user.email || echo reaper@localhost)" -c commit.gpgsign=false commit -q --no-verify -m "$1" >/dev/null 2>&1
+  [ -z "$(git status --porcelain)" ]
+}
+# Whatever happens, what has been done is kept on the job's branch, and you are put back on yours:
+# unless that cannot be done without carrying changes with it, and then you are left where you are.
 restore() {
   cd "$FOLDER" 2>/dev/null || return 0
-  [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" = "$BRANCH" ] || return 0
-  if [ -n "$(git status --porcelain)" ]; then
-    git add -A && git -c user.name="$(git config user.name || echo Reaper)" -c user.email="$(git config user.email || echo reaper@localhost)" commit -q -m "Reaper: work in progress (stopped)" || true
+  [ "$(here)" = "$BRANCH" ] || return 0
+  snapshot "Reaper: work in progress (stopped)" || return 1
+  HEADSHA="$(git rev-parse HEAD)"
+  [ -n "$ORIG" ] && git checkout -q "$ORIG" -- 2>/dev/null
+}
+# The agent is told not to switch branches. If it did, move back before anything is committed.
+guard() {
+  if [ "$(here)" != "$BRANCH" ]; then
+    say "The agent moved to another branch ($(here)). Moving back to $BRANCH."
+    git checkout -q "$BRANCH" -- 2>/dev/null || fail "The agent left the project on another branch, and he could not move it back. Nothing was committed by him: check git status, and your branch $ORIG."
   fi
-  [ -n "$ORIG" ] && git checkout -q "$ORIG" 2>/dev/null
+  case "$ORIG" in *[!0-9a-f]*|"") [ "$(git rev-parse "$ORIG" 2>/dev/null)" = "$BASE" ] || say "Warning: $ORIG moved during the job (did the agent commit on it?). Check git log $ORIG." ;; esac
 }
 onexit() {
   kill \${SERVER_PID:-} 2>/dev/null
-  case "$STEP" in kept|nothing|failed|cancelled) ;; *) restore; STEP=stopped; status stopped "The Terminal window was closed, or the job was cancelled. What was done is kept on $BRANCH, and you are back on $ORIG." ;; esac
+  case "$STEP" in kept|nothing|failed|cancelled) ;; *)
+    restore
+    STEP=stopped
+    if [ "$(here)" = "$BRANCH" ]; then
+      status stopped "The Terminal window was closed, or the job was cancelled. He could not switch you back without carrying changes with you: you are on $BRANCH (check git status)."
+    else
+      status stopped "The Terminal window was closed, or the job was cancelled. What was done is kept on $BRANCH, and you are back on $ORIG."
+    fi ;;
+  esac
 }
 trap onexit EXIT
 step() { STEP="$1"; status "$@"; }
 say() { printf '\\n\\033[35m☠ %s\\033[0m\\n' "$*"; }
 ask() { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
 fail() { STEP=failed; status failed "$*"; say "$*"; restore; echo; read -r -p "Press Return to close." _; exit 1; }
-giveback() { [ -n "$ORIG" ] || return 0; local a; read -r -p "Go back to $ORIG now? The change stays on $BRANCH. [Y/n] " a; [[ "$a" =~ ^[Nn] ]] || git checkout -q "$ORIG"; }
+giveback() {
+  [ -n "$ORIG" ] || return 0
+  if [ -n "$(git status --porcelain)" ]; then say "Not switching you back: there are changes that are not committed, and they would come with you. You are on $BRANCH."; return 0; fi
+  local a; read -r -p "Go back to $ORIG now? The change stays on $BRANCH. [Y/n] " a
+  [[ "$a" =~ ^[Nn] ]] || git checkout -q "$ORIG" --
+}
 
 say "The reaper works on your project, $NAME:"
 sed -n '/^The user asked for this:$/,/^$/p' "$PROMPT_FILE" | sed '1d;$d'
@@ -210,11 +240,17 @@ ORIG="$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)"
 BASE="$(git rev-parse HEAD)"
 git rev-parse --verify -q "refs/heads/$BRANCH" >/dev/null && fail "A branch called $BRANCH is there already."
 git switch -q -c "$BRANCH" || fail "Could not make the branch $BRANCH."
+# The agents' own session files are not part of the change (a line in .git/info/exclude, which is not a tracked file).
+EXCL="$(git rev-parse --git-path info/exclude 2>/dev/null)"
+if [ -n "$EXCL" ] && ! grep -qx '.opencode/' "$EXCL" 2>/dev/null; then
+  mkdir -p "$(dirname "$EXCL")" && printf '# Reaper: his coding agents keep their own session files here\n.opencode/\n.claude/settings.local.json\n' >> "$EXCL"
+fi
 say "On the new branch $BRANCH. You were on $ORIG; you are put back there at the end."
 ${engineSetup({ local, claudeModel, model, server, port, configFile })}
 # The engine's own exit handler replaced ours: put ours back.
 trap onexit EXIT
 ${agentRun({ local, claudeModel })}
+guard
 git add -A
 ${local ? `# The local model can believe it has finished when it has not. Check, and
 # offer the job to Claude Code instead.
@@ -224,12 +260,13 @@ if git diff --cached --quiet && command -v claude >/dev/null; then
     kill $SERVER_PID 2>/dev/null
     agent() { claude --model ${claudeModel} "$1"; }
     agent "$(cat "$PROMPT_FILE")"
+    guard
     git add -A
   fi
 fi
 ` : ''}if git diff --cached --quiet; then
   say "Nothing changed: the agent made no edits, whatever it said."
-  git checkout -q "$ORIG" && git branch -q -D "$BRANCH"
+  git checkout -q "$ORIG" -- && git branch -q -D "$BRANCH"
   STEP=nothing; status nothing "The agent changed nothing (it may have found it was there already). The branch was removed and you are back on $ORIG."
   read -r -p "Press Return to close." _; exit 0
 fi
@@ -255,15 +292,15 @@ ${local ? `${escalateBlock(claudeModel, fast.length ? fast : ['none'], 'the chec
 `}  step coding "The agent is fixing what the checks found (round $round)."
   agent "The checks fail. Here is the end of their output; fix the cause, then stop.
 $(tail -n 40 "$LOGS/checks.log")"
+  guard
   git add -A
 done
 ` : `say "This project has no lint, typecheck or test script, so nothing checks the work. Read the change before you trust it."
 `}
-git add -A
-git -c user.name="$(git config user.name || echo Reaper)" -c user.email="$(git config user.email || echo reaper@localhost)" \\
-  commit -q -m "Reaper: $(sed -n '/^The user asked for this:$/{n;p;}' "$PROMPT_FILE" | cut -c1-60)" || true
+guard
+snapshot "Reaper: $(sed -n '/^The user asked for this:$/{n;p;}' "$PROMPT_FILE" | cut -c1-60)" || say "Git would not commit the change (a hook, or signing?). It is on $BRANCH, uncommitted: he will not switch you back with it."
 HEADSHA="$(git rev-parse HEAD)"
-say "Committed on $BRANCH. What changed:"
+say "On $BRANCH. What changed:"
 git show --stat --format= HEAD | sed 's/^/  /'
 if [ "$PASSED" = 1 ]; then
   STEP=kept; status kept "${checks.length ? 'The checks passed. ' : 'Nothing checked it. '}The change is on $BRANCH, not merged. Review it with: git diff $BASE $BRANCH"
@@ -385,12 +422,15 @@ export async function cancelJob(dataDir) {
   if (now && now.trim() === s.branch) {
     if ((await git(s.folder, ['status', '--porcelain'])) || '') {
       await git(s.folder, ['add', '-A']);
-      await git(s.folder, ['-c', 'user.name=Reaper', '-c', 'user.email=reaper@localhost', 'commit', '-q', '-m', 'Reaper: work in progress (cancelled)']);
+      await git(s.folder, ['-c', 'user.name=Reaper', '-c', 'user.email=reaper@localhost', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'Reaper: work in progress (cancelled)']);
     }
-    if (s.orig) await git(s.folder, ['checkout', '-q', s.orig]);
+    // Only back on their own branch if nothing would come with them.
+    if (s.orig && !((await git(s.folder, ['status', '--porcelain'])) || '').trim()) await git(s.folder, ['checkout', '-q', s.orig, '--']);
   }
-  writeStatus(file, { ...s, step: 'cancelled', detail: 'Cancelled from the app. What was done is kept on ' + s.branch + ', and you are back on ' + (s.orig || 'your branch') + '.' });
-  return { ok: true, result: { cancelled: s.branch, note: 'Stopped. What it had done is kept on ' + s.branch + ', and you are back on ' + (s.orig || 'your branch') + '. The Terminal window can be closed.' } };
+  const tip = await git(s.folder, ['rev-parse', '--verify', '-q', 'refs/heads/' + s.branch]);
+  const back = ((await git(s.folder, ['rev-parse', '--abbrev-ref', 'HEAD'])) || '').trim() !== s.branch;
+  writeStatus(file, { ...s, step: 'cancelled', head: tip ? tip.trim() : (s.head || ''), detail: 'Cancelled from the app. What was done is kept on ' + s.branch + (back ? ', and you are back on ' + (s.orig || 'your branch') + '.' : '; he could not switch you back without carrying changes with you, so you are on ' + s.branch + '.') });
+  return { ok: true, result: { cancelled: s.branch, note: 'Stopped. What it had done is kept on ' + s.branch + (back ? ', and you are back on ' + (s.orig || 'your branch') + '.' : '. He could not switch you back without carrying changes with you: you are still on that branch (check git status).') + ' The Terminal window can be closed.' } };
 }
 
 // Throw the finished job's branch away. Only if nothing has been added to it since
@@ -405,7 +445,8 @@ export async function undoJob(dataDir) {
   const there = await git(s.folder, ['rev-parse', '--verify', '-q', 'refs/heads/' + s.branch]);
   if (!there) return { ok: true, result: { discarded: s.branch, note: 'The branch is not there any more.' } };
   const tip = there.trim();
-  if (s.head && tip !== s.head) return { ok: false, error: 'The branch ' + s.branch + ' has commits that are not his, so he left it. Delete it yourself with git branch -D ' + s.branch + ' if you want it gone.' };
+  // Only a branch holding nothing but his own commit is thrown away: with no record of it, only one that never moved.
+  if (s.head ? tip !== s.head : tip !== s.base) return { ok: false, error: 'The branch ' + s.branch + ' has commits that are not his, so he left it. Delete it yourself with git branch -D ' + s.branch + ' if you want it gone.' };
   const current = (await git(s.folder, ['rev-parse', '--abbrev-ref', 'HEAD']) || '').trim();
   if (current === s.branch) {
     if (((await git(s.folder, ['status', '--porcelain'])) || '').trim()) return { ok: false, error: 'You are on ' + s.branch + ' with changes that are not committed, so he left it.' };
