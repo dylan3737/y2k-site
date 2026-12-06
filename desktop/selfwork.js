@@ -235,13 +235,19 @@ fi
 for round in 1 2 3; do
   say "Checking his work: the quick checks first, then the page (about 15 minutes)…"
   step checks "Round $round: lint, does the page start, the quick checks, then the page tests (about 15 minutes)."
-  if (npm run lint --silent && node tests/boot.mjs && (cd desktop && npm run test:quick --silent) && node tests/desktop.mjs) > "$LOGS/checks.log" 2>&1; then
+  # $LOGS/stage says how far the checks got, so a failure can be told apart.
+  if (echo lint > "$LOGS/stage"; npm run lint --silent && echo boot > "$LOGS/stage" && node tests/boot.mjs && echo quick > "$LOGS/stage" && (cd desktop && npm run test:quick --silent) && echo page > "$LOGS/stage" && node tests/desktop.mjs) > "$LOGS/checks.log" 2>&1; then
     PASSED=1; break
   fi
   PASSED=0
   tail -n 25 "$LOGS/checks.log"
   [ $round = 3 ] && break
-${local ? `  say "The checks failed (round $round). Handing them back to his coding mind: it costs nothing."
+${local ? `${escalateBlock(claudeModel)}  if [ -n "$ESCALATED" ]; then
+    step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to Claude Code."
+    ask "The checks fail. Hand them back to Claude Code to fix?" || break
+  else
+    say "The checks failed (round $round). Handing them back to his coding mind: it costs nothing."
+  fi
 ` : `  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
   ask "The checks fail. Hand them back to the agent to fix?" || break
 `}  step coding "The agent is fixing what the checks found (round $round)."
@@ -287,6 +293,34 @@ say "To keep this for good, merge $BRANCH. To drop it: git worktree remove '$WOR
 read -r -p "Press Return to close." _
 `;
 }
+
+// Noticed early: his coding mind broke the page (lint or the page-start check
+// failed) and either took out far more than it put in, or failed it a second
+// time. Rather than go round again, offer the job to Claude Code, and only if
+// the user says yes. Local engine only: Claude is already the best on offer.
+export const escalateBlock = (claudeModel) => `  if [ -z "$ESCALATED" ] && command -v claude >/dev/null; then
+    STAGE="$(cat "$LOGS/stage" 2>/dev/null)"
+    read -r ADDED DELETED <<< "$(git diff --cached --numstat | awk '{a += $1; d += $2} END {print a + 0, d + 0}')"
+    if { [ "$STAGE" = lint ] || [ "$STAGE" = boot ]; } && { [ "$round" -ge 2 ] || { [ "$DELETED" -ge 15 ] && [ "$DELETED" -gt $((ADDED * 2)) ]; }; }; then
+      step waiting "His coding mind broke the page (it took out $DELETED lines and put in $ADDED). It is asking in the Terminal whether to hand the job to Claude Code."
+      say "His coding mind broke the page: it took out $DELETED lines and put in $ADDED, and the $STAGE check fails. Another go with the same mind is unlikely to do better."
+      if ask "Hand the job to Claude Code (${CLAUDE_MODELS[claudeModel]}) instead?"; then
+        kill $SERVER_PID 2>/dev/null
+        agent() { claude --model ${claudeModel} "$1"; }
+        ESCALATED=1
+        step coding "Claude Code is putting right what the first try broke."
+        agent "A smaller coding model started this change and it broke the page: the checks below fail. Look at git diff. Undo what is wrong (never delete a function that other code still uses), then make the change properly.
+
+$(cat "$PROMPT_FILE")
+
+The checks fail:
+$(tail -n 40 "$LOGS/checks.log")"
+        git add -A
+        continue
+      fi
+    fi
+  fi
+`;
 
 // Tools his coding mind never needs for a change to his own code. Each one is
 // described to the model on every request: switched off, the first prompt is

@@ -56,6 +56,7 @@ for (const engine of ['local', 'claude']) {
   check(engine + ': it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
   check(engine + ': an empty run is nudged before it is given up on', engine === 'local' ? /opencode run -c -m reaper\/qwen3-coder/.test(text) && /try \$nudge of 2/.test(text) : !/opencode run -c/.test(text));
   check(engine + ': failed checks go back to a free engine by themselves, and ask first for Claude', engine === 'local' ? /Handing them back to his coding mind/.test(text) && !/Hand them back to the agent to fix\?/.test(text) : /ask "The checks fail\. Hand them back/.test(text));
+  check(engine + ': only a local job offers Claude early, when his coding mind has broken the page', /His coding mind broke the page/.test(text) === (engine === 'local'));
   check(engine + ': it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
 }
 // The model for a big job: Haiku unless another is chosen; nothing else gets into the script.
@@ -179,6 +180,53 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   check('the quick checks run before the long page tests', sh.indexOf('test:quick') < sh.indexOf('node tests/desktop.mjs'));
   check('and a page that will not start fails in seconds, before any of them', sh.indexOf('npm run lint') < sh.indexOf('node tests/boot.mjs') && sh.indexOf('node tests/boot.mjs') < sh.indexOf('test:quick'));
   check('and with the free engine, a plain summary of the change', sh.includes('summary.txt') && sh.includes('127.0.0.1:8791/v1/chat/completions'));
+}
+
+// The early offer, run for real in bash: stubs for the Terminal's helpers, a fake
+// `claude`, and a staged change that took out a lot and put in little.
+{
+  const run = (stage, round, added, deleted, hasClaude = true) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-esc-'));
+    const bin = path.join(dir, 'bin');
+    fs.mkdirSync(bin);
+    if (hasClaude) { fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho "FAKE-CLAUDE $*" | cut -c1-60\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755); }
+    fs.mkdirSync(path.join(dir, 'logs'));
+    fs.writeFileSync(path.join(dir, 'logs', 'stage'), stage + '\n');
+    fs.writeFileSync(path.join(dir, 'logs', 'checks.log'), 'it broke\n');
+    fs.writeFileSync(path.join(dir, 'prompt.txt'), 'hide the thing\n');
+    const repoDir = path.join(dir, 'repo');
+    fs.mkdirSync(repoDir);
+    const git = (...a) => execFileSync('git', ['-C', repoDir, ...a], { stdio: 'pipe' });
+    git('init', '-q');
+    fs.writeFileSync(path.join(repoDir, 'f.js'), Array.from({ length: deleted + 5 }, (_, i) => 'line ' + i).join('\n') + '\n');
+    git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
+    fs.writeFileSync(path.join(repoDir, 'f.js'), Array.from({ length: 5 }, (_, i) => 'line ' + i).join('\n') + '\n' +
+      Array.from({ length: added }, (_, i) => 'new ' + i).join('\n') + (added ? '\n' : ''));
+    git('add', '-A');
+    const sh = `cd '${repoDir}'
+LOGS='${path.join(dir, 'logs')}'; PROMPT_FILE='${path.join(dir, 'prompt.txt')}'; SERVER_PID=99999999
+say() { echo "SAY $*"; }; step() { :; }; ask() { echo "ASKED $1"; return 0; }; agent() { echo "FIRST-AGENT"; }
+for round in ${round}; do
+${selfwork.escalateBlock('haiku')}
+  echo "NO-OFFER"
+done
+`;
+    const out = execFileSync('bash', ['-c', sh], { env: { ...process.env, PATH: bin + ':/usr/bin:/bin' }, encoding: 'utf8' });
+    fs.rmSync(dir, { recursive: true, force: true });
+    return out;
+  };
+  let out = run('boot', 1, 0, 40);
+  check('early offer: a page that will not start after a change that mostly deletes is offered to Claude at once', /ASKED Hand the job to Claude Code \(/.test(out) && !/NO-OFFER/.test(out), out);
+  check('and Claude Code, not the first mind, is the one that runs', /FAKE-CLAUDE --model haiku A smaller coding model/.test(out) && !/FIRST-AGENT/.test(out), out);
+  check('and it says how much came out and what failed', /took out 40 lines and put in 0, and the boot check fails/.test(out), out);
+  out = run('lint', 1, 30, 20);
+  check('early offer: a small, balanced change is not, the first time', /NO-OFFER/.test(out) && !/ASKED/.test(out), out);
+  out = run('lint', 2, 30, 20);
+  check('early offer: the same failure twice is', /ASKED/.test(out), out);
+  out = run('quick', 2, 0, 40);
+  check('early offer: a failure in the later checks is left to the usual rounds', /NO-OFFER/.test(out), out);
+  out = run('boot', 1, 0, 40, false);
+  check('early offer: without Claude Code installed there is nothing to offer', /NO-OFFER/.test(out), out);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

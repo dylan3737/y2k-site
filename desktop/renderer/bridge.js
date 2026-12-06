@@ -25,7 +25,9 @@ function browserStandIn() {
   // In a tab the page gets real mouse events, so the cursor comes from them.
   window.addEventListener('mousemove', (e) => emit('cursor', { x: e.clientX, y: e.clientY }));
   // Tests drive the rest through this.
-  window.__companion = { emit, stats, read, on: (channel, fn) => listen(channel)(fn), clipboard: '', shot: null };
+  window.__companion = { emit, stats, read, on: (channel, fn) => listen(channel)(fn), clipboard: '', shot: null,
+    // For tests: forget the hourglass streak, so the next glass is not in one.
+    endStreak: () => { crypt.streak = { n: 0, at: 0 }; } };
 
   return {
     desktop: false,
