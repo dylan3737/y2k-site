@@ -348,7 +348,7 @@ These need no model at all. Type them the way they are written here, or close to
 | `upgrades` | lists the upgrades with their levels and prices |
 | `buy green thumbs` (or `deeper roots`, `sand`, `lure`) | buys the next level |
 | `milestones` | says how many you have reached and what is next |
-| `remember I like tea` | keeps a note |
+| `remember I like tea`, `can you remember that my name is Sam`, `keep in mind I work Fridays`, `don't forget the gate code is 4411`, `make a note that the demo is Monday` | keeps a note. If a small model says it remembered something without calling the tool, and you did ask, the note is kept anyway |
 | `what do you remember` | lists his notes |
 | `forget tea` | drops the notes that mention "tea" (`forget everything` for all) |
 | `play Blue Monday by New Order`, `play the album Discovery`, `play my playlist Gym`, `start a radio for this song`, `play music`, `pause`, `next song`, `previous song`, `what's playing` | controls Spotify (macOS; on Windows pause, skip, what's playing, and a search that opens in Spotify) |

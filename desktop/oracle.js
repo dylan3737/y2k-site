@@ -8,7 +8,7 @@
 // still follows the plain commands in offline.js. Those commands are also what
 // he falls back on when the chosen mind can't be reached.
 import Anthropic from '@anthropic-ai/sdk';
-import { parseCommand } from './offline.js';
+import { parseCommand, keepNote } from './offline.js';
 import { chat, listModels, capabilities, OllamaError, SUGGESTED_MODEL } from './ollama.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -433,6 +433,10 @@ export function projectChange(text) {
   return rest;
 }
 
+// A small model saying it kept something ("Remembered: you like tea."), when it
+// said so in words and never called the tool.
+const CLAIMS_KEPT = /(?:^|\W)(?:remembered|noted|i(?:'|’)ll remember|i will remember|i(?:'|’)ve (?:noted|saved|made a note)|made a note|kept that|saved that)\b/i;
+
 export function createOracle({ getKey, runTool, memory, freeMind = null, getBrain = () => ({ kind: 'claude', model: null }) }) {
   let history = [];
   // The question being answered now (its words choose the coding mind).
@@ -704,17 +708,25 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
       return alone(text, signal, emit, { type: 'error', code: 'free', message });
     }
     let acted = false;
+    let kept = false;
     const said = freeBegun ? '[' + stamp() + '] ' + text : opening(text);
     try {
-      const { full } = await freeMind.ask(said, {
+      const { full, text: reply } = await freeMind.ask(said, {
         signal,
         onText: (piece) => emit({ type: 'delta', text: piece }),
         use: (name, input) => {
           acted = true;
+          if (name === 'remember') kept = true;
           return useTool(name, input, signal, emit);
         }
       });
       if (signal.aborted) return emit({ type: 'error', code: 'stopped', message: 'Hushed.' });
+      // It said it kept a note and did not call the tool. If they did ask for one, it is kept now.
+      const note = !kept && CLAIMS_KEPT.test(reply || '') && keepNote(text, { loose: true });
+      if (note) {
+        const out = await useTool('remember', { note }, signal, emit);
+        if (out.ok) emit({ type: 'delta', text: '\n(Kept.)' });
+      }
       if (full) emit({ type: 'note', text: 'The chat grew long: the older part is let go to make room.' });
       freeBegun = true;
       emit({ type: 'done' });

@@ -2,7 +2,7 @@
 // commands he follows with no model at all. Plain Node: no Electron, no Ollama.
 import { createServer } from 'node:http';
 import { createOracle } from '../oracle.js';
-import { parseCommand } from '../offline.js';
+import { parseCommand, keepNote } from '../offline.js';
 import { ollamaHost } from '../ollama.js';
 
 let failures = 0;
@@ -309,6 +309,35 @@ try {
   toolCalls.length = 0;
   events = await askFree('burn it and tell me a story');
   check('a failure after a spell is reported, and the spell is not cast twice', toolCalls.length === 1 && last(events).code === 'error', JSON.stringify(toolCalls));
+
+  // --- Remembering: more ways to ask, and a model that says it did and did not --------
+  const keepCases = [
+    ['remember I like tea', 'I like tea'], ['Remember that my name is Sam.', 'My name is Sam'], ['please remember my gate code is 4411', 'My gate code is 4411'],
+    ['can you remember that I work Fridays?', null], ['Could you remember that I work Fridays', 'I work Fridays'], ['hey reaper, remember: the wifi is "moon"', 'The wifi is "moon"'],
+    ['keep in mind that I am vegetarian', 'I am vegetarian'], ["don't forget my sister is called Anna", 'My sister is called Anna'], ['make a note that the demo is Monday', 'The demo is Monday'],
+    ['note that the build is red', 'The build is red'], ['my name is Sam, remember that', 'My name is Sam'], ["I'd like you to remember I hate cilantro", 'I hate cilantro']
+  ];
+  for (const [text, want] of keepCases) check('"' + text + '" keeps ' + JSON.stringify(want), keepNote(text) === want, JSON.stringify(keepNote(text)));
+  check('questions and look-ups are not notes', keepNote('what do you remember?') === null && keepNote('do you remember my name?') === null && keepNote('remember what I said?') === null &&
+    keepNote('remember what I told you yesterday') === null && keepNote('I remember when this was a field') === null && keepNote('note the time') === null && keepNote('save the file') === null);
+  check('"remember" in the middle of a sentence is not a note unless it is asked for loosely', keepNote('so, thinking ahead, please remember that my gate code is 4411') === null &&
+    keepNote('so, thinking ahead, please remember that my gate code is 4411', { loose: true }) === 'My gate code is 4411');
+  // A small model that says "Remembered" without calling the tool: if they asked, it is kept.
+  // (remember is kept in the oracle's own memory, so that is where it shows.)
+  const gate = () => memory.list().filter((n) => /gate code/i.test(n.text));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ say: 'Remembered: your gate code.' }];
+  toolCalls.length = 0;
+  events = await askFree('so, thinking ahead, please remember that my gate code is 4411');
+  check('a model that claims it remembered, without calling the tool, has it kept after all', gate().length === 1 && gate()[0].text === 'My gate code is 4411' && /\(Kept\.\)/.test(said(events)), JSON.stringify(memory.list()));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ tool: 'remember', input: { note: 'Gate code 4411' }, say: 'Remembered.' }];
+  events = await askFree('so, thinking ahead, please remember that my gate code is 4411');
+  check('one that did call it is not done twice', gate().length === 1 && gate()[0].text === 'Gate code 4411', JSON.stringify(memory.list()));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ say: 'Noted!' }];
+  events = await askFree('my gate code is 4411, by the way');
+  check('and if they never asked for a note, none is kept', gate().length === 0, JSON.stringify(memory.list()));
 
   // --- A plain request to change their project goes straight to the job -----------------
   const projectCalls = [];
