@@ -377,6 +377,7 @@ These need no model at all. Type them the way they are written here, or close to
 | "What's the latest on…" / "Look up…" | **Web**: searches the web (DuckDuckGo, or Bing when DuckDuckGo turns him away; no key) and reads the pages it finds, then says where the answer came from |
 | "Open youtube.com" | **Browser**: opens a page in your browser, after asking |
 | "Open Spotify" / "Launch Notes" | **Apps**: opens an app by name (from the Start menu on Windows), after asking (macOS and Windows) |
+| "Help me with my project" / "Where is the tax code?" / "Explain src/cart.js" | **Project** (read-only): you choose your project's folder in a dialog, and he can list it, search it and read files in it to answer, saying which files he read. He asks the first time he reads a project. He cannot change anything in it. He never shows `.env` files, keys, `.git` or `node_modules`, or anything outside the folder (a path that climbs out, or a symlink that leads out), and the home folder or a disk's root is refused as too broad. What he reads goes to the mind he is using: stays on your computer with the free mind or Ollama, and goes to Claude with a Claude key. |
 | "Find my resume" / "Show it in Finder" | **Files**: finds files by name (Spotlight on macOS, a search of your home folder on Windows) and opens or shows one, after asking each time |
 | "Play Blue Monday" / "Play the album Discovery" / "Start a radio for this song" / "Skip" / "What's playing?" | **Spotify**: finds the song, album, artist or song radio and plays it in the Spotify app; pauses, skips, goes back, sets the volume, says what is playing (macOS). To find things it asks Apple's iTunes Search for the proper name, MusicBrainz for the Spotify link, and Spotify's public embed page for the track; none needs a key, and only playlists fall back to a web search. It can't play your **Liked Songs** or change the **output device**: Spotify only allows those through its online API, with you logged in (and Premium for devices). |
 | "Break my screen" / "Burn it" / "Do the ghost game" | **Abilities**: casts Slash, Shatter, Glitch, Vortex, Burn, Melt, Soul Rip, Summon, Hum or Vanish |
@@ -525,6 +526,7 @@ npm run dist:linux
 | `screens.js` | Which edges of a monitor lead to another one |
 | `ollama.js` | The link to Ollama: finding its models and streaming a chat turn |
 | `offline.js` | The plain commands he follows with no model |
+| `project.js` | Help with your project, read-only: the folder, and listing, reading and searching it, with the limits that keep him inside it |
 | `reach.js` | Speak's reach: web search and page reading, opening apps, finding files, and the guard that keeps him to public addresses |
 | `spotify.js` | Spotify control: the app's own scripting on macOS; media keys and the window title on Windows |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |

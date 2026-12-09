@@ -3,7 +3,7 @@
 // effects are; the page decides that from the cursor position sent from here.
 import {
   app, BrowserWindow, Tray, Menu, ipcMain, screen, powerMonitor, Notification,
-  globalShortcut, nativeImage, desktopCapturer, shell, safeStorage, clipboard, systemPreferences
+  globalShortcut, nativeImage, desktopCapturer, shell, safeStorage, clipboard, systemPreferences, dialog
 } from 'electron';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -14,6 +14,7 @@ import { createFreeMind, serverPath } from './freemind.js';
 import * as reach from './reach.js';
 import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
+import * as project from './project.js';
 import { createGithub } from './github.js';
 import { listModels } from './ollama.js';
 import * as crypt from './crypt.js';
@@ -39,7 +40,7 @@ app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 // --- Saved state ---------------------------------------------------------
 const state = {
   soul: 100, best: 0, wander: true, chatty: true, muted: false,
-  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], greeted: null,
+  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], project: null, greeted: null,
   // Whether the first-run guide has been seen (finished or skipped).
   guided: false,
   // Whose mind Speak borrows: 'free' (built in, on this computer), 'claude' (an
@@ -496,7 +497,7 @@ const pendingTools = new Map();
 let toolSeq = 0;
 
 // Tools that wait for the user to allow them get longer to answer.
-const ASKS_FIRST = ['look_at_screen', 'read_clipboard', 'open_url', 'open_app', 'find_files', 'open_file', 'work_on_myself', 'github_act'];
+const ASKS_FIRST = ['look_at_screen', 'read_clipboard', 'open_url', 'open_app', 'find_files', 'open_file', 'work_on_myself', 'github_act', 'project'];
 // Tools that go out to the web get longer too.
 const SLOW = ['web_search', 'read_webpage', 'spotify', 'github_read', 'github_act'];
 
@@ -677,6 +678,39 @@ function wireIpc() {
     return { ok: false, error: 'action must be status, resume, cancel or undo' };
   });
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
+  // Help with the user's project (project.js): a folder he is pointed at, and a
+  // read-only look inside it. The folder is only ever chosen in the dialog.
+  const projectNow = () => {
+    const there = state.project && project.checkFolder(state.project.folder);
+    return there && there.ok ? there : null;
+  };
+  ipcMain.handle('project', async (_e, { action, input } = {}) => {
+    const i = input && typeof input === 'object' ? input : {};
+    if (action === 'choose') {
+      if (process.platform === 'darwin') app.focus({ steal: true });
+      const picked = await dialog.showOpenDialog({ title: 'Choose your project\'s folder', buttonLabel: 'Help with this folder', properties: ['openDirectory'] });
+      if (picked.canceled || !picked.filePaths[0]) return { ok: false, error: 'The user did not choose a folder.' };
+      const there = project.checkFolder(picked.filePaths[0]);
+      if (!there.ok) return there;
+      state.project = { folder: there.folder };
+      writeState();
+      return { ok: true, result: { project: there.name, git: there.git } };
+    }
+    if (action === 'clear') {
+      state.project = null;
+      writeState();
+      return { ok: true, result: { cleared: true } };
+    }
+    const there = projectNow();
+    if (action === 'status') {
+      return { ok: true, result: there ? { project: there.name, git: there.git } : { project: 'none chosen yet: the user can choose a folder' } };
+    }
+    if (!there) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+    if (action === 'list') return project.list(there.folder, i.path);
+    if (action === 'read') return project.read(there.folder, i.path, i.from, i.to);
+    if (action === 'search') return project.search(there.folder, i.query, i.path);
+    return { ok: false, error: 'action must be choose, status, clear, list, read or search' };
+  });
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {
     const p = reach.realPath(file);
     if (!p) return { ok: false, error: 'No such file: ' + file };

@@ -101,6 +101,8 @@ export function createAbilities(ctx) {
     return box;
   }
   const glassOwner = {};
+  // Projects he has been allowed to read, until the page is reloaded.
+  const projectsAllowed = new Set();
 
   // --- Raven: reminders ----------------------------------------------------------------
   let ravens = []; // { id, at, text }
@@ -1133,6 +1135,26 @@ export function createAbilities(ctx) {
         const souls = out.crypt.souls;
         return { ok: true, result: what.art ? { learned: out.name, level: out.level, souls } : what.robe ? { wearing: out.name, souls } : what.blade ? { wielding: out.name, souls }
           : what.offer ? { offerings: out.altar, bonus: '+' + out.bonus + '% souls', souls } : what.quicken ? { woke: out.woke, souls } : { roused: true, souls } };
+      }
+      // His project: a folder the user chose, and a read-only look inside it. The
+      // first look into a folder is asked; choosing one is its own dialog.
+      case 'project': {
+        const a = input.action;
+        if (!['choose', 'status', 'clear', 'list', 'read', 'search'].includes(a)) return { ok: false, error: 'action must be choose, status, clear, list, read or search' };
+        if (['choose', 'status', 'clear'].includes(a)) return companion.project(a, {});
+        const named = await companion.project('status', {});
+        const name = named.ok && named.result.git !== undefined ? named.result.project : null;
+        if (!name) return { ok: false, error: 'No project folder is chosen yet. Use project with action choose.' };
+        if (!projectsAllowed.has(name)) {
+          if (!(await ctx.speak.ask('Let him read files in your project “' + name.slice(0, 40) + '”? What he reads goes to the mind he is using.'))) return { ok: false, error: 'The user said no.' };
+          projectsAllowed.add(name);
+        }
+        return companion.project(a, {
+          path: typeof input.path === 'string' ? input.path.slice(0, 300) : undefined,
+          query: typeof input.query === 'string' ? input.query.slice(0, 200) : undefined,
+          from: Number.isFinite(input.from) ? input.from : undefined,
+          to: Number.isFinite(input.to) ? input.to : undefined
+        });
       }
       // GitHub: reading is free; any change is asked, in the words the app gives.
       case 'github_read':

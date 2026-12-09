@@ -1235,6 +1235,33 @@ try {
   outcome = await toolOut();
   check('and shows it', outcome && outcome.ok && (await page.evaluate(() => window.__companion.opened)).includes('show:~/Documents/resume.txt'));
 
+  // His project: choosing a folder is the user's own dialog; the first read of it is asked, once.
+  await toolCall('project', { action: 'read', path: 'src/cart.js' });
+  outcome = await toolOut();
+  check('project: with no folder chosen, a read says so and asks nothing', outcome && !outcome.ok && /choose/.test(outcome.error) && !(await page.$('.ask:not(.is-answered)')));
+  await toolCall('project', { action: 'choose' });
+  outcome = await toolOut();
+  check('project: choosing opens the dialog and names the folder', outcome && outcome.ok && outcome.result.project === 'shop' && !(await page.$('.ask:not(.is-answered)')));
+  await toolCall('project', { action: 'read', path: 'src/cart.js' });
+  await page.waitForTimeout(150);
+  check('project: the first read asks first, naming the project', (await page.textContent('.ask:not(.is-answered)')).includes('“shop”'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('project: declined, nothing is read', outcome && !outcome.ok && !(await page.evaluate(() => window.__companion.projectState.calls.some((c) => c.action === 'read'))));
+  await toolCall('project', { action: 'search', query: 'tax' });
+  await page.waitForTimeout(150);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('project: allowed, it searches', outcome && outcome.ok && outcome.result.matches[0] === 'src/cart.js:2: // TODO: tax');
+  await toolCall('project', { action: 'read', path: 'src/cart.js', from: 1, to: 2 });
+  outcome = await toolOut();
+  check('project: and after that reads without asking again', outcome && outcome.ok && outcome.result.text.includes('total') && !(await page.$('.ask:not(.is-answered)')));
+  await toolCall('project', { action: 'delete', path: 'src/cart.js' });
+  outcome = await toolOut();
+  check('project: it cannot be written to (there is no such action)', outcome && !outcome.ok);
+  await toolCall('project', { action: 'clear' });
+  await toolOut();
+
   await toolCall('github_read', { what: 'prs' });
   outcome = await toolOut();
   check('GitHub reads without asking', outcome && outcome.ok && outcome.result.pullRequests[0].number === 7 && !(await page.$('.ask:not(.is-answered)')));

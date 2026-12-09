@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('companion', {
   openUrl: (url) => ipcRenderer.invoke('open-url', url),
   openApp: (name) => ipcRenderer.invoke('open-app', name),
   findFiles: (query) => ipcRenderer.invoke('find-files', query),
+  project: (action, input) => ipcRenderer.invoke('project', { action, input }),
   openFile: (file, reveal) => ipcRenderer.invoke('open-file', { file, reveal }),
   spotify: (input) => ipcRenderer.invoke('spotify', input),
   selfWork: (input) => ipcRenderer.invoke('self-work', input),
