@@ -81,11 +81,22 @@ export function detectChecks(folder) {
   return out;
 }
 
+// A request that does not say what to change ("add a feature", "make it better",
+// "fix it"): once the verbs, the little words and the generic nouns are taken out,
+// nothing is left. A job on that would only waste an agent's time.
+const FILLER = new Set(['a', 'an', 'the', 'some', 'new', 'another', 'more', 'it', 'this', 'that', 'its', 'something', 'anything', 'stuff', 'please', 'can', 'could', 'you', 'just', 'to', 'for', 'me', 'my', 'one', 'on', 'in', 'of', 'with', 'help', 'now', 'and', 'then', 'also', 'really', 'very']);
+const GENERIC = new Set(['add', 'make', 'build', 'create', 'implement', 'improve', 'fix', 'do', 'change', 'update', 'work', 'feature', 'features', 'change', 'changes', 'improvement', 'improvements', 'updates', 'fixes', 'bug', 'bugs', 'thing', 'things', 'better', 'nicer', 'nice', 'cool', 'good', 'great', 'enhancement', 'enhancements', 'tweak', 'tweaks', 'project', 'app', 'repo', 'code', 'issue', 'issues', 'problem', 'problems']);
+export function vague(request) {
+  const words = String(request || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return words.filter((w) => !FILLER.has(w) && !GENERIC.has(w)).length === 0;
+}
+
 // Which rung a job starts on, and why. `history` is what earlier jobs here did
 // ({ kind, rung, ok }); `have` says which engines are installed.
 export function plan(request, { folder, history = [], have = { local: true, claude: true }, ask = {}, find = project.search } = {}) {
   const text = String(request || '').trim();
   if (!text) return { ok: false, error: 'request must say what to change' };
+  if (vague(text)) return { ok: false, error: 'That does not say what to change. Ask the user what the feature or fix should do, and where, in a sentence, then start the job.' };
   const kind = kindOf(text);
   const { files, searched } = folder ? fileHits(folder, text, find) : { files: 0, searched: 0 };
   const checks = folder ? detectChecks(folder) : [];

@@ -86,6 +86,33 @@ fs.writeFileSync(path.join(dir, 'many.txt'), Array.from({ length: 200 }, () => '
 out = project.search(dir, 'needle');
 check('a search with too many matches stops, and says so', out.ok && out.result.matches.length === project.LIMITS.hits && /Stopped early/.test(out.result.note), JSON.stringify(out.result.note));
 
+// --- Finding a repository's copy on this computer
+const home = path.join(root, 'home');
+const gitRepo = (where, url) => { fs.mkdirSync(path.join(where, '.git'), { recursive: true }); fs.writeFileSync(path.join(where, '.git', 'config'), '[core]\n\tbare = false\n[remote "origin"]\n\turl = ' + url + '\n'); };
+gitRepo(path.join(home, 'Documents', 'code', 'still'), 'https://github.com/Me/Still.git');
+gitRepo(path.join(home, 'Developer', 'still-ssh'), 'git@github.com:me/still.git');
+gitRepo(path.join(home, 'Documents', 'code', 'other'), 'https://github.com/me/other.git');
+gitRepo(path.join(home, 'Documents', 'code', 'stiller'), 'https://github.com/me/stiller.git');
+gitRepo(path.join(home, 'Documents', 'code', 'fork'), 'https://github.com/someone/still.git');
+gitRepo(path.join(home, 'Documents', 'node_modules', 'dep', 'still'), 'https://github.com/me/still.git');
+gitRepo(path.join(home, 'Library', 'Caches', 'still'), 'https://github.com/me/still.git');
+gitRepo(path.join(home, 'Documents', 'code', 'still', 'vendor', 'inner'), 'https://github.com/me/still.git');
+gitRepo(path.join(home, 'Documents', 'a', 'b', 'c', 'd', 'e', 'deep'), 'https://github.com/me/still.git');
+fs.utimesSync(path.join(home, 'Documents', 'code', 'still', '.git'), new Date(1e9), new Date(1e9));
+const roots = [[home, 2], [path.join(home, 'Documents'), 4], [path.join(home, 'Developer'), 4]];
+const clones = project.findClones('me/still', { roots });
+const copies = clones.map((c) => path.relative(home, c));
+check('a repository\'s copies are found by their origin, https or ssh, whatever the case', copies.length === 2 && copies.includes(path.join('Documents', 'code', 'still')) && copies.includes(path.join('Developer', 'still-ssh')), copies.join());
+check('the most recently changed comes first', copies[0] === path.join('Developer', 'still-ssh'), copies.join());
+check('a similar name, another owner\'s fork and another repository are not it', !copies.some((n) => /stiller|fork|other/.test(n)));
+check('node_modules, the Library, folders inside a repository and folders too deep are not looked into', !copies.some((n) => /node_modules|Library|vendor|deep/.test(n)));
+check('nothing found is an empty list', project.findClones('me/never', { roots }).length === 0 && project.findClones('', { roots }).length === 0);
+check('a look that is out of time stops', project.findClones('me/still', { roots, ms: -1 }).length === 0);
+if (links) {
+  fs.symlinkSync(path.join(home, 'Documents'), path.join(home, 'Documents', 'loop'));
+  check('a link back up the tree does not loop', project.findClones('me/still', { roots }).length === 2);
+}
+
 fs.rmSync(root, { recursive: true, force: true });
 console.log(failures ? failures + ' check(s) failed' : 'All project checks passed');
 process.exit(failures ? 1 : 0);

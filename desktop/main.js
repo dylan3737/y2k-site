@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
 import { createFreeMind, serverPath } from './freemind.js';
@@ -510,7 +511,8 @@ function runTool(name, input, signal) {
     send('tool-call', { id, name, input });
     const timer = setTimeout(() => {
       if (pendingTools.delete(id)) resolve({ ok: false, error: 'No answer from the user or the reaper in time.' });
-    }, ASKS_FIRST.includes(name) ? 90000 : SLOW.includes(name) ? 40000 : 10000);
+    // (A project's folder can be copied from GitHub, which takes a while.)
+    }, name === 'project' ? 360000 : ASKS_FIRST.includes(name) ? 90000 : SLOW.includes(name) ? 40000 : 10000);
     // Hush or ↺: stop waiting, and withdraw any question the page is asking.
     if (signal) {
       signal.addEventListener('abort', () => {
@@ -746,6 +748,7 @@ function wireIpc() {
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
   // Help with the user's project (project.js): a folder he is pointed at, and a
   // read-only look inside it. The folder is only ever chosen in the dialog.
+  let lastFound = null; // what 'find' just found: only these may be used
   const projectNow = () => {
     const there = state.project && project.checkFolder(state.project.folder);
     return there && there.ok ? there : null;
@@ -767,6 +770,37 @@ function wireIpc() {
       writeState();
       return { ok: true, result: { cleared: true } };
     }
+    // One of their GitHub repositories, by name: find its copy on this computer, or copy it
+    // here. Only a folder that was just found (or the copy just made) can be used.
+    const shown = (p) => (p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().length) : p);
+    if (action === 'find') {
+      const found = await github.resolve(i.name);
+      if (!found.ok) return found;
+      const name = found.repo.split('/')[1];
+      const folders = project.findClones(found.repo);
+      const into = /^\w[\w.-]*$/.test(name) ? path.join(os.homedir(), 'ReaperProjects', name) : null;
+      lastFound = { repo: found.repo, folders, into };
+      return { ok: true, result: { repo: found.repo, folders, shown: folders.map(shown), cloneInto: into, shownInto: into && shown(into) } };
+    }
+    const adopt = (folder, extra) => {
+      const picked = project.checkFolder(folder);
+      if (!picked.ok) return picked;
+      state.project = { folder: picked.folder };
+      writeState();
+      return { ok: true, result: { project: picked.name, git: picked.git, repo: lastFound && lastFound.repo, ...extra } };
+    };
+    if (action === 'use') {
+      if (!lastFound || !lastFound.folders.includes(i.folder)) return { ok: false, error: 'That folder is not one I just found.' };
+      return adopt(i.folder);
+    }
+    if (action === 'clone') {
+      if (!lastFound || i.repo !== lastFound.repo || !lastFound.into) return { ok: false, error: 'Ask for the repository first.' };
+      if (fs.existsSync(lastFound.into)) return { ok: false, error: shown(lastFound.into) + ' is there already, and is not a copy of ' + lastFound.repo + ': move it, or choose a folder yourself.' };
+      fs.mkdirSync(path.dirname(lastFound.into), { recursive: true });
+      const copied = await github.clone(lastFound.repo, lastFound.into);
+      if (!copied.ok) return copied;
+      return adopt(lastFound.into, { copiedTo: shown(lastFound.into) });
+    }
     const there = projectNow();
     if (action === 'status') {
       return { ok: true, result: there ? { project: there.name, git: there.git } : { project: 'none chosen yet: the user can choose a folder' } };
@@ -775,7 +809,7 @@ function wireIpc() {
     if (action === 'list') return project.list(there.folder, i.path);
     if (action === 'read') return project.read(there.folder, i.path, i.from, i.to);
     if (action === 'search') return project.search(there.folder, i.query, i.path);
-    return { ok: false, error: 'action must be choose, status, clear, list, read or search' };
+    return { ok: false, error: 'action must be choose, find, use, clone, status, clear, list, read or search' };
   });
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {
     const p = reach.realPath(file);

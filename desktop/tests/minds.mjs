@@ -341,6 +341,38 @@ try {
   events = await askFree('my gate code is 4411, by the way');
   check('and if they never asked for a note, none is kept', gate().length === 0, JSON.stringify(memory.list()));
 
+  // --- "work on still": one of their GitHub repositories by name ----------------------------
+  const workCalls = [];
+  const repoFree = { ...free, asked: [], async ask(text) { this.asked.push(text); return { text: 'x', full: false }; }, status: () => free.status(), reset() {} };
+  const repoOracle = createOracle({ getKey: () => null, getBrain: () => ({ kind: 'free', model: null }), memory, freeMind: repoFree, runTool: async (name, input) => {
+    workCalls.push(name + (input.action ? ':' + input.action : '') + (input.name ? ':' + input.name : '') + (name === 'project_work' ? ':' + input.request : ''));
+    if (name === 'project' && input.action === 'choose') {
+      if (input.name === 'kitchen') return { ok: false, error: 'None of your repositories is called "kitchen". Ask me to list your repositories.' };
+      if (input.name === 'locked') return { ok: false, error: 'The user said no.' };
+      return { ok: true, result: { project: input.name, repo: 'me/' + input.name } };
+    }
+    if (name === 'project_work') return { ok: true, result: { engine: 'the free local mind', project: 'still', branch: 'reaper/add-1' } };
+    return { ok: true, result: {} };
+  } });
+  const askRepo = (text) => new Promise((resolve) => { const ev = []; repoOracle.ask(text, (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
+  let rev = await askRepo('can you work on still, add a feature');
+  check('"work on still, add a feature" picks the repository, then asks what the feature is, and starts nothing', workCalls.join() === 'project:choose:still' && /Working on still \(me\/still\)\. What should I change/.test(said(rev)) && repoFree.asked.length === 0, workCalls.join() + ' | ' + said(rev));
+  workCalls.length = 0;
+  rev = await askRepo('work on still, add a dark mode toggle to the header');
+  check('with something real to do, it goes on to the job', workCalls.join() === 'project:choose:still,project_work:start:add a dark mode toggle to the header' && /It has begun/.test(said(rev)), workCalls.join());
+  workCalls.length = 0;
+  rev = await askRepo("let's work in my ruinborne repo");
+  check('a repo named with the word repo is picked the same way', workCalls.join() === 'project:choose:ruinborne' && /What should I change/.test(said(rev)));
+  workCalls.length = 0;
+  rev = await askRepo('work on the kitchen');
+  check('a name that is not one of their repositories goes to the model, as if nothing happened', workCalls.join() === 'project:choose:kitchen' && repoFree.asked.length === 1 && !/Working on/.test(said(rev)), workCalls.join() + ' | asked ' + repoFree.asked.length + ' | ' + said(rev));
+  workCalls.length = 0;
+  rev = await askRepo('work on locked');
+  check('if they say no to using it, that is the answer', /said no/.test(said(rev)) && repoFree.asked.length === 1, said(rev));
+  workCalls.length = 0;
+  rev = await askRepo('work on yourself');
+  check('"work on yourself" is not a repository', workCalls.every((c) => !/^project:choose/.test(c)));
+
   // --- A plain request to change their project goes straight to the job -----------------
   const projectCalls = [];
   const projectFree = { ...free, asked: [], async ask(text) { this.asked.push(text); return { text: 'x', full: false }; }, status: () => free.status(), reset() {} };

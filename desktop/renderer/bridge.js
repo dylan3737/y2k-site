@@ -95,6 +95,16 @@ function browserStandIn() {
       const p = window.__companion.projectState ||= { folder: null, calls: [] };
       p.calls.push({ action, ...input });
       if (action === 'choose') { p.folder = 'shop'; return { ok: true, result: { project: 'shop', git: true } }; }
+      // One of their repositories by name: found on this computer, or not (window.__companion.repos says which).
+      if (action === 'find') {
+        const has = (window.__companion.repos || { still: ['/Users/me/code/still'] })[input.name];
+        if (has === undefined && input.name !== 'newrepo') return { ok: false, error: 'None of your repositories is called "' + input.name + '". Ask me to list your repositories.' };
+        const folders = has || [];
+        p.found = { repo: 'me/' + input.name, folders };
+        return { ok: true, result: { repo: 'me/' + input.name, folders, shown: folders.map((f) => f.replace('/Users/me', '~')), cloneInto: '/Users/me/ReaperProjects/' + input.name, shownInto: '~/ReaperProjects/' + input.name } };
+      }
+      if (action === 'use') { if (!p.found || !p.found.folders.includes(input.folder)) return { ok: false, error: 'That folder is not one I just found.' }; p.folder = p.found.repo.split('/')[1]; return { ok: true, result: { project: p.folder, git: true, repo: p.found.repo } }; }
+      if (action === 'clone') { if (!p.found || input.repo !== p.found.repo) return { ok: false, error: 'Ask for the repository first.' }; p.folder = p.found.repo.split('/')[1]; return { ok: true, result: { project: p.folder, git: true, repo: input.repo, copiedTo: '~/ReaperProjects/' + p.folder } }; }
       if (action === 'clear') { p.folder = null; return { ok: true, result: { cleared: true } }; }
       if (action === 'status') return { ok: true, result: p.folder ? { project: p.folder, git: true } : { project: 'none chosen yet: the user can choose a folder' } };
       if (!p.folder) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };

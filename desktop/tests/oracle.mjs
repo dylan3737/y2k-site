@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle, selfChange, projectChange, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
+import { createOracle, selfChange, projectChange, workOn, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -225,9 +225,12 @@ try {
   // Hush while a permission question waits: he stops at once, and can be asked again.
   toolAnswer = 'wait';
   script = [toolTurn('look_at_screen', '{}')];
+  const requestsBefore = requests.length;
   const hushed = new Promise((resolve) => {
     oracle.ask('look', (e) => { if (e.type === 'error' || e.type === 'done') resolve(e); });
   });
+  // Wait for his request to reach the server (on a busy machine that takes a while), then a moment for the question to be asked.
+  for (let i = 0; i < 100 && requests.length === requestsBefore; i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 300));
   oracle.stop();
   const ended = await Promise.race([hushed, new Promise((r) => setTimeout(() => r('timeout'), 2000))]);
@@ -235,7 +238,7 @@ try {
   toolAnswer = { ok: true, result: {} };
   script = [TEXT_TURN];
   events = await ask('next');
-  check('he can be asked again right after', events.some((e) => e.type === 'done'));
+  check('he can be asked again right after', events.some((e) => e.type === 'done'), JSON.stringify(events).slice(0, 300));
   const after = requests[requests.length - 1].body.messages;
   check('the hushed exchange is not kept', after.length === 3 && after[2].content.endsWith(' next'), String(after.length));
 } catch (err) {
@@ -247,6 +250,12 @@ try {
 
 // --- Working on himself, with a small mind -------------------------------------------
 {
+  // "work on still": a repository by name, and what else they said.
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('"work on NAME" gives the name and what else was said', same(workOn('work on still'), { name: 'still', rest: '' }) && same(workOn('can you work on still, add a feature'), { name: 'still', rest: 'add a feature' }) &&
+    same(workOn("let's work in my ruinborne repo"), { name: 'ruinborne', rest: '' }) && same(workOn('Please work on still and add a dark mode toggle to the header.'), { name: 'still', rest: 'add a dark mode toggle to the header' }) &&
+    same(workOn('I want to change my still app'), { name: 'still', rest: '' }) && same(workOn('hey reaper, work on site: fix the footer'), { name: 'site', rest: 'fix the footer' }));
+  check('words that are not names are not', ['work on yourself', 'work on it', 'work on my homework', 'work on this', 'work on something', 'what is the weather', 'I work on Fridays', 'tell me about still'].every((t) => workOn(t) === null));
   // A plain request to change the user's project is known, and little else is.
   check('a plain request to change their project is known', projectChange('add a dark mode toggle to my project') === 'add a dark mode toggle to my project' &&
     projectChange('Can you create hello-reaper.js in the hello-world folder?') === 'create hello-reaper.js in the hello-world folder' &&

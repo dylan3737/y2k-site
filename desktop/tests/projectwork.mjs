@@ -64,6 +64,8 @@ p = withFiles('remove the old banner', 1, { have: { local: true, claude: false }
 check('without Claude Code, the free mind will try, and says so', p.engine === 'local' && /not installed/.test(p.why));
 check('with neither there is nothing to do the work', !withFiles('x y z', 1, { have: { local: false, claude: false } }).ok);
 check('an empty request is refused', !pick('  ').ok);
+for (const v of ['add a feature', 'make it better', 'fix it', 'improve the project', 'fix the bug', 'do something', 'please add a new feature']) check('"' + v + '" says nothing to change, and asks what', pw.vague(v) && !pick(v).ok && /does not say what to change/.test(pick(v).error));
+for (const v of ['add a dark mode toggle', 'refactor the payment code', 'remove the old banner', 'add tests for the cart', 'add a search box to the header', 'fix the crash when the cart is empty']) check('"' + v + '" is a request', !pw.vague(v));
 
 // --- Checks
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-pw-')));

@@ -29,6 +29,50 @@ const SECRET = /^(\.env(\..*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed2551
 
 const isSecret = (name) => SECRET.test(name);
 
+// Where the user keeps their projects, and how far down to look in each.
+export function defaultRoots(home = os.homedir()) {
+  return [[home, 2], ...['Documents', 'Developer', 'Projects', 'projects', 'Code', 'code', 'src', 'dev', 'Sites', 'Desktop', 'ReaperProjects'].map((d) => [path.join(home, d), 4])]
+    .filter(([dir]) => { try { return fs.statSync(dir).isDirectory(); } catch { return false; } });
+}
+
+// Does this folder's git config point at the repository (owner/name, any case)?
+function originIs(dir, want) {
+  let config = '';
+  try { config = fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8'); } catch { return false; }
+  return [...config.matchAll(/^\s*url\s*=\s*(.+)$/gim)].some((m) => {
+    const hit = /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(m[1].trim());
+    return !!hit && hit[1].toLowerCase() === want;
+  });
+}
+
+// Copies of owner/name already on this computer: git folders whose origin is it,
+// the most recently changed first. A bounded look (it stops after a moment), and
+// never into a repository, node_modules, the Library or hidden folders.
+export function findClones(repo, { roots = defaultRoots(), ms = 2500, most = 5 } = {}) {
+  const want = String(repo || '').toLowerCase();
+  const found = [];
+  const seen = new Map(); // folder -> the most depth it was looked at to (a deeper look later is not skipped)
+  const until = Date.now() + ms;
+  const skip = new Set(['node_modules', 'Library', 'Applications', 'Movies', 'Music', 'Pictures', 'dist', 'build', 'target', 'venv', '__pycache__']);
+  const walk = (dir, left) => {
+    if (found.length >= most || Date.now() > until) return;
+    let real;
+    try { real = fs.realpathSync(dir); } catch { return; }
+    if (seen.has(real) && seen.get(real) >= left) return;
+    seen.set(real, left);
+    let entries = [];
+    try { entries = fs.readdirSync(real, { withFileTypes: true }); } catch { return; }
+    if (entries.some((e) => e.name === '.git' && e.isDirectory())) { if (originIs(real, want) && !found.includes(real)) found.push(real); return; }
+    if (left <= 0) return;
+    for (const e of entries) {
+      if (e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith('.') && !skip.has(e.name)) walk(path.join(real, e.name), left - 1);
+    }
+  };
+  for (const [dir, depth] of roots) walk(dir, depth);
+  const changed = (d) => { try { return fs.statSync(path.join(d, '.git')).mtimeMs; } catch { return 0; } };
+  return found.sort((a, b) => changed(b) - changed(a));
+}
+
 // Is this folder one he may be pointed at?
 export function checkFolder(folder) {
   if (typeof folder !== 'string' || !path.isAbsolute(folder)) return { ok: false, error: 'The folder must be a full path.' };
