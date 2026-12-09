@@ -18,6 +18,7 @@ export const LIMITS = {
   fileBytes: 600000,   // a file larger than this is not searched or read whole
   searchFiles: 6000,   // files looked into by one search
   hits: 40,            // matches returned by one search
+  searchMs: 3000,      // time one search may take before it stops
   lineChars: 200       // characters of a matching line shown
 };
 
@@ -97,7 +98,7 @@ export function read(folder, rel, from = 1, to) {
   return { ok: true, result: { path: at.rel, lines: lines.length, from: start, to: end, text, ...(more ? { note: 'Lines ' + (end + 1) + ' to ' + lines.length + ' were not shown; ask for them with from and to.' } : {}) } };
 }
 
-export function search(folder, query, rel = '.') {
+export function search(folder, query, rel = '.', { ms = LIMITS.searchMs } = {}) {
   const q = String(query || '').trim().slice(0, 200);
   if (!q) return { ok: false, error: 'query must be a non-empty string' };
   const at = inside(folder, rel);
@@ -107,6 +108,7 @@ export function search(folder, query, rel = '.') {
   const hits = [];
   let looked = 0;
   let stopped = false;
+  const until = Date.now() + ms;
   const stack = [at.real];
   while (stack.length && !stopped) {
     const dir = stack.pop();
@@ -119,7 +121,7 @@ export function search(folder, query, rel = '.') {
       if (e.isSymbolicLink()) continue;
       if (e.isDirectory()) { stack.push(full); continue; }
       if (!e.isFile()) continue;
-      if (++looked > LIMITS.searchFiles) { stopped = true; break; }
+      if (++looked > LIMITS.searchFiles || Date.now() > until) { stopped = true; break; }
       let buf;
       try { if (fs.statSync(full).size > LIMITS.fileBytes) continue; buf = fs.readFileSync(full); } catch { continue; }
       if (looksBinary(buf)) continue;

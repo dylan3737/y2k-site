@@ -102,6 +102,36 @@ function browserStandIn() {
       if (action === 'read') return { ok: true, result: { path: input.path, lines: 2, from: 1, to: 2, text: '1: export const total = 1;\n2: export const tax = 2;\n' } };
       return { ok: true, result: { query: input.query, matches: ['src/cart.js:2: // TODO: tax'] } };
     },
+    // A made-up job on a project, for the page tests: what was asked and what was started.
+    async projectWork(action, input = {}) {
+      const w = window.__companion.projectWork ||= { calls: [], job: null };
+      w.calls.push({ action, ...input });
+      const p = window.__companion.projectState;
+      if (action === 'status') return { ok: true, result: w.job || { job: 'none: no job has worked on a project yet' } };
+      if (action === 'cancel' || action === 'undo') return w.job ? { ok: true, result: { [action === 'cancel' ? 'cancelled' : 'discarded']: w.job.branch } } : { ok: false, error: 'There is no job to ' + action + '.' };
+      if (!p || !p.folder) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+      const big = /redesign|migrate/.test(input.request || '');
+      const pick = input.model === 'opus' || big ? { engine: 'claude', model: 'opus', name: 'Claude Opus 5.5', why: 'a large change', cost: 'uses your Claude usage', rung: 3 }
+        : /remove|delete/.test(input.request || '') ? { engine: 'claude', model: 'haiku', name: 'Claude Haiku 5.5', why: 'it removes code, which the free mind has been the least dependable at', cost: 'uses your Claude usage', rung: 1 }
+          : { engine: 'local', name: 'the free local mind', why: 'a small change; the free mind is enough', cost: 'free, on this computer', rung: 0 };
+      const planned = { project: p.folder, kind: 'small', files: 2, checks: ['lint', 'test'], next: 'Claude Haiku 5.5', ...pick };
+      if (action === 'plan') return { ok: true, result: planned };
+      w.job = { project: p.folder, request: input.request, step: 'the coding agent is making the change', finished: false, branch: 'reaper/test-1', engine: input.engine, model: input.model };
+      return { ok: true, result: { opened: 'Terminal', project: p.folder, engine: pick.name, branch: 'reaper/test-1', checks: ['lint', 'test'], status: 'Started, not done.' } };
+    },
+    // What he watches, made up for the page tests.
+    async overseer(action, input = {}) {
+      const o = window.__companion.overseerState ||= { watching: [], calls: [] };
+      o.calls.push({ action, ...input });
+      if (action === 'watch') {
+        if (!['pr', 'run', 'job'].includes(input.what)) return { ok: false, error: 'what must be pr, run or job' };
+        o.watching.push({ what: input.what === 'job' ? 'the job' : (input.what === 'pr' ? 'PR #' : 'run ') + input.number, now: 'checks are running.' });
+        return { ok: true, result: { watching: o.watching[o.watching.length - 1].what, now: 'checks are running.', count: o.watching.length } };
+      }
+      if (action === 'unwatch') { const n = o.watching.length; o.watching = []; return { ok: true, result: { stopped: n, watching: 0 } }; }
+      if (action === 'watching') return { ok: true, result: { watching: o.watching } };
+      return { ok: true, result: { watching: o.watching, repo: 'me/site', openPullRequests: [{ number: 7 }], latestRuns: [], needsYou: 'nothing' } };
+    },
     async openFile(file, reveal) { (window.__companion.opened ||= []).push((reveal ? 'show:' : 'file:') + file); return { ok: true, result: { opened: file } }; },
     trash: async (paths) => ({ ok: 0, failed: paths.length }),
     pathForFile: () => '',
@@ -143,6 +173,7 @@ function browserStandIn() {
     onCommand: listen('command'),
     onSettings: listen('settings'),
     onCrypt: listen('crypt'),
+    onOverseer: listen('overseer'),
     onDoors: listen('doors'),
     onFreeProgress: listen('free-progress'),
     onSpeech: listen('speech'),

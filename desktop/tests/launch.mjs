@@ -148,6 +148,12 @@ try {
 
   // Shatter and Glitch on a real capture of the screen.
   // (Waited for, not timed: on CI's virtual display a capture can take a second or more.)
+  // The app honours the system's "reduce motion" setting and refuses these effects when it
+  // is on. CI's Windows sessions report it differently from run to run, so where it is on
+  // there is nothing to draw: the three checks are skipped, and say so.
+  if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    console.log('SKIP  Shatter, Glitch and Melt: this system has "reduce motion" on, so the app rightly refuses them');
+  } else {
   const gone = () => page.waitForFunction(() => !document.querySelector('.fx-canvas'), null, { timeout: 10000 }).then(() => true, () => false);
   page.evaluate(() => window.__reaper.abilities.cast('shatter'));
   const drew = await page.waitForSelector('.fx-canvas', { timeout: 8000 }).then(() => true, () => false);
@@ -162,6 +168,7 @@ try {
   await page.waitForTimeout(2900);
   const melted = await page.textContent('#bubble');
   check('Melt runs its shader in the app', melted.includes('Set again'), melted);
+  }
 
   // Speak's clipboard tools go through the main process.
   await page.evaluate(() => window.companion.clipboardWrite('from the reaper'));

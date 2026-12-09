@@ -1262,6 +1262,67 @@ try {
   await toolCall('project', { action: 'clear' });
   await toolOut();
 
+  // Changing his project: planned, then asked with the pick named; the work is in a Terminal, on a branch.
+  await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
+  outcome = await toolOut();
+  check('project_work: with no project chosen it says so, and asks nothing', outcome && !outcome.ok && /choose/.test(outcome.error) && !(await page.$('.ask:not(.is-answered)')));
+  await toolCall('project', { action: 'choose' });
+  await toolOut();
+  await toolCall('project_work', { action: 'plan', request: 'rename the label on the button' });
+  outcome = await toolOut();
+  check('project_work: a plan names the engine and why, without asking or starting', outcome && outcome.ok && outcome.result.engine === 'local' && /free/.test(outcome.result.cost) && !(await page.$('.ask:not(.is-answered)')) &&
+    !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))), JSON.stringify(outcome));
+  await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
+  await page.waitForTimeout(200);
+  const askText = await page.textContent('.ask:not(.is-answered)');
+  check('project_work: starting asks first, naming the project, the engine, why, and that nothing is merged', askText.includes('“shop”') && askText.includes('Claude Haiku 5.5') && /removes code/.test(askText) && /nothing is merged/.test(askText) && /Claude usage/.test(askText), askText);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('project_work: declined, nothing starts', outcome && !outcome.ok && !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))));
+  await toolCall('project_work', { action: 'start', request: 'rename the label on the button' });
+  await page.waitForTimeout(200);
+  check('project_work: a small job says it is free', (await page.textContent('.ask:not(.is-answered)')).includes('free, on this computer'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('project_work: allowed, a Terminal opens on a branch of its own', outcome && outcome.ok && outcome.result.opened === 'Terminal' && /^reaper\//.test(outcome.result.branch), JSON.stringify(outcome));
+  await toolCall('project_work', { action: 'status' });
+  outcome = await toolOut();
+  check('project_work: its status is free to read', outcome && outcome.ok && outcome.result.branch === 'reaper/test-1' && !(await page.$('.ask:not(.is-answered)')));
+  await toolCall('project_work', { action: 'cancel' });
+  await page.waitForTimeout(150);
+  check('project_work: cancelling asks, and says the work is kept', (await page.textContent('.ask:not(.is-answered)')).includes('is kept on its branch'));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  await toolOut();
+  await toolCall('project_work', { action: 'delete' });
+  outcome = await toolOut();
+  check('project_work: an unknown action is refused', outcome && !outcome.ok);
+  await toolCall('project', { action: 'clear' });
+  await toolOut();
+
+  // What he watches: reading GitHub is free, so adding a watch asks nothing.
+  await toolCall('watch', { action: 'add', what: 'pr', number: 22 });
+  outcome = await toolOut();
+  check('watch: a pull request is watched without asking', outcome && outcome.ok && outcome.result.watching === 'PR #22' && !(await page.$('.ask:not(.is-answered)')), JSON.stringify(outcome));
+  await toolCall('watch', { action: 'list' });
+  outcome = await toolOut();
+  check('watch: and listed', outcome && outcome.ok && outcome.result.watching.length === 1);
+  await toolCall('watch', { action: 'add', what: 'branch' });
+  outcome = await toolOut();
+  check('watch: a kind he cannot watch is refused', outcome && !outcome.ok);
+  await toolCall('watch', { action: 'sell' });
+  outcome = await toolOut();
+  check('watch: an unknown action is refused', outcome && !outcome.ok);
+  await toolCall('overview', {});
+  outcome = await toolOut();
+  check('overview: one look at everything running', outcome && outcome.ok && outcome.result.repo === 'me/site' && outcome.result.watching.length === 1);
+  // When something he watches changes, he says so; a failing one with a bell.
+  await page.evaluate(() => window.__companion.emit('overseer', { id: 'w1', text: 'Pull request #22: checks failed (windows).', level: 'attention' }));
+  await page.waitForTimeout(200);
+  check('watch: a change is said in his bubble', (await page.textContent('#bubble')).includes('checks failed (windows)'));
+  await toolCall('watch', { action: 'remove', all: true });
+  outcome = await toolOut();
+  check('watch: and stopped', outcome && outcome.ok && outcome.result.stopped === 1);
+
   await toolCall('github_read', { what: 'prs' });
   outcome = await toolOut();
   check('GitHub reads without asking', outcome && outcome.ok && outcome.result.pullRequests[0].number === 7 && !(await page.$('.ask:not(.is-answered)')));

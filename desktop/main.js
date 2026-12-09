@@ -6,15 +6,17 @@ import {
   globalShortcut, nativeImage, desktopCapturer, shell, safeStorage, clipboard, systemPreferences, dialog
 } from 'electron';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE } from './oracle.js';
+import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
 import { createFreeMind, serverPath } from './freemind.js';
 import * as reach from './reach.js';
 import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
 import * as project from './project.js';
+import { createOverseer } from './overseer.js';
+import * as projectwork from './projectwork.js';
 import { createGithub } from './github.js';
 import { listModels } from './ollama.js';
 import * as crypt from './crypt.js';
@@ -40,7 +42,7 @@ app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 // --- Saved state ---------------------------------------------------------
 const state = {
   soul: 100, best: 0, wander: true, chatty: true, muted: false,
-  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], project: null, greeted: null,
+  ravens: [], hourglass: null, stats: {}, apiKey: null, memories: [], project: null, watches: [], projectOutcomes: [], greeted: null,
   // Whether the first-run guide has been seen (finished or skipped).
   guided: false,
   // Whose mind Speak borrows: 'free' (built in, on this computer), 'claude' (an
@@ -166,7 +168,7 @@ const freeMind = createFreeMind({
   // REAPER_MODELS_DIR lets the tests point it at a model they already have.
   dir: process.env.REAPER_MODELS_DIR || path.join(app.getPath('userData'), 'models'),
   system: SYSTEM + SMALL_MODEL_NOTE,
-  tools: TOOL_DEFS.filter((t) => !FREE_TOOLS_EXCLUDE.includes(t.name)),
+  tools: TOOL_DEFS.filter((t) => !FREE_TOOLS_EXCLUDE.includes(t.name)).map((t) => compactTool(t)),
   // llama.cpp's llama-server, which runs the model in its own process.
   // REAPER_LLAMA_SERVER lets the tests use another one.
   server: process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here })
@@ -497,9 +499,9 @@ const pendingTools = new Map();
 let toolSeq = 0;
 
 // Tools that wait for the user to allow them get longer to answer.
-const ASKS_FIRST = ['look_at_screen', 'read_clipboard', 'open_url', 'open_app', 'find_files', 'open_file', 'work_on_myself', 'github_act', 'project'];
+const ASKS_FIRST = ['look_at_screen', 'read_clipboard', 'open_url', 'open_app', 'find_files', 'open_file', 'work_on_myself', 'github_act', 'project', 'project_work'];
 // Tools that go out to the web get longer too.
-const SLOW = ['web_search', 'read_webpage', 'spotify', 'github_read', 'github_act'];
+const SLOW = ['web_search', 'read_webpage', 'spotify', 'github_read', 'github_act', 'watch', 'overview', 'project_work'];
 
 function runTool(name, input, signal) {
   return new Promise((resolve) => {
@@ -637,6 +639,70 @@ function wireIpc() {
     if (mode === 'describe') return github.describe(i);
     if (mode === 'act') return github.act(i);
     return github.read(i);
+  });
+  // The overseer (overseer.js): what he watches for the user, and says when it
+  // changes. Polled once a minute, and only while something is watched.
+  const overseer = createOverseer({
+    github,
+    // The newest job, on himself or on a project.
+    jobStatus: async () => {
+      const dir = app.getPath('userData');
+      const mtime = (f) => { try { return f ? fs.statSync(f).mtimeMs : 0; } catch { return 0; } };
+      return mtime(projectwork.latest(dir)) > mtime(selfwork.latestJob(dir)) ? projectwork.jobStatus(dir) : selfwork.jobStatus(dir);
+    },
+    load: () => (Array.isArray(state.watches) ? state.watches : []),
+    save: (watches) => { state.watches = watches; writeState(); },
+    notify: (event) => {
+      send('overseer', event);
+      if (Notification.isSupported()) new Notification({ title: event.level === 'attention' ? 'Reaper: this needs you' : 'Reaper', body: event.text, icon: asset('icon.png'), silent: true }).show();
+    }
+  });
+  setInterval(() => { if (overseer.count()) overseer.tick().catch(() => {}); }, 60000).unref();
+  ipcMain.handle('overseer', async (_e, { action, input } = {}) => {
+    const i = input && typeof input === 'object' ? input : {};
+    if (action === 'watch') return overseer.add(i);
+    if (action === 'unwatch') return overseer.remove(i);
+    if (action === 'watching') return overseer.list();
+    if (action === 'overview') return overseer.overview(i);
+    return { ok: false, error: 'action must be watch, unwatch, watching or overview' };
+  });
+  // Working on the user's project (projectwork.js): the engine is picked for the
+  // job (plan), then a script in Terminal changes the project on a fresh branch.
+  // Asked in the page first, with the pick named.
+  let claudeSeen = { at: 0, ok: false };
+  const claudeInstalled = () => new Promise((resolve) => {
+    if (Date.now() - claudeSeen.at < 60000) return resolve(claudeSeen.ok);
+    // An app started from the Finder has a short PATH: ask the user's own shell.
+    execFile(process.env.SHELL || '/bin/zsh', ['-lc', 'command -v claude'], { timeout: 5000 }, (err, out) => {
+      claudeSeen = { at: Date.now(), ok: !err && !!String(out).trim() };
+      resolve(claudeSeen.ok);
+    });
+  });
+  const settle = () => {
+    const outcome = projectwork.settleOutcome(app.getPath('userData'));
+    if (outcome) { state.projectOutcomes = projectwork.record(state.projectOutcomes || [], outcome); writeState(); }
+  };
+  setInterval(settle, 60000).unref();
+  ipcMain.handle('project-work', async (_e, { action, input } = {}) => {
+    const i = input && typeof input === 'object' ? input : {};
+    const dataDir = app.getPath('userData');
+    const there = projectNow();
+    if (action === 'status') { settle(); return projectwork.jobStatus(dataDir); }
+    if (action === 'cancel') return projectwork.cancelJob(dataDir);
+    if (action === 'undo') return projectwork.undoJob(dataDir);
+    if (!there) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+    const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here });
+    const have = { local: !!server && fs.existsSync(server), claude: await claudeInstalled() };
+    const picked = projectwork.plan(i.request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
+    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, ...picked } } : picked;
+    if (action === 'start') {
+      if (!picked.ok) return picked;
+      // The page asked about this pick; it is the one used.
+      if (picked.engine === 'local') freeMind.unload();
+      return projectwork.start({ request: i.request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
+        otherRunning: () => selfwork.isRunning(dataDir) });
+    }
+    return { ok: false, error: 'action must be plan, start, status, cancel or undo' };
   });
   // Working on himself: a script in Terminal the user watches (selfwork.js).
   // Asked in the page first. The local coding mind needs the memory, so the

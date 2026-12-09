@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle, selfChange } from '../oracle.js';
+import { createOracle, selfChange, projectChange, compactTool, TOOL_DEFS } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -229,6 +229,23 @@ try {
 
 // --- Working on himself, with a small mind -------------------------------------------
 {
+  // A plain request to change the user's project is known, and little else is.
+  check('a plain request to change their project is known', projectChange('add a dark mode toggle to my project') === 'add a dark mode toggle to my project' &&
+    projectChange('Can you create hello-reaper.js in the hello-world folder?') === 'create hello-reaper.js in the hello-world folder' &&
+    projectChange('please fix the crash in the cart code in my repo') === 'fix the crash in the cart code in my repo' && projectChange('remove the old banner from my project') === 'remove the old banner from my project' &&
+    projectChange('create a hello world personalized for you, reaper in the hello-world folder') !== null);
+  check('questions, GitHub things, and "for me" are not', projectChange('what is in my project folder?') === null && projectChange('create a pull request for my project') === null &&
+    projectChange('open an issue in my repo') === null && projectChange('make me a list of the files in my project') === null && projectChange('create a new repo') === null &&
+    projectChange('how do I add tests to my project?') === null && projectChange('add a button to your ring') === null && projectChange('open my project') === null);
+  check('it needs a project, repo or folder named', projectChange('add a dark mode toggle') === null && projectChange('fix the crash') === null);
+  check('a request to change himself still is his own', selfChange('add a button to your ring') !== null && projectChange('add a button to your ring') === null);
+  // The tools the free mind is given are shortened, and say the same things.
+  const whole = JSON.stringify(TOOL_DEFS).length;
+  const short = JSON.stringify(TOOL_DEFS.map((t) => compactTool(t))).length;
+  check('the free mind\'s tools are much shorter', short < whole * 0.7, whole + ' -> ' + short);
+  check('but keep every tool, its name and its choices', TOOL_DEFS.every((t) => compactTool(t).name === t.name && JSON.stringify(compactTool(t).input_schema.required) === JSON.stringify(t.input_schema.required)) &&
+    JSON.stringify(compactTool(TOOL_DEFS.find((t) => t.name === 'project_work')).input_schema.properties.action.enum) === JSON.stringify(['plan', 'start', 'status', 'cancel', 'undo']));
+  check('and a short description is left as it is', compactTool({ name: 'x', description: 'Do it.', input_schema: { type: 'object', properties: {} } }).description === 'Do it.');
   check('a plain request to change himself is known', selfChange('can you make your ghosts slower?') === 'make your ghosts slower' &&
     selfChange('remove the soul meter') === 'remove the soul meter' && selfChange('hide the soul meter') === 'hide the soul meter' && selfChange('Can you get rid of the dragon?') === 'get rid of the dragon' && selfChange('move your ring to the left') === 'move your ring to the left' && selfChange('Please make the ghosts bigger.') === 'make the ghosts bigger' &&
     selfChange('give yourself a hat') === 'give yourself a hat' && selfChange('work on yourself: make the ghosts slower') === 'make the ghosts slower');

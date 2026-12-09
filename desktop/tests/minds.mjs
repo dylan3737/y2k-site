@@ -2,7 +2,7 @@
 // commands he follows with no model at all. Plain Node: no Electron, no Ollama.
 import { createServer } from 'node:http';
 import { createOracle } from '../oracle.js';
-import { parseCommand } from '../offline.js';
+import { parseCommand, keepNote } from '../offline.js';
 import { ollamaHost } from '../ollama.js';
 
 let failures = 0;
@@ -289,7 +289,7 @@ try {
   check('↺ starts its conversation afresh', free.resets === resetsBefore + 1 && free.asked.at(-1).includes('What you remember'));
   free.script = [{ say: 'A long one.', full: true }];
   events = await askFree('and another');
-  check('a conversation too long for it is started afresh, and he says so', events.some((e) => e.type === 'note' && /Starting fresh/.test(e.text)) && last(events).type === 'done');
+  check('a conversation too long for it is trimmed, and he says so', events.some((e) => e.type === 'note' && /older part is let go/.test(e.text)) && last(events).type === 'done');
 
   free.script = [{ hang: true }];
   const hush = new Promise((resolve) => freeOracle.ask('tell me everything', (e) => { if (e.type === 'error' || e.type === 'done') resolve(e); }));
@@ -310,6 +310,59 @@ try {
   events = await askFree('burn it and tell me a story');
   check('a failure after a spell is reported, and the spell is not cast twice', toolCalls.length === 1 && last(events).code === 'error', JSON.stringify(toolCalls));
 
+  // --- Remembering: more ways to ask, and a model that says it did and did not --------
+  const keepCases = [
+    ['remember I like tea', 'I like tea'], ['Remember that my name is Sam.', 'My name is Sam'], ['please remember my gate code is 4411', 'My gate code is 4411'],
+    ['can you remember that I work Fridays?', null], ['Could you remember that I work Fridays', 'I work Fridays'], ['hey reaper, remember: the wifi is "moon"', 'The wifi is "moon"'],
+    ['keep in mind that I am vegetarian', 'I am vegetarian'], ["don't forget my sister is called Anna", 'My sister is called Anna'], ['make a note that the demo is Monday', 'The demo is Monday'],
+    ['note that the build is red', 'The build is red'], ['my name is Sam, remember that', 'My name is Sam'], ["I'd like you to remember I hate cilantro", 'I hate cilantro']
+  ];
+  for (const [text, want] of keepCases) check('"' + text + '" keeps ' + JSON.stringify(want), keepNote(text) === want, JSON.stringify(keepNote(text)));
+  check('questions and look-ups are not notes', keepNote('what do you remember?') === null && keepNote('do you remember my name?') === null && keepNote('remember what I said?') === null &&
+    keepNote('remember what I told you yesterday') === null && keepNote('I remember when this was a field') === null && keepNote('note the time') === null && keepNote('save the file') === null);
+  check('"remember" in the middle of a sentence is not a note unless it is asked for loosely', keepNote('so, thinking ahead, please remember that my gate code is 4411') === null &&
+    keepNote('so, thinking ahead, please remember that my gate code is 4411', { loose: true }) === 'My gate code is 4411');
+  // A small model that says "Remembered" without calling the tool: if they asked, it is kept.
+  // (remember is kept in the oracle's own memory, so that is where it shows.)
+  const gate = () => memory.list().filter((n) => /gate code/i.test(n.text));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ say: 'Remembered: your gate code.' }];
+  toolCalls.length = 0;
+  events = await askFree('so, thinking ahead, please remember that my gate code is 4411');
+  check('a model that claims it remembered, without calling the tool, has it kept after all', gate().length === 1 && gate()[0].text === 'My gate code is 4411' && /\(Kept\.\)/.test(said(events)), JSON.stringify(memory.list()));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ tool: 'remember', input: { note: 'Gate code 4411' }, say: 'Remembered.' }];
+  events = await askFree('so, thinking ahead, please remember that my gate code is 4411');
+  check('one that did call it is not done twice', gate().length === 1 && gate()[0].text === 'Gate code 4411', JSON.stringify(memory.list()));
+  for (const n of gate()) memory.remove(n.id);
+  free.script = [{ say: 'Noted!' }];
+  events = await askFree('my gate code is 4411, by the way');
+  check('and if they never asked for a note, none is kept', gate().length === 0, JSON.stringify(memory.list()));
+
+  // --- A plain request to change their project goes straight to the job -----------------
+  const projectCalls = [];
+  const projectFree = { ...free, asked: [], async ask(text) { this.asked.push(text); return { text: 'x', full: false }; }, status: () => free.status(), reset() {} };
+  const chosen = { yes: false };
+  const projOracle = createOracle({ getKey: () => null, getBrain: () => ({ kind: 'free', model: null }), memory, freeMind: projectFree, runTool: async (name, input) => {
+    projectCalls.push(name + (input.action ? ':' + input.action : ''));
+    if (name === 'project' && input.action === 'choose') { chosen.yes = true; return { ok: true, result: { project: 'shop' } }; }
+    if (name === 'project_work') {
+      return chosen.yes ? { ok: true, result: { engine: 'the free local mind', project: 'shop', branch: 'reaper/add-1' } }
+        : { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
+    }
+    return { ok: true, result: {} };
+  } });
+  const askProj = (text) => new Promise((resolve) => { const ev = []; projOracle.ask(text, (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
+  let pev = await askProj('add a dark mode toggle to my project');
+  check('a request to change their project starts the job, choosing the folder first if there is none, and asks no model',
+    projectCalls.join() === 'project_work:start,project:choose,project_work:start' && projectFree.asked.length === 0 && /It has begun/.test(said(pev)) && /shop/.test(said(pev)) && /reaper\/add-1/.test(said(pev)), projectCalls.join() + ' | ' + said(pev));
+  projectCalls.length = 0;
+  pev = await askProj('create hello.js in the hello-world folder');
+  check('with a project chosen it starts at once', projectCalls.join() === 'project_work:start', projectCalls.join());
+  projectCalls.length = 0;
+  pev = await askProj('where is the tax code in my project?');
+  check('a question about the project goes to the model, not the job', projectCalls.length === 0 && projectFree.asked.length === 1);
+
   // --- The command parser ----------------------------------------------------------
   const at2pm = new Date(2026, 10, 17, 14, 0);
   const sent = async (text) => {
@@ -327,6 +380,17 @@ try {
     const got = await sent(text);
     check(text, !!got && got.minutes === minutes && got.text === 'Stretch', JSON.stringify(got));
   }
+  // "open my X repo" goes through GitHub for the address; it is never guessed from the name.
+  const repoCalls = [];
+  const repoRun = parseCommand('open my ruinborne repo', at2pm);
+  const repoSaid = repoRun && await repoRun({ tool: async (name, input) => { repoCalls.push({ name, ...input }); return name === 'github_read' ? { ok: true, result: { repo: 'me/ruinborne', url: 'https://github.com/me/ruinborne' } } : { ok: true, result: {} }; }, memory });
+  check('"open my ruinborne repo" asks GitHub, then opens the address GitHub gave', repoCalls.length === 2 && repoCalls[0].name === 'github_read' && repoCalls[0].what === 'overview' && repoCalls[0].repo === 'ruinborne' &&
+    repoCalls[1].name === 'open_url' && repoCalls[1].url === 'https://github.com/me/ruinborne' && /me\/ruinborne/.test(repoSaid), JSON.stringify(repoCalls));
+  repoCalls.length = 0;
+  const missing = await parseCommand('open the nothing repo', at2pm)({ tool: async (name) => { repoCalls.push(name); return { ok: false, error: 'None of your repositories is called "nothing".' }; }, memory });
+  check('a repository GitHub does not know is said so, and nothing is opened', repoCalls.join() === 'github_read' && /None of your repositories/.test(missing), missing);
+  const siteGot = await sent('open ruinborne.com');
+  check('an address the user typed is still opened as typed', siteGot && siteGot.name === 'open_url' && siteGot.url === 'https://ruinborne.com');
   check('a long sentence that mentions fire is not an order', parseCommand('please explain why fire burns hotter in pure oxygen') === null);
   check('small talk is not a command', parseCommand('hello there') === null && parseCommand('what is the capital of France') === null);
   check('a reminder past a week is turned down', (await sent('remind me in 3 weeks to stretch')) === null);

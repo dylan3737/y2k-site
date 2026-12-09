@@ -52,6 +52,9 @@ check('an issue, its body kept short, its latest comments', out.ok && out.result
 out = await g.read({ what: 'run', number: 99 });
 check('a failed run, with the end of its log', out.ok && out.result.result === 'failure' && out.result.failedLogTail.includes('the ghosts are too fast'));
 out = await g.read({ what: 'my_branches' });
+const madeUp = await g.read({ what: 'prs', repo: 'your-username/portfolio' });
+check('a made-up owner in front of a real repository name still finds the user\'s own', madeUp.ok && last().args.includes('-R') && last().args.includes('me/portfolio'), JSON.stringify(last()));
+check('the repositories carry their addresses, for opening one', (await g.read({ what: 'repos' })).result.repositories.every((r) => r.url === 'https://github.com/' + r.repo));
 check('his own branches', out.ok && out.result.branches[0].branch === 'reaper/bone-hound');
 for (const [bad, input] of [['an issue with no number', { what: 'issue' }], ['something unknown', { what: 'secrets' }]]) {
   const n = calls.length;

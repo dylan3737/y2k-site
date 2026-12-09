@@ -227,6 +227,25 @@ function cryptwork(text) {
   };
 }
 
+// What to keep from a request to remember something, or null: "remember I like
+// tea", "can you remember that my name is Sam?", "keep in mind I work Fridays",
+// "don't forget the gate code is 4411", "make a note that…", "my name is Sam,
+// remember that". Not a question about what he remembers. With `loose`, the
+// request may come anywhere in the sentence (to catch a small model saying it
+// kept something, when the user did ask).
+export function keepNote(original, { loose = false } = {}) {
+  const t = String(original || '').trim();
+  if (!t || /\?\s*$/.test(t)) return null;
+  const lead = String.raw`(?:(?:hey|ok|okay)[,!]?\s+)?(?:reaper[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|i want you to\s+|i'd like you to\s+|i need you to\s+)?(?:please\s+)?`;
+  const ask = String.raw`(?:remember|keep in mind|don'?t forget|do not forget|make a note(?: of)?|take note(?: of)?|note(?= that\b))[:,]?\s+(?:that\s+)?`;
+  const front = new RegExp((loose ? '' : '^') + lead + ask + '(.{2,300})$', 'i').exec(t);
+  const back = /^(.+?)[\s,;.!-]+(?:please\s+)?remember\s+(?:that|this|it)[\s.!]*$/i.exec(t);
+  const note = ((front && front[1]) || (back && back[1]) || '').replace(/[\s.]+$/, '');
+  // "remember what I said" is not a note.
+  if (note.length < 2 || /^(what|when|where|who|why|how|which|whether|if)\b/i.test(note)) return null;
+  return note[0].toUpperCase() + note.slice(1);
+}
+
 function remembering(text, original) {
   if (/^what do you (remember|know)\b|^(memories|memory)\??$/.test(text)) {
     return async ({ memory }) => {
@@ -235,12 +254,10 @@ function remembering(text, original) {
     };
   }
   // "remember I like tea", or "my name is Sam, remember that".
-  const keep = /^(please\s+)?remember\s+(that\s+)?(.+)$/i.exec(original.trim()) ||
-    /^()()(.+?)[\s,;.!-]+(please\s+)?remember\s+(that|this|it)[\s.!]*$/i.exec(original.trim());
-  if (keep) {
-    const note = keep[3].replace(/[\s.]+$/, '');
+  const note = keepNote(original);
+  if (note) {
     return async ({ tool }) => {
-      const out = await tool('remember', { note: note[0].toUpperCase() + note.slice(1) });
+      const out = await tool('remember', { note });
       return out.ok ? 'Kept.' : failed(out);
     };
   }
@@ -364,6 +381,16 @@ function reaching(text, original) {
   }
   if (/^(list |show )?(my )?(github )?repos(itories)?\??$/.test(text)) return gh({ what: 'repos' }, (r) => list(r.repositories, (x) => x.repo + (x.private ? ' (private)' : '')));
   if (/^(github )?notifications\??$/.test(text)) return gh({ what: 'notifications' }, (r) => list(r.notifications, (x) => x.repo + ': ' + x.title));
+  // "open my ruinborne repo": GitHub says where it is. A name is never turned into a web address.
+  const repo = /^(?:open|show|go to|take me to|pull up)\s+(?:my\s+|the\s+)?([\w.-]+(?:\/[\w.-]+)?)\s+(?:repo|repository)(?:\s+on github)?$/.exec(text);
+  if (repo) {
+    return async ({ tool }) => {
+      const info = await tool('github_read', { what: 'overview', repo: repo[1] });
+      if (!info.ok) return info.error || 'GitHub would not answer.';
+      const out = await tool('open_url', { url: info.result.url });
+      return out.ok ? 'There: ' + info.result.repo + '.' : out.error || 'I could not.';
+    };
+  }
   // The user's own spelling of the last words, for what goes to a search.
   const words = (part) => original.trim().replace(/[!.?]+$/, '').replace(/\s+on spotify$/i, '').split(/\s+/).slice(-part.split(' ').length).join(' ');
   const music = (input, line) => async ({ tool }) => {
