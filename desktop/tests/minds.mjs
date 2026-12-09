@@ -193,6 +193,8 @@ try {
   check('he can say what he remembers', /coffee black/.test(said(events)));
   events = await ask('forget coffee');
   check('and forget it', !notes.some((n) => /coffee/.test(n.text)), said(events));
+  events = await ask('remember my pin is 1379');
+  check('a PIN is refused as a note, with the reason, and nothing is kept', !memory.list().some((n) => /1379/.test(n.text)) && /secret/.test(said(events)), said(events));
   events = await ask('burn it');
   check('a screen trick needs no model', toolCalls.at(-1).name === 'cast' && toolCalls.at(-1).input.ability === 'burn');
   events = await ask('help');

@@ -371,7 +371,7 @@ These need no model at all. Type them the way they are written here, or close to
 | "What's this error on my screen?" | **Look**: takes a picture of your screen, with him hidden, and looks at it |
 | "Summarize what I copied" | **Clipboard**: reads the text you copied |
 | "Copy that for me" | **Clipboard**: puts his text on your clipboard |
-| "My name is Sam" / "Remember I like tea" | **Memory**: keeps short notes about you across conversations and restarts (up to 50) |
+| "My name is Sam" / "Remember I like tea" | **Memory**: keeps short notes about you across conversations and restarts (up to 50). Notes sit in a plain file on your computer and go to the mind he is using at the start of each chat, so **he will not keep a PIN, password, key or card number**: it is refused, and one kept before is never shown to a mind (say "forget pin" to delete it) |
 | "How did today go?" | **Tally**: time at the computer, timers finished, ghosts caught, files reaped |
 | "How's the garden?" / "Plant two moss sprites" / "Buy green thumbs" | **Garden**: counts your souls, workers, upgrades and milestones, raises workers, or buys an upgrade. He spends souls only when you ask. |
 | "What's the latest on…" / "Look up…" | **Web**: searches the web (DuckDuckGo, or Bing when DuckDuckGo turns him away; no key) and reads the pages it finds, then says where the answer came from |

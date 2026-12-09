@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle, selfChange, projectChange, compactTool, TOOL_DEFS } from '../oracle.js';
+import { createOracle, selfChange, projectChange, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -172,6 +172,24 @@ try {
   script = [toolTurn('forget_memory', '{"id":"m1"}'), TEXT_TURN];
   await ask('forget my name');
   check('forget_memory removes it', !notes.some((n) => n.id === 'm1'));
+
+  // Secrets are not kept, and one kept before this check is never shown to a mind.
+  check('a PIN, a password, a key and a card number look like secrets', ['My pin is 1379', 'the password is hunter2', 'my API key is sk-ant-abc', 'card number 4111 1111 1111 1111', 'ssn 123-45-6789',
+    'my recovery code for the account is 123456', 'Wi-Fi passphrase: moon'].every(looksSecret));
+  check('a name, a taste, a gate code and a plan do not', ['Name is Sam', 'Likes tea', 'The gate code is 4411', 'Works Fridays', 'Sister is called Anna', 'The demo is Monday'].every((t) => !looksSecret(t)));
+  script = [toolTurn('remember', '{"note":"My pin is 1379"}'), TEXT_TURN];
+  const before = notes.length;
+  await ask('remember my pin is 1379');
+  check('remember refuses a secret, and keeps nothing', notes.length === before && !notes.some((n) => /1379/.test(n.text)));
+  notes.push({ id: 'old', text: 'My pin is 1379 with the password to hide it' });
+  oracle.forget();
+  requests.length = 0;
+  script = [TEXT_TURN];
+  await ask('hello');
+  const sentOut = JSON.stringify(requests[0].body.messages);
+  check('a secret kept before is not sent to the model, but other notes are', !/1379|password/.test(sentOut) && /What you remember about the user/.test(sentOut) && /Likes tea/.test(sentOut), sentOut.slice(0, 300));
+  check('and the model is told to use notes only when they bear on the question', /never recite them/.test(sentOut));
+  notes.splice(notes.findIndex((n) => n.id === 'old'), 1);
 
   // Look: the picture goes back as an image block.
   toolAnswer = { ok: true, result: { seen: 'the screen, attached' }, image: 'data:image/jpeg;base64,QUJD' };

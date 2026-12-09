@@ -433,6 +433,12 @@ export function projectChange(text) {
   return rest;
 }
 
+// Things that must not be kept as notes: notes sit in a plain file on this computer, and
+// are sent to the mind he is using at the start of every chat (to Claude's servers, with a
+// key). A PIN, a password, a key, a card number.
+const SECRET = /\b(?:pin|passcode|password|passphrase|api[ -]?key|access[ -]?token|auth(?:entication)? token|private key|seed phrase|recovery (?:code|phrase)|ssn|social security|credit card|card number|cvv|cvc|iban|routing number)\b|(?:\d[ -]?){13,19}/i;
+export const looksSecret = (text) => SECRET.test(String(text || ''));
+
 // A small model saying it kept something ("Remembered: you like tea."), when it
 // said so in words and never called the tool.
 const CLAIMS_KEPT = /(?:^|\W)(?:remembered|noted|i(?:'|’)ll remember|i will remember|i(?:'|’)ve (?:noted|saved|made a note)|made a note|kept that|saved that)\b/i;
@@ -458,6 +464,7 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
     if (name === 'remember') {
       const note = typeof input.note === 'string' ? input.note.trim() : '';
       if (!note || note.length > 300) return { ok: false, error: 'note must be 1 to 300 characters' };
+      if (looksSecret(note)) return { ok: false, error: 'That looks like a secret (a PIN, password, key or card number), so I will not keep it: notes sit in a plain file on this computer and go to the mind I am using at the start of each chat. A password manager is the place for it.' };
       const kept = memory.add(note);
       return kept ? { ok: true, result: { id: kept.id } } : { ok: false, error: 'Memory is full (50 notes). Forget one first.' };
     }
@@ -471,9 +478,10 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
   // The first message of a conversation carries what he remembers, so the
   // system prompt (and its cache) never changes.
   function opening(text) {
-    const notes = memory.list();
+    // What looks like a secret is never shown to a mind, even if it was kept before this check existed.
+    const notes = memory.list().filter((n) => !looksSecret(n.text));
     const recall = notes.length
-      ? '\n[What you remember about the user, as id: note]\n' + notes.map((n) => n.id + ': ' + n.text).join('\n') + '\n'
+      ? '\n[What you remember about the user, as id: note. Background only: use one when it bears on what they ask, and never recite them.]\n' + notes.map((n) => n.id + ': ' + n.text).join('\n') + '\n'
       : '';
     return '[' + stamp() + ']' + recall + ' ' + text;
   }
@@ -725,7 +733,7 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
       const note = !kept && CLAIMS_KEPT.test(reply || '') && keepNote(text, { loose: true });
       if (note) {
         const out = await useTool('remember', { note }, signal, emit);
-        if (out.ok) emit({ type: 'delta', text: '\n(Kept.)' });
+        emit({ type: 'delta', text: out.ok ? '\n(Kept.)' : '\n(Not kept: ' + String(out.error || 'it would not.').split('.')[0] + '.)' });
       }
       if (full) emit({ type: 'note', text: 'The chat grew long: the older part is let go to make room.' });
       freeBegun = true;
