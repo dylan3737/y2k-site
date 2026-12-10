@@ -119,11 +119,11 @@ function fakeClaude(calls) {
     calls.map((c, i) => (i + 1) + ') ' + c + ' ;;').join('\n') + '\n*) ;;\nesac\n', { mode: 0o755 });
   return bin;
 }
-async function job(dir, calls, answers, request = 'add a second constant') {
+async function job(dir, calls, answers, request = 'add a second constant', from) {
   const bin = fakeClaude(calls);
   const dataDir = fs.mkdtempSync(path.join(root, 'data-'));
   let script = null;
-  const out = await pw.start({ request, folder: dir, engine: 'claude', model: 'haiku', kind: 'feature', rung: 1, dataDir, open: async (f) => { script = f; return { ok: true }; } });
+  const out = await pw.start({ request, folder: dir, engine: 'claude', model: 'haiku', kind: 'feature', rung: 1, dataDir, from, open: async (f) => { script = f; return { ok: true }; } });
   if (!out.ok) return { out, dataDir };
   const ran = spawnSync('bash', [script], { cwd: dir, input: answers, encoding: 'utf8', env: { ...process.env, PATH: bin + ':' + process.env.PATH_BEFORE, GIT_TERMINAL_PROMPT: '0' } });
   const statusFile = path.join(dataDir, 'project-work', fs.readdirSync(path.join(dataDir, 'project-work')).find((f) => f.endsWith('.status')));
@@ -263,6 +263,50 @@ const ds = fs.mkdtempSync(path.join(root, 'data-'));
 fs.mkdirSync(path.join(ds, 'project-work'));
 fs.writeFileSync(path.join(ds, 'project-work', '1.status'), 'step=failed\npid=1\nplan_kind=removal\nplan_rung=1\n');
 check('a finished job\'s outcome is told once, for the plan to learn from', JSON.stringify(pw.settleOutcome(ds)) === '{"kind":"removal","rung":1,"ok":false}' && pw.settleOutcome(ds) === null);
+
+// --- Fixing CI: the job starts on a copy of the pull request's branch
+const gh = (extra = {}) => ({
+  read: async (i) => {
+    if (i.what === 'pr') return { ok: true, result: { number: i.number, title: 'Cart page', state: 'OPEN', from: 'cart-page', checks: [{ name: 'checks', result: 'FAILURE' }, { name: 'windows', result: 'SUCCESS' }], ...extra.pr } };
+    if (i.what === 'runs') return { ok: true, result: { runs: [{ id: 9, branch: 'cart-page', result: 'failure' }] } };
+    if (i.what === 'run') return { ok: true, result: { failedLogTail: 'AssertionError: cart total is 0, expected 5' } };
+    return { ok: false, error: 'unknown' };
+  }
+});
+dir = makeRepo('cifix');
+const origin = path.join(root, 'origin.git');
+git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+git(dir, 'remote', 'add', 'origin', origin);
+git(dir, 'push', '-q', 'origin', 'main');
+git(dir, 'checkout', '-q', '-b', 'cart-page');
+fs.writeFileSync(path.join(dir, 'cart.js'), 'export const total = 0;\n');
+git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'cart page'); git(dir, 'push', '-q', 'origin', 'cart-page');
+git(dir, 'checkout', '-q', 'main'); git(dir, 'branch', '-q', '-D', 'cart-page');
+r = await job(dir, ['echo "export const total = 5;" > cart.js'], '\n\n\n', 'Fix the failing CI checks on pull request #7', 'cart-page');
+check('a CI fix starts from the pull request\'s branch: its commit is under the job\'s, and the change is on top', r.status && r.status.step === 'kept' && git(dir, 'rev-list', '--count', 'main..' + r.branch) === '2' && /total = 5/.test(git(dir, 'show', r.branch + ':cart.js')), JSON.stringify(r.status) + (r.ran && r.ran.stdout.slice(-300)));
+check('and the user is back on their own branch, with nothing of the pull request on it', git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'main' && !fs.existsSync(path.join(dir, 'cart.js')));
+undone = await pw.undoJob(r.dataDir);
+check('undoing a CI fix deletes only the job\'s branch', undone.ok && !git(dir, 'branch', '--list', r.branch) && !!git(dir, 'rev-parse', 'origin/cart-page'), JSON.stringify(undone));
+r = await job(dir, ['echo x >> app.js'], '\n\n', 'Fix the failing CI checks', 'no-such-branch');
+check('a branch that is not on GitHub fails clearly, and leaves the user where they were', r.status.step === 'failed' && /Could not fetch/.test(r.status.detail) && git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'main' && !git(dir, 'branch', '--list', 'reaper/*'), JSON.stringify(r.status));
+check('a branch name with shell characters is never put in the script', !pw.script({ ...base, engine: 'claude', checks: [], from: "x';rm -rf ~;'" }).includes('rm -rf'));
+
+// What is read from GitHub for a fix
+fs.writeFileSync(path.join(dir, '.git', 'config'), fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') + '[remote "gh"]\n\turl = git@github.com:me/shop.git\n');
+let fix = await pw.ciFix(gh(), dir, { number: 7 });
+check('a fix is read from the pull request: its branch, what failed and the log', fix.ok && fix.from === 'cart-page' && /pull request #7/.test(fix.request) && /failed: checks/.test(fix.request) && /cart total is 0/.test(fix.request) && fix.info.repo === 'me/shop', JSON.stringify(fix).slice(0, 300));
+check('it says not to change the checks to hide the failure', /do not change the checks/.test(fix.request));
+fix = await pw.ciFix(gh(), dir, { number: 7, repo: 'someone/else' });
+check('a pull request of another repository than the chosen project is refused', !fix.ok && /copy of me\/shop/.test(fix.error), JSON.stringify(fix));
+fix = await pw.ciFix(gh({ pr: { state: 'MERGED' } }), dir, { number: 7 });
+check('a merged pull request has nothing to fix', !fix.ok && /merged/.test(fix.error));
+fix = await pw.ciFix(gh({ pr: { checks: [{ name: 'checks', result: 'SUCCESS' }] } }), dir, { number: 7 });
+check('checks that are not failing have nothing to fix', !fix.ok && /No check is failing/.test(fix.error));
+fix = await pw.ciFix(gh({ pr: { from: 'x;rm -rf /' } }), dir, { number: 7 });
+check('an odd branch name is refused', !fix.ok && /branch name/.test(fix.error));
+fix = await pw.ciFix(gh(), makeRepo('noorigin'), { number: 7 });
+check('a project that is not on GitHub cannot be fixed this way', !fix.ok && /not a GitHub repository/.test(fix.error));
+check('a job request is cut to fit', pw.ciRequest({ number: 1, branch: 'b', log: 'x'.repeat(5000) }).length <= 1900);
 
 // --- Refusals
 check('a folder that is not a git repository is refused', !(await pw.start({ request: 'x', folder: proj('plain', {}), engine: 'claude', dataDir: ds, open: async () => ({ ok: true }) })).ok);

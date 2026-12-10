@@ -391,6 +391,10 @@ try {
   check('a request to change their project starts the job, choosing the folder first if there is none, and asks no model',
     projectCalls.join() === 'project_work:start,project:choose,project_work:start' && projectFree.asked.length === 0 && /It has begun/.test(said(pev)) && /shop/.test(said(pev)) && /reaper\/add-1/.test(said(pev)), projectCalls.join() + ' | ' + said(pev));
   projectCalls.length = 0;
+  projectCalls.length = 0;
+  pev = await askProj('fix the CI on #25');
+  check('"fix the CI on #25" starts a fix for that pull request, and asks no model', projectCalls.join() === 'project_work:start' && projectFree.asked.length === 0 && /fixing the failing checks of #25/.test(said(pev)) && /Nothing is pushed or merged/.test(said(pev)), projectCalls.join() + ' | ' + said(pev));
+  projectCalls.length = 0;
   pev = await askProj('create hello.js in the hello-world folder');
   check('with a project chosen it starts at once', projectCalls.join() === 'project_work:start', projectCalls.join());
   projectCalls.length = 0;

@@ -68,7 +68,7 @@ export function createOverseer({ github, jobStatus, notify = () => {}, load = ()
       none: 'no checks have run',
       running: 'checks are running',
       passed: 'all checks passed' + (conflict ? '' : p.mergeable === 'MERGEABLE' ? ' and it can be merged' : ''),
-      failed: 'checks failed (' + c.failed.slice(0, 3).join(', ') + ')'
+      failed: 'checks failed (' + c.failed.slice(0, 3).join(', ') + '); he can try a fix: ask him to fix the CI on #' + p.number
     })[c.state] + (conflict ? (c.state === 'passed' ? ', but' : ' and') + ' it has a merge conflict' : '') + '.';
     // Worth interrupting for: the checks ended, or a conflict appeared.
     return { key: c.state + ':' + (p.mergeable === 'CONFLICTING' ? 'conflict' : ''), text, ended: false, tell: c.state === 'passed' || c.state === 'failed' || p.mergeable === 'CONFLICTING', attention: c.state === 'failed' || p.mergeable === 'CONFLICTING' };
