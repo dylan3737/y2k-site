@@ -287,5 +287,21 @@ export function createGithub({ repoDir = null, run = exec } = {}) {
     return { ok: false, error: 'unknown' };
   }
 
-  return { read, act, describe };
+  // A repository of the user's by the name they use for it ("still"): owner/name, or an error.
+  async function resolve(name) {
+    const at = await where({ repo: name });
+    if (at.error) return { ok: false, error: at.error };
+    const repo = at.name || (repoDir ? await ownName() : null);
+    return repo ? { ok: true, repo } : { ok: false, error: "I don't know which repository: name one." };
+  }
+
+  // A copy of one of the user's repositories on this computer, through their own gh login.
+  // Nothing on GitHub changes. The repository must be owner/name; the folder is the caller's.
+  async function clone(repo, dest) {
+    if (!REPO.test(String(repo || ''))) return { ok: false, error: 'repo must be owner/name' };
+    const out = await run(gh, ['repo', 'clone', repo, dest], { ms: 300000 });
+    return out.ok ? { ok: true } : { ok: false, error: trouble(out) };
+  }
+
+  return { read, act, describe, resolve, clone };
 }

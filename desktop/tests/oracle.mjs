@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle, selfChange, projectChange, compactTool, TOOL_DEFS } from '../oracle.js';
+import { createOracle, selfChange, projectChange, workOn, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -173,6 +173,38 @@ try {
   await ask('forget my name');
   check('forget_memory removes it', !notes.some((n) => n.id === 'm1'));
 
+  // The engine and model a small model fills in are not what the user asked for.
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","engine":"local","model":"opus"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project');
+  check('an engine and model the model made up are dropped from a project job', toolCalls[0] && toolCalls[0].name === 'project_work' && !('engine' in toolCalls[0].input) && !('model' in toolCalls[0].input) && toolCalls[0].input.request === 'rename the label on the button', JSON.stringify(toolCalls[0]));
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","model":"opus"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project, with opus');
+  check('one the user named is kept', toolCalls[0] && toolCalls[0].input.model === 'opus', JSON.stringify(toolCalls[0]));
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","engine":"local"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project, free mind please');
+  check('and so is the free mind when they say so', toolCalls[0] && toolCalls[0].input.engine === 'local', JSON.stringify(toolCalls[0]));
+
+  // Secrets are not kept, and one kept before this check is never shown to a mind.
+  check('a PIN, a password, a key and a card number look like secrets', ['My pin is 1379', 'the password is hunter2', 'my API key is sk-ant-abc', 'card number 4111 1111 1111 1111', 'ssn 123-45-6789',
+    'my recovery code for the account is 123456', 'Wi-Fi passphrase: moon'].every(looksSecret));
+  check('a name, a taste, a gate code and a plan do not', ['Name is Sam', 'Likes tea', 'The gate code is 4411', 'Works Fridays', 'Sister is called Anna', 'The demo is Monday'].every((t) => !looksSecret(t)));
+  script = [toolTurn('remember', '{"note":"My pin is 1379"}'), TEXT_TURN];
+  const before = notes.length;
+  await ask('remember my pin is 1379');
+  check('remember refuses a secret, and keeps nothing', notes.length === before && !notes.some((n) => /1379/.test(n.text)));
+  notes.push({ id: 'old', text: 'My pin is 1379 with the password to hide it' });
+  oracle.forget();
+  requests.length = 0;
+  script = [TEXT_TURN];
+  await ask('hello');
+  const sentOut = JSON.stringify(requests[0].body.messages);
+  check('a secret kept before is not sent to the model, but other notes are', !/1379|password/.test(sentOut) && /What you remember about the user/.test(sentOut) && /Likes tea/.test(sentOut), sentOut.slice(0, 300));
+  check('and the model is told to use notes only when they bear on the question', /never recite them/.test(sentOut));
+  notes.splice(notes.findIndex((n) => n.id === 'old'), 1);
+
   // Look: the picture goes back as an image block.
   toolAnswer = { ok: true, result: { seen: 'the screen, attached' }, image: 'data:image/jpeg;base64,QUJD' };
   script = [toolTurn('look_at_screen', '{}'), TEXT_TURN];
@@ -207,9 +239,12 @@ try {
   // Hush while a permission question waits: he stops at once, and can be asked again.
   toolAnswer = 'wait';
   script = [toolTurn('look_at_screen', '{}')];
+  const requestsBefore = requests.length;
   const hushed = new Promise((resolve) => {
     oracle.ask('look', (e) => { if (e.type === 'error' || e.type === 'done') resolve(e); });
   });
+  // Wait for his request to reach the server (on a busy machine that takes a while), then a moment for the question to be asked.
+  for (let i = 0; i < 100 && requests.length === requestsBefore; i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 300));
   oracle.stop();
   const ended = await Promise.race([hushed, new Promise((r) => setTimeout(() => r('timeout'), 2000))]);
@@ -217,7 +252,7 @@ try {
   toolAnswer = { ok: true, result: {} };
   script = [TEXT_TURN];
   events = await ask('next');
-  check('he can be asked again right after', events.some((e) => e.type === 'done'));
+  check('he can be asked again right after', events.some((e) => e.type === 'done'), JSON.stringify(events).slice(0, 300));
   const after = requests[requests.length - 1].body.messages;
   check('the hushed exchange is not kept', after.length === 3 && after[2].content.endsWith(' next'), String(after.length));
 } catch (err) {
@@ -229,6 +264,15 @@ try {
 
 // --- Working on himself, with a small mind -------------------------------------------
 {
+  // "work on still": a repository by name, and what else they said.
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('"work on NAME" gives the name and what else was said', same(workOn('work on still'), { name: 'still', rest: '' }) && same(workOn('can you work on still, add a feature'), { name: 'still', rest: 'add a feature' }) &&
+    same(workOn("let's work in my ruinborne repo"), { name: 'ruinborne', rest: '' }) && same(workOn('Please work on still and add a dark mode toggle to the header.'), { name: 'still', rest: 'add a dark mode toggle to the header' }) &&
+    same(workOn('I want to change my still app'), { name: 'still', rest: '' }) && same(workOn('hey reaper, work on site: fix the footer'), { name: 'site', rest: 'fix the footer' }));
+  check('a quoted name, or one with a full stop after it, is still the name', same(workOn("work on 'still', add a feature"), { name: 'still', rest: 'add a feature' }) && same(workOn('work on "still"'), { name: 'still', rest: '' }) &&
+    same(workOn('work on `still`'), { name: 'still', rest: '' }) && same(workOn('work on still.'), { name: 'still', rest: '' }) && same(workOn('work on “still”: fix the footer'), { name: 'still', rest: 'fix the footer' }) &&
+    same(workOn("let's work in my 'ruinborne' repo"), { name: 'ruinborne', rest: '' }));
+  check('words that are not names are not', ['work on yourself', 'work on it', 'work on my homework', 'work on this', 'work on something', 'what is the weather', 'I work on Fridays', 'tell me about still'].every((t) => workOn(t) === null));
   // A plain request to change the user's project is known, and little else is.
   check('a plain request to change their project is known', projectChange('add a dark mode toggle to my project') === 'add a dark mode toggle to my project' &&
     projectChange('Can you create hello-reaper.js in the hello-world folder?') === 'create hello-reaper.js in the hello-world folder' &&

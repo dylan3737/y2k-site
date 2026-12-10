@@ -55,6 +55,14 @@ out = await g.read({ what: 'my_branches' });
 const madeUp = await g.read({ what: 'prs', repo: 'your-username/portfolio' });
 check('a made-up owner in front of a real repository name still finds the user\'s own', madeUp.ok && last().args.includes('-R') && last().args.includes('me/portfolio'), JSON.stringify(last()));
 check('the repositories carry their addresses, for opening one', (await g.read({ what: 'repos' })).result.repositories.every((r) => r.url === 'https://github.com/' + r.repo));
+const found = await g.resolve('portfolio');
+check('a repository is found by the name the user gives it', found.ok && found.repo === 'me/portfolio', JSON.stringify(found));
+check('even with a made-up owner, or as owner/name', (await g.resolve('your-username/portfolio')).repo === 'me/portfolio' && (await g.resolve('octo/cat')).repo === 'octo/cat');
+check('one that is not theirs is said so', !(await g.resolve('nothing-like-it')).ok && /None of your repositories/.test((await g.resolve('nothing-like-it')).error));
+calls.length = 0;
+const cloned = await g.clone('me/portfolio', '/Users/me/ReaperProjects/portfolio');
+check('a copy is made through gh, with the arguments as they are', cloned.ok && last().args.join(' ') === 'repo clone me/portfolio /Users/me/ReaperProjects/portfolio', JSON.stringify(last()));
+check('only owner/name is cloned', !(await g.clone('--upload-pack=evil', '/x')).ok && !(await g.clone('a/b; rm -rf ~', '/x')).ok && !(await g.clone('', '/x')).ok);
 check('his own branches', out.ok && out.result.branches[0].branch === 'reaper/bone-hound');
 for (const [bad, input] of [['an issue with no number', { what: 'issue' }], ['something unknown', { what: 'secrets' }]]) {
   const n = calls.length;

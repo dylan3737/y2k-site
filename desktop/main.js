@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
 import { createFreeMind, serverPath } from './freemind.js';
@@ -88,7 +89,17 @@ function readState() {
   // Before the free mind, Claude was the default whether or not there was a key.
   // Without one it was never really chosen: give those the free mind.
   if (state.brain === 'claude' && !hasKey()) state.brain = 'free';
+  // The project he is working on is chosen in a conversation and does not outlast it: one
+  // chosen days ago must not quietly become the target of a job.
+  state.project = null;
 }
+
+// A path with the home folder shortened, for what the user is shown.
+const tilde = (p) => (p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().length) : p);
+// The free mind is put to sleep for a job that needs the memory, but not while it is still
+// writing the reply that follows the tool call that started it ("fetch failed"). The job's own
+// script puts it to sleep as well.
+const unloadSoon = () => setTimeout(() => freeMind.unload(), 20000).unref();
 
 // What the skeletons dug while the app was shut, told to the page once.
 let dugWhileShut = 0;
@@ -510,7 +521,8 @@ function runTool(name, input, signal) {
     send('tool-call', { id, name, input });
     const timer = setTimeout(() => {
       if (pendingTools.delete(id)) resolve({ ok: false, error: 'No answer from the user or the reaper in time.' });
-    }, ASKS_FIRST.includes(name) ? 90000 : SLOW.includes(name) ? 40000 : 10000);
+    // (A project's folder can be copied from GitHub, which takes a while.)
+    }, name === 'project' ? 360000 : ASKS_FIRST.includes(name) ? 90000 : SLOW.includes(name) ? 40000 : 10000);
     // Hush or ↺: stop waiting, and withdraw any question the page is asking.
     if (signal) {
       signal.addEventListener('abort', () => {
@@ -694,11 +706,11 @@ function wireIpc() {
     const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here });
     const have = { local: !!server && fs.existsSync(server), claude: await claudeInstalled() };
     const picked = projectwork.plan(i.request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
-    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, ...picked } } : picked;
+    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, where: tilde(there.folder), ...picked } } : picked;
     if (action === 'start') {
       if (!picked.ok) return picked;
       // The page asked about this pick; it is the one used.
-      if (picked.engine === 'local') freeMind.unload();
+      if (picked.engine === 'local') unloadSoon();
       return projectwork.start({ request: i.request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
         otherRunning: () => selfwork.isRunning(dataDir) });
     }
@@ -710,7 +722,7 @@ function wireIpc() {
   const jobOptions = (input = {}) => {
     // Free, on this computer, unless Claude Code is asked for by name.
     const engine = input.engine === 'claude' || input.model ? 'claude' : 'local';
-    if (engine === 'local') freeMind.unload();
+    if (engine === 'local') unloadSoon();
     return {
       engine,
       // Named for this job.
@@ -746,6 +758,7 @@ function wireIpc() {
   ipcMain.handle('find-files', (_e, query) => reach.findFiles(query));
   // Help with the user's project (project.js): a folder he is pointed at, and a
   // read-only look inside it. The folder is only ever chosen in the dialog.
+  let lastFound = null; // what 'find' just found: only these may be used
   const projectNow = () => {
     const there = state.project && project.checkFolder(state.project.folder);
     return there && there.ok ? there : null;
@@ -767,6 +780,37 @@ function wireIpc() {
       writeState();
       return { ok: true, result: { cleared: true } };
     }
+    // One of their GitHub repositories, by name: find its copy on this computer, or copy it
+    // here. Only a folder that was just found (or the copy just made) can be used.
+    const shown = tilde;
+    if (action === 'find') {
+      const found = await github.resolve(i.name);
+      if (!found.ok) return found;
+      const name = found.repo.split('/')[1];
+      const folders = project.findClones(found.repo);
+      const into = /^\w[\w.-]*$/.test(name) ? path.join(os.homedir(), 'ReaperProjects', name) : null;
+      lastFound = { repo: found.repo, folders, into };
+      return { ok: true, result: { repo: found.repo, folders, shown: folders.map(shown), cloneInto: into, shownInto: into && shown(into) } };
+    }
+    const adopt = (folder, extra) => {
+      const picked = project.checkFolder(folder);
+      if (!picked.ok) return picked;
+      state.project = { folder: picked.folder };
+      writeState();
+      return { ok: true, result: { project: picked.name, git: picked.git, repo: lastFound && lastFound.repo, ...extra } };
+    };
+    if (action === 'use') {
+      if (!lastFound || !lastFound.folders.includes(i.folder)) return { ok: false, error: 'That folder is not one I just found.' };
+      return adopt(i.folder);
+    }
+    if (action === 'clone') {
+      if (!lastFound || i.repo !== lastFound.repo || !lastFound.into) return { ok: false, error: 'Ask for the repository first.' };
+      if (fs.existsSync(lastFound.into)) return { ok: false, error: shown(lastFound.into) + ' is there already, and is not a copy of ' + lastFound.repo + ': move it, or choose a folder yourself.' };
+      fs.mkdirSync(path.dirname(lastFound.into), { recursive: true });
+      const copied = await github.clone(lastFound.repo, lastFound.into);
+      if (!copied.ok) return copied;
+      return adopt(lastFound.into, { copiedTo: shown(lastFound.into) });
+    }
     const there = projectNow();
     if (action === 'status') {
       return { ok: true, result: there ? { project: there.name, git: there.git } : { project: 'none chosen yet: the user can choose a folder' } };
@@ -775,7 +819,7 @@ function wireIpc() {
     if (action === 'list') return project.list(there.folder, i.path);
     if (action === 'read') return project.read(there.folder, i.path, i.from, i.to);
     if (action === 'search') return project.search(there.folder, i.query, i.path);
-    return { ok: false, error: 'action must be choose, status, clear, list, read or search' };
+    return { ok: false, error: 'action must be choose, find, use, clone, status, clear, list, read or search' };
   });
   ipcMain.handle('open-file', async (_e, { file, reveal } = {}) => {
     const p = reach.realPath(file);
@@ -876,7 +920,8 @@ function wireIpc() {
     oracle.ask(clean, (event) => send('speech', event));
   });
   ipcMain.on('speak-stop', () => oracle.stop());
-  ipcMain.on('speak-forget', () => oracle.forget());
+  // A new conversation starts without a project: he is told which one, in that conversation.
+  ipcMain.on('speak-forget', () => { oracle.forget(); state.project = null; writeState(); });
   ipcMain.handle('set-key', (_e, key) => {
     const ok = setKey(key);
     // A key just pasted is the mind he should use.

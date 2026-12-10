@@ -1160,7 +1160,7 @@ export function createAbilities(ctx) {
         const planned = await companion.projectWork('plan', wanted);
         if (!planned.ok || a === 'plan') return planned;
         const r = planned.result;
-        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '” on a new branch, using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
+        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '”' + (r.where ? ' (' + String(r.where).slice(0, 70) + ')' : '') + ' on a new branch (“' + wanted.request.slice(0, 90) + (wanted.request.length > 90 ? '…' : '') + '”), using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
         if (!(await ctx.speak.ask(question))) return { ok: false, error: 'The user said no.' };
         return companion.projectWork('start', wanted);
       }
@@ -1179,6 +1179,21 @@ export function createAbilities(ctx) {
       case 'project': {
         const a = input.action;
         if (!['choose', 'status', 'clear', 'list', 'read', 'search'].includes(a)) return { ok: false, error: 'action must be choose, status, clear, list, read or search' };
+        // One of their GitHub repositories, by name: its copy on this computer, or a new copy. Each is asked.
+        if (a === 'choose' && typeof input.name === 'string' && input.name.trim()) {
+          const found = await companion.project('find', { name: input.name.trim().slice(0, 100) });
+          if (!found.ok) return found;
+          const r = found.result;
+          if (r.folders.length) {
+            const more = r.folders.length > 1 ? ' (There are ' + r.folders.length + ' copies; this is the newest.)' : '';
+            if (!(await ctx.speak.ask('Work on your repository ' + r.repo + ' in ' + r.shown[0] + '?' + more))) return { ok: false, error: 'The user said no.' };
+            projectsAllowed.delete(r.repo.split('/')[1]);
+            return companion.project('use', { folder: r.folders[0] });
+          }
+          if (!r.cloneInto) return { ok: false, error: r.repo + ' is not on this computer, and I cannot copy it to a safe folder: choose its folder yourself.' };
+          if (!(await ctx.speak.ask(r.repo + ' is not on this Mac yet. Copy it from GitHub into ' + r.shownInto + '? (A git clone: nothing on GitHub changes.)'))) return { ok: false, error: 'The user said no.' };
+          return companion.project('clone', { repo: r.repo });
+        }
         if (['choose', 'status', 'clear'].includes(a)) return companion.project(a, {});
         const named = await companion.project('status', {});
         const name = named.ok && named.result.git !== undefined ? named.result.project : null;

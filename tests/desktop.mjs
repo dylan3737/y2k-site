@@ -1262,6 +1262,36 @@ try {
   await toolCall('project', { action: 'clear' });
   await toolOut();
 
+  // One of their GitHub repositories, by name: its copy on this computer, or a new copy. Each is asked.
+  await toolCall('project', { action: 'choose', name: 'still' });
+  await page.waitForTimeout(200);
+  const useAsk = await page.textContent('.ask:not(.is-answered)');
+  check('project by name: a copy on this computer is offered, naming the repository and the folder', useAsk.includes('me/still') && useAsk.includes('~/code/still'), useAsk);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('project by name: declined, nothing is chosen', outcome && !outcome.ok && !(await page.evaluate(() => (window.__companion.projectState || {}).folder)), JSON.stringify(outcome));
+  await toolCall('project', { action: 'choose', name: 'still' });
+  await page.waitForTimeout(200);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('project by name: allowed, it is the project now', outcome && outcome.ok && outcome.result.project === 'still' && outcome.result.repo === 'me/still', JSON.stringify(outcome));
+  await page.evaluate(() => { window.__companion.repos = { still: ['/Users/me/code/still'], newrepo: [] }; });
+  await toolCall('project', { action: 'choose', name: 'newrepo' });
+  await page.waitForTimeout(200);
+  const cloneAsk = await page.textContent('.ask:not(.is-answered)');
+  check('project by name: one not on this computer offers a copy, saying where and that GitHub is not changed', cloneAsk.includes('not on this Mac yet') && cloneAsk.includes('~/ReaperProjects/newrepo') && /nothing on GitHub changes/.test(cloneAsk), cloneAsk);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('project by name: allowed, it is copied and chosen', outcome && outcome.ok && outcome.result.copiedTo === '~/ReaperProjects/newrepo' && outcome.result.project === 'newrepo', JSON.stringify(outcome));
+  await toolCall('project', { action: 'choose', name: 'nosuchrepo' });
+  outcome = await toolOut();
+  check('project by name: a name that is not theirs is said so, and asks nothing', outcome && !outcome.ok && /None of your repositories/.test(outcome.error) && !(await page.$('.ask:not(.is-answered)')), JSON.stringify(outcome));
+  await toolCall('project', { action: 'use', folder: '/etc' });
+  outcome = await toolOut();
+  check('project by name: the model cannot pick a folder itself (use and clone are not its actions)', outcome && !outcome.ok && /action must be/.test(outcome.error), JSON.stringify(outcome));
+  await toolCall('project', { action: 'clear' });
+  await toolOut();
+
   // Changing his project: planned, then asked with the pick named; the work is in a Terminal, on a branch.
   await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
   outcome = await toolOut();
@@ -1275,7 +1305,7 @@ try {
   await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
   await page.waitForTimeout(200);
   const askText = await page.textContent('.ask:not(.is-answered)');
-  check('project_work: starting asks first, naming the project, the engine, why, and that nothing is merged', askText.includes('“shop”') && askText.includes('Claude Haiku 5.5') && /removes code/.test(askText) && /nothing is merged/.test(askText) && /Claude usage/.test(askText), askText);
+  check('project_work: starting asks first, naming the project, the engine, why, and that nothing is merged', askText.includes('“shop”') && askText.includes('(~/code/shop)') && askText.includes('Claude Haiku 5.5') && /removes code/.test(askText) && /nothing is merged/.test(askText) && /Claude usage/.test(askText), askText);
   await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
   outcome = await toolOut();
   check('project_work: declined, nothing starts', outcome && !outcome.ok && !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))));
