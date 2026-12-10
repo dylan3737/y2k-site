@@ -244,6 +244,16 @@ Souls also buy upgrades, which change the rules instead of adding diggers. Each 
 | **Finer sand** | 3 | A finished Hourglass is worth 1.5, then 2, then 3 souls a minute | 120 |
 | **Ghost lure** | 3 | 16%, then 22%, then 30% of a hunt's catches are spirit-lights (10% without it) | 80 |
 
+**The second tier** is where the souls go once those are bought out. Each opens when its first-tier upgrade is complete (until then it says what it needs, and cannot be bought):
+
+| Upgrade | Opens with | Levels | What each level does | First level costs |
+|---|---|---|---|---|
+| **Moonlit beds** | Green thumbs 10 | 10 | Every worker gathers another 10%, on top of Green thumbs | 9,000 (the last 360,000) |
+| **Long vigil** | Deeper roots 3 | 3 | Time with the app shut pays for 48, 72, then 96 hours | 20,000 |
+| **Gilded sand** | Finer sand 3 | 3 | A finished Hourglass is worth 3.5, 4, then 5 souls a minute | 8,000 |
+
+Plain commands: `buy moonlit beds`, `buy long vigil`, `buy gilded sand`.
+
 ### Milestones
 
 There are 17 milestones, such as planting your first moss sprite, catching 100 ghosts or finishing a 50-minute Hourglass. Each pays a soul bonus the first time you reach it, and he rings a bell and says so. The Crypt lists the ones still ahead, with what each pays.

@@ -144,6 +144,26 @@ export const UPGRADES = [
     id: 'lure', name: 'Ghost lure', blurb: 'More of the ghosts you hunt are golden.',
     costs: [80, 300, 1200],
     effect: (level) => [10, 16, 22, 30][level] + '% golden'
+  },
+  // The second tier: where the souls go once the first four are bought out. Each
+  // opens when its first-tier upgrade is complete.
+  {
+    id: 'moonbeds', name: 'Moonlit beds', blurb: 'Every worker gathers 10% more, on top of Green thumbs.',
+    needs: { id: 'shovels', level: 10 },
+    costs: [9000, 14000, 21000, 32000, 48000, 72000, 108000, 160000, 240000, 360000],
+    effect: (level) => '+' + level * 10 + '% gathering'
+  },
+  {
+    id: 'vigil', name: 'Long vigil', blurb: 'They keep gathering for days while the app is shut.',
+    needs: { id: 'graves', level: 3 },
+    costs: [20000, 60000, 180000],
+    effect: (level) => [24, 48, 72, 96][level] + ' hours'
+  },
+  {
+    id: 'gilded', name: 'Gilded sand', blurb: 'A finished hourglass is worth still more.',
+    needs: { id: 'sand', level: 3 },
+    costs: [8000, 30000, 90000],
+    effect: (level) => [3, 3.5, 4, 5][level] + ' a minute'
   }
 ];
 // A Map, so an id like "__proto__" from outside finds nothing.
@@ -192,7 +212,9 @@ export const QUICKEN_PER_SEED = 50;
 export const ROUSE_SOULS = 2000;
 const artLevel = (c, id) => (c.arts && c.arts[id]) || 0;
 const CAP_HOURS = [8, 12, 16, 24];
+const VIGIL_HOURS = [0, 24, 48, 72]; // added to the cap by Long vigil
 const SAND = [1, 1.5, 2, 3];
+const GILDED = [0, 0.5, 1, 2]; // added to an hourglass's worth by Gilded sand
 const GOLDEN = [0.10, 0.16, 0.22, 0.30];
 
 // Milestones pay `reward` souls once. `how` is shown until it is reached.
@@ -303,9 +325,9 @@ const shares = (c, now = c.at) => {
   for (let i = 0; i < c.skeletons; i++) if (!c.born || c.born[i] === undefined || awake(c, i, now)) n += kindOf(c, i).dig;
   return n;
 };
-export const perHour = (c, now) => shares(c, now) * RATE_PER_HOUR * (1 + 0.25 * level(c, 'shovels')) * (1 + dragons.gardenSouls(c.dragon)) * blessing(c);
+export const perHour = (c, now) => shares(c, now) * RATE_PER_HOUR * (1 + 0.25 * level(c, 'shovels')) * (1 + 0.1 * level(c, 'moonbeds')) * (1 + dragons.gardenSouls(c.dragon)) * blessing(c);
 // Time nobody was counting (the app shut, the computer asleep) pays out up to this.
-export const capHours = (c) => CAP_HOURS[level(c, 'graves')];
+export const capHours = (c) => CAP_HOURS[level(c, 'graves')] + VIGIL_HOURS[level(c, 'vigil')];
 export const goldenChance = (c) => Math.round((GOLDEN[level(c, 'lure')] + LADYBUG_LUCK * counted(c, 'ladybug') + dragons.lightBonus(c.dragon)) * 100) / 100;
 // How long a reaped worker rests: shorter with robins about.
 export const restMs = (c) => [30, 20, 15][Math.min(2, counted(c, 'robin'))] * 60000;
@@ -332,7 +354,7 @@ export function earn(c, deed, n, now = Date.now()) {
     // One that follows another soon enough continues the streak.
     const before = c.streak.at && now >= c.streak.at && now - c.streak.at <= STREAK_MS ? c.streak.n : 0;
     c.streak = { n: before + 1, at: now };
-    gained = Math.round(gained * SAND[level(c, 'sand')] * (1 + dragons.sandBonus(c.dragon)) * (1 + Math.min(STREAK_MAX, STREAK_STEP * before)));
+    gained = Math.round(gained * (SAND[level(c, 'sand')] + GILDED[level(c, 'gilded')]) * (1 + dragons.sandBonus(c.dragon)) * (1 + Math.min(STREAK_MAX, STREAK_STEP * before)));
     c.deeds.glasses += 1;
     c.deeds.longest = Math.max(c.deeds.longest, Math.min(180, count));
   } else {
@@ -591,6 +613,13 @@ export function wraith(c, won, now = Date.now()) {
   return out;
 }
 
+// Why an upgrade cannot be bought yet (its first-tier upgrade is not complete), or null.
+export function lockedBy(c, id) {
+  const u = UPGRADE_BY_ID.get(id);
+  if (!u || !u.needs || level(c, u.needs.id) >= u.needs.level) return null;
+  return 'needs ' + UPGRADE_BY_ID.get(u.needs.id).name + ' at ' + u.needs.level;
+}
+
 // The price of an upgrade's next level, or null when it has them all.
 export function upgradeCost(c, id) {
   const u = UPGRADE_BY_ID.get(id);
@@ -600,6 +629,8 @@ export function upgradeCost(c, id) {
 export function buy(c, id) {
   const u = UPGRADE_BY_ID.get(id);
   if (!u) return { ok: false, error: 'No such upgrade. There are: ' + UPGRADES.map((x) => x.id).join(', ') + '.' };
+  const locked = lockedBy(c, id);
+  if (locked) return { ok: false, error: u.name + ' is not open yet: it ' + locked + '.' };
   const price = upgradeCost(c, id);
   if (price === null) return { ok: false, error: u.name + ' can go no further.' };
   if (c.souls < price) return { ok: false, error: 'Not enough souls: ' + u.name + ' costs ' + price + ' and the garden holds ' + Math.floor(c.souls) + '.' };
@@ -882,7 +913,7 @@ export function view(c, now = Date.now()) {
     nextRank: c.rank + 1 < RANKS.length ? { name: RANKS[c.rank + 1].name, at: RANKS[c.rank + 1].at, reward: RANKS[c.rank + 1].reward } : null,
     upgrades: UPGRADES.map((u) => ({
       id: u.id, name: u.name, blurb: u.blurb, level: level(c, u.id), max: u.costs.length,
-      cost: upgradeCost(c, u.id), now: u.effect(level(c, u.id)),
+      locked: lockedBy(c, u.id), cost: lockedBy(c, u.id) ? null : upgradeCost(c, u.id), now: u.effect(level(c, u.id)),
       next: level(c, u.id) < u.costs.length ? u.effect(level(c, u.id) + 1) : null
     })),
     milestones: MILESTONES.map((m) => ({ name: m.name, how: m.how, reward: m.reward, done: c.done.includes(m.id) })),

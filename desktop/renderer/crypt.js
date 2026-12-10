@@ -87,9 +87,10 @@ export function createCrypt(ctx) {
       const item = el('div', 'crypt-item');
       const text = el('div');
       text.append(el('b', null, u.name + ' ' + u.level + '/' + u.max), el('span', 'muted', u.blurb + ' Now: ' + u.now + (u.next ? ', next: ' + u.next + '.' : '.')));
-      const get = chip(u.cost === null ? 'Done' : String(u.cost), () => buy(u.id), 'solid');
-      get.disabled = u.cost === null || now.souls < u.cost;
-      get.setAttribute('aria-label', u.cost === null ? u.name + ' is complete' : 'Buy ' + u.name + ' for ' + u.cost + ' souls');
+      const get = chip(u.locked ? 'Locked' : u.cost === null ? 'Done' : String(u.cost), () => buy(u.id), 'solid');
+      get.disabled = !!u.locked || u.cost === null || now.souls < u.cost;
+      get.setAttribute('aria-label', u.locked ? u.name + ' is locked: it ' + u.locked : u.cost === null ? u.name + ' is complete' : 'Buy ' + u.name + ' for ' + u.cost + ' souls');
+      if (u.locked) text.appendChild(el('span', 'muted', ' Opens when it ' + u.locked + '.'));
       item.append(text, get);
       page.appendChild(item);
     }

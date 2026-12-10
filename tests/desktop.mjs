@@ -465,8 +465,9 @@ try {
   // (Not in a streak with the one above, which would pay a tenth more.)
   await page.evaluate(async () => { window.__companion.endStreak(); (await import('./bridge.js')).companion.stat('focus', 1, 50); });
   await page.click('#card .chip[data-tab="upgrades"]');
-  check('the upgrades are listed with prices', (await page.$$('#card .crypt-item')).length === 4 &&
+  check('the upgrades are listed with prices', (await page.$$('#card .crypt-item')).length === 7 &&
     (await page.textContent('#card .crypt-item')).includes('Green thumbs 0/10') && (await page.textContent('#card .crypt-item .chip')) === '60');
+  check('the second tier is listed, locked, and says what opens it', (await page.$$eval('#card .crypt-item', (items) => items.slice(4).map((i) => i.querySelector('.chip').textContent + '|' + i.querySelector('.chip').disabled + '|' + i.textContent.includes('Opens when'))).then((r) => r.join())) === 'Locked|true|true,Locked|true|true,Locked|true|true');
   await page.click('#card .crypt-item .chip');
   await page.waitForTimeout(200);
   // 57 + 50 minutes + 50 (a 50-minute hourglass) - 60 + 20 (the first upgrade).

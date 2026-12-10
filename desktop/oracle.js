@@ -130,8 +130,8 @@ export const TOOL_DEFS = [
   },
   {
     name: 'buy_upgrade',
-    description: 'Spend banked souls on the next level of a Garden upgrade. shovels (Green thumbs): workers gather 25% faster per level. graves (Deeper roots): they gather for longer while the app is shut. sand: a finished hourglass is worth more. lure: more spirit-lights in hunts.',
-    input_schema: object({ upgrade: { type: 'string', enum: ['shovels', 'graves', 'sand', 'lure'] } }, ['upgrade'])
+    description: 'Spend banked souls on the next level of a Garden upgrade. shovels (Green thumbs): workers gather 25% faster per level. graves (Deeper roots): they gather for longer while the app is shut. sand: a finished hourglass is worth more. lure: more spirit-lights in hunts. Second tier, each open once its first-tier upgrade is complete: moonbeds (Moonlit beds, after shovels 10): gather 10% more per level. vigil (Long vigil, after graves 3): they gather for 48, 72, then 96 hours while the app is shut. gilded (Gilded sand, after sand 3): hourglasses worth more still.',
+    input_schema: object({ upgrade: { type: 'string', enum: ['shovels', 'graves', 'sand', 'lure', 'moonbeds', 'vigil', 'gilded'] } }, ['upgrade'])
   },
   {
     name: 'arts',

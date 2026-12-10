@@ -94,7 +94,19 @@ crypt.buy(u, 'graves');
 out = crypt.buy(u, 'graves');
 check('an upgrade stops at its last level', !out.ok && /no further/.test(out.error) && u.upgrades.graves === 3 && crypt.upgradeCost(u, 'graves') === null, out.error);
 const shop = crypt.view(u).upgrades;
-check('the card is told each upgrade\'s level, price and effect', shop.length === 4 && shop[0].level === 2 && shop[0].cost === 200 &&
+// The second tier: closed until its first-tier upgrade is complete.
+const tier2 = (id) => crypt.view(u).upgrades.find((x) => x.id === id);
+const t = crypt.clean({ souls: 1e9, upgrades: { shovels: 9, graves: 3, sand: 2 } });
+check('a second-tier upgrade is locked until its first-tier one is complete, and says why', !crypt.buy(t, 'moonbeds').ok && /Green thumbs at 10/.test(crypt.buy(t, 'moonbeds').error) && crypt.view(t).upgrades.find((x) => x.id === 'moonbeds').cost === null && /Green thumbs/.test(crypt.view(t).upgrades.find((x) => x.id === 'moonbeds').locked) && !crypt.buy(t, 'gilded').ok);
+t.upgrades.shovels = 10;
+const base = crypt.perHour(t);
+check('and opens when it is', crypt.buy(t, 'moonbeds').ok && near(crypt.perHour(t), base * 1.1) && crypt.view(t).upgrades.find((x) => x.id === 'moonbeds').locked === null);
+check('Moonlit beds add a tenth each, on top of Green thumbs', (() => { crypt.buy(t, 'moonbeds'); return near(crypt.perHour(t), base * 1.2); })());
+check('Long vigil lengthens the time away past a day', crypt.capHours(t) === 24 && crypt.buy(t, 'vigil').ok && crypt.capHours(t) === 48 && crypt.buy(t, 'vigil').ok && crypt.buy(t, 'vigil').ok && crypt.capHours(t) === 96 && !crypt.buy(t, 'vigil').ok);
+t.upgrades.sand = 3;
+check('Gilded sand is open once Finer sand is complete, and costs its price', crypt.upgradeCost(t, 'gilded') === 8000 && crypt.buy(t, 'gilded').ok && t.souls < 1e9);
+check('an old save without the second tier loads at level 0', crypt.clean({ souls: 5, upgrades: { shovels: 3 } }).upgrades.moonbeds === 0 && crypt.view(crypt.clean({ souls: 5 })).upgrades.length === 7 && tier2('shovels') !== undefined);
+check('the card is told each upgrade\'s level, price and effect', shop.length === 7 && shop[0].level === 2 && shop[0].cost === 200 &&
   shop[0].now === '+50% gathering' && shop[1].cost === null && shop[1].next === null, JSON.stringify(shop.slice(0, 2)));
 
 // --- Milestones ----------------------------------------------------------------------
@@ -146,6 +158,11 @@ got = await heard('Raise a skeleton', { ok: false, error: 'Not enough souls.' })
 check('"raise a skeleton" says why it could not', got && got.count === 1 && got.reply === 'Not enough souls.', JSON.stringify(got));
 got = await heard('crypt', { ok: true, result: { souls: 40, skeletons: 2, perHour: 3, nextCost: 40 } });
 check('"crypt" reports the garden', got && got.name === 'get_crypt' && /40 souls/.test(got.reply) && /2 workers gathering: 3/.test(got.reply), JSON.stringify(got));
+got = await heard('buy shovels', { ok: true, result: { bought: 'Green thumbs', level: 2, souls: 5 } });
+for (const [said, id] of [['buy moonlit beds', 'moonbeds'], ['buy long vigil', 'vigil'], ['get gilded sand', 'gilded'], ['buy sand', 'sand']]) {
+  got = await heard(said, { ok: true, result: { bought: 'x', level: 1, souls: 5 } });
+  check('"' + said + '" buys ' + id, got && got.name === 'buy_upgrade' && got.upgrade === id, JSON.stringify(got));
+}
 got = await heard('buy shovels', { ok: true, result: { bought: 'Green thumbs', level: 2, souls: 5 } });
 check('"buy shovels" buys the upgrade', got && got.name === 'buy_upgrade' && got.upgrade === 'shovels' && /Green thumbs, level 2\. 5 souls left/.test(got.reply), JSON.stringify(got));
 got = await heard('upgrade the ghost lure', { ok: false, error: 'Not enough souls.' });
