@@ -185,6 +185,8 @@ function browserStandIn() {
     onCrypt: listen('crypt'),
     onOverseer: listen('overseer'),
     onDoors: listen('doors'),
+    onWindows: listen('windows'),
+    windowsWanted: (on) => { window.__companion.windowsWanted = on === true; },
     onFreeProgress: listen('free-progress'),
     onSpeech: listen('speech'),
     onToolCall: listen('tool-call'),

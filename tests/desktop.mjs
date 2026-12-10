@@ -555,6 +555,28 @@ try {
     check('each worker comes as its own creature', Object.entries({ sprite: 'sprite', sprout: 'sprout', snail: 'snail', snailBloom: 'bloom', frog: 'frog',
       frogBloom: 'bloom', robin: 'robin', ladybug: 'ladybug', bee: 'bee', moth: 'moth', wisp: 'wisp' }).every(([k, file]) => new RegExp(file + '\\.png').test(look[k])),
     JSON.stringify(look));
+    // Ladybugs on windows: asks where the windows are only while one is showing; climbs onto the
+    // top edge of one, goes with it when it moves, and drops when it is covered or gone.
+    await page.waitForTimeout(4500);
+    check('with a ladybug showing, the page asks where the windows are', await page.evaluate(() => window.__companion.windowsWanted === true));
+    const ground = await page.$eval('.field .digger.is-ladybug', (n) => n.style.bottom || '0px');
+    await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 200, y: 300, w: 600, h: 400 }]));
+    check('and it climbs onto the top edge of a window', await page.evaluate(() => window.__reaper.crypt.perchNow()));
+    await page.waitForTimeout(500);
+    const inner = await page.evaluate(() => innerHeight);
+    const perched = await page.$eval('.field .digger.is-ladybug', (n) => ({ bottom: n.style.bottom, left: parseInt(n.style.left, 10) }));
+    check('its feet are on that edge, inside the window\'s width', perched.bottom === (inner - 300) + 'px' && perched.left >= 200 && perched.left <= 800 - 24, JSON.stringify({ perched, inner, ground }));
+    await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 260, y: 340, w: 600, h: 400 }]));
+    await page.waitForTimeout(300);
+    check('it goes with the window when that moves', (await page.$eval('.field .digger.is-ladybug', (n) => n.style.bottom)) === (inner - 340) + 'px');
+    await page.evaluate(() => window.__companion.emit('windows', [{ id: 8, x: 100, y: 200, w: 900, h: 600 }, { id: 7, x: 260, y: 340, w: 600, h: 400 }]));
+    await page.waitForTimeout(300);
+    check('a window in front that covers its stretch makes it drop', (await page.$eval('.field .digger.is-ladybug', (n) => n.style.bottom)) === '0px');
+    await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 260, y: 340, w: 600, h: 400 }]));
+    await page.evaluate(() => window.__reaper.crypt.perchNow());
+    await page.evaluate(() => window.__companion.emit('windows', []));
+    await page.waitForTimeout(300);
+    check('and when its window is gone', (await page.$eval('.field .digger.is-ladybug', (n) => n.style.bottom)) === '0px');
     check('a flying moth shows one of its own frames', await page.evaluate(async () => {
       const b = document.querySelector('.field .moth');
       b.classList.add('is-flying');

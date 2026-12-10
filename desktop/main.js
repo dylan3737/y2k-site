@@ -17,6 +17,7 @@ import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
 import * as project from './project.js';
 import { createOverseer } from './overseer.js';
+import * as windows from './windows.js';
 import * as projectwork from './projectwork.js';
 import { createGithub } from './github.js';
 import { listModels } from './ollama.js';
@@ -609,6 +610,32 @@ function wireIpc() {
     return { ...out, crypt: crypt.view(state.crypt) };
   });
 
+  // Where the windows are, for the ladybugs to crawl along: only while the page asks
+  // (a ladybug is showing), and told only when something moved. Outlines only.
+  let windowsTimer = null;
+  let windowsSeen = '';
+  let windowsBusy = false;
+  const lookAtWindows = async () => {
+    if (windowsBusy || hidden || !win || win.isDestroyed()) return;
+    windowsBusy = true;
+    try {
+      const area = currentDisplay().workArea;
+      const own = [process.pid, ...app.getAppMetrics().map((m) => m.pid)];
+      const toDip = process.platform === 'win32' ? (r) => screen.screenToDipRect(win, r) : undefined;
+      const list = windows.usable(await windows.read(), { area, ownPids: own, toDip });
+      const key = JSON.stringify(list);
+      if (key !== windowsSeen) { windowsSeen = key; send('windows', list); }
+    } finally { windowsBusy = false; }
+  };
+  ipcMain.on('windows-want', (_e, on) => {
+    clearInterval(windowsTimer);
+    windowsTimer = null;
+    if (on !== true || (process.platform !== 'darwin' && process.platform !== 'win32')) { windowsSeen = ''; return; }
+    lookAtWindows();
+    // PowerShell is slower to ask than osascript.
+    windowsTimer = setInterval(lookAtWindows, process.platform === 'win32' ? 4000 : 1500);
+    windowsTimer.unref();
+  });
   ipcMain.on('notify', (_e, { title, body } = {}) => {
     if (!Notification.isSupported()) return;
     new Notification({ title: String(title || 'Reaper'), body: String(body || ''), icon: asset('icon.png'), silent: true }).show();

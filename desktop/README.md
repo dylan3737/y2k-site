@@ -132,7 +132,7 @@ Higher ranks open other workers, each its own creature (all pixel art, like him)
 | **Moth** | Soul warden | ×2 | Starts as a **caterpillar** that inches about for a few hours, spins a cocoon at the top of the screen, and comes out a moth. The moth flutters about the top and rests against it; pick it up and put it anywhere. When a hunt runs out it catches two ghosts that would get away (at base points, no combo). Reap it (drop him so he touches it, or carry it down to him) for **two spirit-lights**; it rests as a cocoon meanwhile. Three at most. |
 | **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two. Two at most. |
 | **Will-o'-wisp** | Shade hunter | ×3 | A small floating flame that drifts over the sprites. Every sprout grows a quarter faster for each one. Three at most. |
-| **Ladybug** | Shade hunter | ×3 | Crawls along the bottom of the screen. Each makes spirit-lights 5% more likely in a hunt, on top of the Ghost lure. Three at most. |
+| **Ladybug** | Shade hunter | ×3 | Crawls along the bottom of the screen, and now and then flies up onto the **top edge of one of your open windows** (the part nothing covers) to crawl along it. It goes with the window when you drag it, and drops back down when the window is closed or covered. Each makes spirit-lights 5% more likely in a hunt, on top of the Ghost lure. Three at most. |
 
 The sprite, the snail and the frog grow ghosts and can be reaped; so can a moth. The rest can't, and gather nothing: their help is their job.
 
@@ -543,6 +543,7 @@ npm run dist:linux
 | `overseer.js` | What he watches for you (pull requests, CI runs, the job) and what he says when it changes, and the overview |
 | `projectwork.js` | Jobs on your project: which engine fits a job, the script that works on a fresh branch and puts you back, and cancel and undo |
 | `project.js` | Help with your project, read-only: the folder, and listing, reading and searching it, with the limits that keep him inside it |
+| `windows.js` | Where the windows on the screen are (outlines only, never titles or contents), for the ladybugs to crawl along: CoreGraphics through osascript on macOS (no permission needed); EnumWindows through PowerShell on Windows, not yet seen working on a real Windows computer. Asked only while a ladybug is showing, and not under reduced motion |
 | `reach.js` | Speak's reach: web search and page reading, opening apps, finding files, and the guard that keeps him to public addresses |
 | `spotify.js` | Spotify control: the app's own scripting on macOS; media keys and the window title on Windows |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
