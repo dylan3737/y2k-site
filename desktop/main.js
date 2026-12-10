@@ -89,7 +89,17 @@ function readState() {
   // Before the free mind, Claude was the default whether or not there was a key.
   // Without one it was never really chosen: give those the free mind.
   if (state.brain === 'claude' && !hasKey()) state.brain = 'free';
+  // The project he is working on is chosen in a conversation and does not outlast it: one
+  // chosen days ago must not quietly become the target of a job.
+  state.project = null;
 }
+
+// A path with the home folder shortened, for what the user is shown.
+const tilde = (p) => (p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().length) : p);
+// The free mind is put to sleep for a job that needs the memory, but not while it is still
+// writing the reply that follows the tool call that started it ("fetch failed"). The job's own
+// script puts it to sleep as well.
+const unloadSoon = () => setTimeout(() => freeMind.unload(), 20000).unref();
 
 // What the skeletons dug while the app was shut, told to the page once.
 let dugWhileShut = 0;
@@ -696,11 +706,11 @@ function wireIpc() {
     const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here });
     const have = { local: !!server && fs.existsSync(server), claude: await claudeInstalled() };
     const picked = projectwork.plan(i.request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
-    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, ...picked } } : picked;
+    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, where: tilde(there.folder), ...picked } } : picked;
     if (action === 'start') {
       if (!picked.ok) return picked;
       // The page asked about this pick; it is the one used.
-      if (picked.engine === 'local') freeMind.unload();
+      if (picked.engine === 'local') unloadSoon();
       return projectwork.start({ request: i.request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
         otherRunning: () => selfwork.isRunning(dataDir) });
     }
@@ -712,7 +722,7 @@ function wireIpc() {
   const jobOptions = (input = {}) => {
     // Free, on this computer, unless Claude Code is asked for by name.
     const engine = input.engine === 'claude' || input.model ? 'claude' : 'local';
-    if (engine === 'local') freeMind.unload();
+    if (engine === 'local') unloadSoon();
     return {
       engine,
       // Named for this job.
@@ -772,7 +782,7 @@ function wireIpc() {
     }
     // One of their GitHub repositories, by name: find its copy on this computer, or copy it
     // here. Only a folder that was just found (or the copy just made) can be used.
-    const shown = (p) => (p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().length) : p);
+    const shown = tilde;
     if (action === 'find') {
       const found = await github.resolve(i.name);
       if (!found.ok) return found;
@@ -910,7 +920,8 @@ function wireIpc() {
     oracle.ask(clean, (event) => send('speech', event));
   });
   ipcMain.on('speak-stop', () => oracle.stop());
-  ipcMain.on('speak-forget', () => oracle.forget());
+  // A new conversation starts without a project: he is told which one, in that conversation.
+  ipcMain.on('speak-forget', () => { oracle.forget(); state.project = null; writeState(); });
   ipcMain.handle('set-key', (_e, key) => {
     const ok = setKey(key);
     // A key just pasted is the mind he should use.

@@ -452,12 +452,12 @@ const CLAIMS_KEPT = /(?:^|\W)(?:remembered|noted|i(?:'|’)ll remember|i will re
 export function workOn(text) {
   const t = String(text || '').trim();
   const lead = String.raw`^(?:(?:hey|ok|okay)[,!]?\s+)?(?:reaper[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|let'?s\s+|i want to\s+|i'd like to\s+|i need to\s+|we should\s+)?(?:please\s+)?`;
-  const m = new RegExp(lead + String.raw`(?:work on|work in|work with|get into|dive into|open up)\s+(?:my\s+|the\s+|our\s+)?([A-Za-z0-9][\w.-]*)(?:\s+(?:repo|repository|project|app|codebase))?(?:\s*[,;:.-]\s*|\s+(?:and|then)\s+|\s*$)(.*)$`, 'i').exec(t) ||
-    new RegExp(lead + String.raw`(?:change|improve|update|fix|edit|add to)\s+my\s+([A-Za-z0-9][\w.-]*)\s+(?:repo|repository|project|app|codebase)\b()[?.!\s]*$`, 'i').exec(t);
+  const m = new RegExp(lead + String.raw`(?:work on|work in|work with|get into|dive into|open up)\s+(?:my\s+|the\s+|our\s+)?["'“‘\u0060]?([A-Za-z0-9][\w.-]*)["'”’\u0060]?(?:\s+(?:repo|repository|project|app|codebase))?(?:\s*[,;:.-]\s*|\s+(?:and|then)\s+|\s*$)(.*)$`, 'i').exec(t) ||
+    new RegExp(lead + String.raw`(?:change|improve|update|fix|edit|add to)\s+my\s+["'“‘\u0060]?([A-Za-z0-9][\w.-]*)["'”’\u0060]?\s+(?:repo|repository|project|app|codebase)\b()[?.!\s]*$`, 'i').exec(t);
   if (!m) return null;
   // Words that are not names.
   if (/^(?:yourself|you|it|that|this|something|myself|me|homework|stuff|things|a|an|the|my|on|in|out|time|code|project|repo)$/i.test(m[1])) return null;
-  return { name: m[1], rest: (m[2] || '').replace(/[?.!\s]+$/, '') };
+  return { name: m[1].replace(/[.-]+$/, ''), rest: (m[2] || '').replace(/[?.!\s]+$/, '') };
 }
 
 export function createOracle({ getKey, runTool, memory, freeMind = null, getBrain = () => ({ kind: 'claude', model: null }) }) {
@@ -538,6 +538,15 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
   // (A small model picks a coding agent for work on himself whatever was
   // said: only the user's own words choose it; otherwise the tray's choice.)
   async function useTool(name, input, signal, emit) {
+    // A small model fills in the engine and model itself: they count only when the user said them.
+    if (name === 'project_work' && input && (input.engine || input.model)) {
+      const said = (re) => re.test(asked);
+      const engine = input.engine === 'claude' ? said(/\b(claude|opus|sonnet|haiku)\b/i) : input.engine === 'local' ? said(/\b(local|own|free|opencode|qwen)\b/i) : false;
+      const model = ['haiku', 'sonnet', 'opus'].includes(input.model) && said(new RegExp('\\b' + input.model + '\\b', 'i'));
+      input = { ...input };
+      if (!engine) delete input.engine;
+      if (!model) delete input.model;
+    }
     if (name === 'work_on_myself' && input && input.engine && !(input.engine === 'claude' ? /\b(claude|opus|sonnet|haiku)\b/i : /\b(local|own|free|opencode|qwen)\b/i).test(asked)) {
       input = { ...input };
       delete input.engine;

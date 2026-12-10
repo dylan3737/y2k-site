@@ -173,6 +173,20 @@ try {
   await ask('forget my name');
   check('forget_memory removes it', !notes.some((n) => n.id === 'm1'));
 
+  // The engine and model a small model fills in are not what the user asked for.
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","engine":"local","model":"opus"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project');
+  check('an engine and model the model made up are dropped from a project job', toolCalls[0] && toolCalls[0].name === 'project_work' && !('engine' in toolCalls[0].input) && !('model' in toolCalls[0].input) && toolCalls[0].input.request === 'rename the label on the button', JSON.stringify(toolCalls[0]));
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","model":"opus"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project, with opus');
+  check('one the user named is kept', toolCalls[0] && toolCalls[0].input.model === 'opus', JSON.stringify(toolCalls[0]));
+  script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","engine":"local"}'), TEXT_TURN];
+  toolCalls.length = 0;
+  await ask('rename the label on the button in my project, free mind please');
+  check('and so is the free mind when they say so', toolCalls[0] && toolCalls[0].input.engine === 'local', JSON.stringify(toolCalls[0]));
+
   // Secrets are not kept, and one kept before this check is never shown to a mind.
   check('a PIN, a password, a key and a card number look like secrets', ['My pin is 1379', 'the password is hunter2', 'my API key is sk-ant-abc', 'card number 4111 1111 1111 1111', 'ssn 123-45-6789',
     'my recovery code for the account is 123456', 'Wi-Fi passphrase: moon'].every(looksSecret));
@@ -255,6 +269,9 @@ try {
   check('"work on NAME" gives the name and what else was said', same(workOn('work on still'), { name: 'still', rest: '' }) && same(workOn('can you work on still, add a feature'), { name: 'still', rest: 'add a feature' }) &&
     same(workOn("let's work in my ruinborne repo"), { name: 'ruinborne', rest: '' }) && same(workOn('Please work on still and add a dark mode toggle to the header.'), { name: 'still', rest: 'add a dark mode toggle to the header' }) &&
     same(workOn('I want to change my still app'), { name: 'still', rest: '' }) && same(workOn('hey reaper, work on site: fix the footer'), { name: 'site', rest: 'fix the footer' }));
+  check('a quoted name, or one with a full stop after it, is still the name', same(workOn("work on 'still', add a feature"), { name: 'still', rest: 'add a feature' }) && same(workOn('work on "still"'), { name: 'still', rest: '' }) &&
+    same(workOn('work on `still`'), { name: 'still', rest: '' }) && same(workOn('work on still.'), { name: 'still', rest: '' }) && same(workOn('work on “still”: fix the footer'), { name: 'still', rest: 'fix the footer' }) &&
+    same(workOn("let's work in my 'ruinborne' repo"), { name: 'ruinborne', rest: '' }));
   check('words that are not names are not', ['work on yourself', 'work on it', 'work on my homework', 'work on this', 'work on something', 'what is the weather', 'I work on Fridays', 'tell me about still'].every((t) => workOn(t) === null));
   // A plain request to change the user's project is known, and little else is.
   check('a plain request to change their project is known', projectChange('add a dark mode toggle to my project') === 'add a dark mode toggle to my project' &&

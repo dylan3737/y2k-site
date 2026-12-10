@@ -1160,7 +1160,7 @@ export function createAbilities(ctx) {
         const planned = await companion.projectWork('plan', wanted);
         if (!planned.ok || a === 'plan') return planned;
         const r = planned.result;
-        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '” on a new branch (“' + wanted.request.slice(0, 90) + (wanted.request.length > 90 ? '…' : '') + '”), using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
+        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '”' + (r.where ? ' (' + String(r.where).slice(0, 70) + ')' : '') + ' on a new branch (“' + wanted.request.slice(0, 90) + (wanted.request.length > 90 ? '…' : '') + '”), using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
         if (!(await ctx.speak.ask(question))) return { ok: false, error: 'The user said no.' };
         return companion.projectWork('start', wanted);
       }

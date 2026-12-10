@@ -1305,7 +1305,7 @@ try {
   await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
   await page.waitForTimeout(200);
   const askText = await page.textContent('.ask:not(.is-answered)');
-  check('project_work: starting asks first, naming the project, the engine, why, and that nothing is merged', askText.includes('“shop”') && askText.includes('Claude Haiku 5.5') && /removes code/.test(askText) && /nothing is merged/.test(askText) && /Claude usage/.test(askText), askText);
+  check('project_work: starting asks first, naming the project, the engine, why, and that nothing is merged', askText.includes('“shop”') && askText.includes('(~/code/shop)') && askText.includes('Claude Haiku 5.5') && /removes code/.test(askText) && /nothing is merged/.test(askText) && /Claude usage/.test(askText), askText);
   await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
   outcome = await toolOut();
   check('project_work: declined, nothing starts', outcome && !outcome.ok && !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))));
