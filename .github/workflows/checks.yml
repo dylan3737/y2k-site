@@ -92,6 +92,9 @@ jobs:
       - run: node tests/overseer.mjs
         if: always()
         working-directory: desktop
+      - run: node tests/sessions.mjs
+        if: always()
+        working-directory: desktop
       - run: node tests/spotify.mjs
         if: always()
         working-directory: desktop

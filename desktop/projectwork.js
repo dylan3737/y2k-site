@@ -132,6 +132,47 @@ export function plan(request, { folder, history = [], have = { local: true, clau
 // Remember how a job went, for plan() to learn from. Keeps the last 30.
 export const record = (history, outcome) => [...history, { kind: outcome.kind, rung: outcome.rung, ok: !!outcome.ok }].slice(-30);
 
+// A branch name that is safe to put in a script, from GitHub.
+const SAFE_BRANCH = /^[A-Za-z0-9][\w./-]{0,100}$/;
+
+// --- Fixing what CI found ------------------------------------------------------------
+// The words of the job for a pull request whose checks failed: what failed, and
+// the end of the failing log, so the agent starts from the real error.
+export function ciRequest({ number, title, branch, failed = [], log = '' }) {
+  const names = failed.length ? ' (failed: ' + failed.slice(0, 4).join(', ') + ')' : '';
+  return ('Fix the failing CI checks on pull request #' + number + (title ? ' "' + String(title).slice(0, 60) + '"' : '') + ' (branch ' + branch + ')' + names + '.' +
+    (log ? '\nThe end of the failing log from GitHub:\n' + String(log).slice(-1100) : '\nGitHub gave no log: run the project\'s own checks to see what fails.') +
+    '\nYou are on a copy of that branch. Make the checks pass by fixing the cause in the code; do not change the checks to hide it.').slice(0, 1900);
+}
+
+// What a fix for a pull request needs, read through GitHub: the branch, what
+// failed and its log. The chosen folder must be a copy of that repository, or a
+// job could be sent to the wrong project.
+export async function ciFix(github, folder, input = {}) {
+  const number = Number(input.number);
+  if (!Number.isInteger(number) || number < 1) return { ok: false, error: 'ci must name the pull request number' };
+  const own = project.originRepo(folder);
+  const repo = String(input.repo || own || '');
+  if (!repo) return { ok: false, error: 'The chosen project is not a GitHub repository, so there are no CI results to read.' };
+  if (own && own.toLowerCase() !== repo.toLowerCase()) return { ok: false, error: 'The chosen project is a copy of ' + own + ', not ' + repo + '. Choose the right project first.' };
+  if (!own) return { ok: false, error: 'The chosen project has no GitHub origin, so he cannot tell it is ' + repo + '.' };
+  const pr = await github.read({ what: 'pr', repo, number });
+  if (!pr.ok) return pr;
+  const p = pr.result;
+  if (p.state !== 'OPEN') return { ok: false, error: 'Pull request #' + number + ' is ' + String(p.state).toLowerCase() + ', so there is nothing to fix.' };
+  const failed = [...new Set((p.checks || []).filter((c) => /^(failure|error|timed_out|startup_failure)$/i.test(String(c.result || ''))).map((c) => c.name))];
+  if (!failed.length) return { ok: false, error: 'No check is failing on pull request #' + number + ' right now, so there is nothing to fix.' };
+  if (!SAFE_BRANCH.test(p.from || '')) return { ok: false, error: 'That pull request\'s branch name is not one he will use.' };
+  let log = '';
+  const runs = await github.read({ what: 'runs', repo });
+  const bad = runs.ok && (runs.result.runs || []).find((r) => r.branch === p.from && r.result === 'failure');
+  if (bad) {
+    const run = await github.read({ what: 'run', repo, number: bad.id });
+    if (run.ok && run.result.failedLogTail) log = run.result.failedLogTail;
+  }
+  return { ok: true, request: ciRequest({ number, title: p.title, branch: p.from, failed, log }), from: p.from, info: { repo, number, title: p.title, branch: p.from, failed } };
+}
+
 // --- What the agent is told ---------------------------------------------------------
 export function brief(request, name) {
   return [
@@ -159,6 +200,7 @@ export function brief(request, name) {
 // file, never put into the script.
 export function script(o) {
   const { engine, folder, branch, promptFile, server, model, configFile, port, name } = o;
+  const from = SAFE_BRANCH.test(o.from || '') ? o.from : '';
   const claudeModel = pickClaudeModel(o.claudeModel);
   const local = engine === 'local';
   const checks = o.checks || [];
@@ -250,7 +292,9 @@ fi
 ORIG="$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)"
 BASE="$(git rev-parse HEAD)"
 git rev-parse --verify -q "refs/heads/$BRANCH" >/dev/null && fail "A branch called $BRANCH is there already."
-git switch -q -c "$BRANCH" || fail "Could not make the branch $BRANCH."
+${from ? `git fetch -q origin ${q(from)} || fail "Could not fetch ${from.replace(/"/g, '')} from GitHub, so there is nothing to build the fix on."
+git switch -q -c "$BRANCH" FETCH_HEAD || fail "Could not make the branch $BRANCH."
+BASE="$(git rev-parse HEAD)"` : `git switch -q -c "$BRANCH" || fail "Could not make the branch $BRANCH."`}
 # The agents' own session files are not part of the change (a line in .git/info/exclude, which is not a tracked file).
 EXCL="$(git rev-parse --git-path info/exclude 2>/dev/null)"
 if [ -n "$EXCL" ] && ! grep -qx '.opencode/' "$EXCL" 2>/dev/null; then
@@ -349,7 +393,7 @@ export function running(dataDir) {
   return !!s && !FINISHED.includes(s.step) && !!s.pid && !!alive(Number(s.pid));
 }
 
-export async function start({ request, folder, engine, model, kind, rung, dataDir, server, port = 8791, open = openInTerminal, now = Date.now(), otherRunning = () => false }) {
+export async function start({ request, folder, engine, model, kind, rung, dataDir, server, port = 8791, open = openInTerminal, now = Date.now(), otherRunning = () => false, from }) {
   const text = String(request || '').trim().slice(0, 2000);
   if (!text) return { ok: false, error: 'request must say what to change' };
   if (process.platform !== 'darwin' && open === openInTerminal) return { ok: false, error: 'Working on a project works on macOS for now.' };
@@ -375,7 +419,7 @@ export async function start({ request, folder, engine, model, kind, rung, dataDi
   fs.writeFileSync(files.config, JSON.stringify(opencodeConfig(port), null, 2));
   fs.writeFileSync(files.script, script({
     engine, claudeModel: model, folder: there.folder, name: there.name, branch, promptFile: files.prompt, configFile: files.config, logs: files.logs,
-    statusFile: files.status, kind, rung, checks, port, server, model: path.join(dataDir, 'models', CODER.file)
+    statusFile: files.status, kind, rung, checks, port, server, from: from || '', model: path.join(dataDir, 'models', CODER.file)
   }), { mode: 0o755 });
   const opened = await open(files.script);
   return opened.ok
