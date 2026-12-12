@@ -230,13 +230,18 @@ export function createCrypt(ctx) {
   // part under reduced motion.
   let windowsNow = [];
   let askedWindows = false;
+  let askedFast = false;
   const WIDTH = 24;
+  // Asks main to look at the windows while a ladybug shows, and to look fast
+  // while one sits on a window (so it keeps up when the window is dragged).
   function wantWindows() {
     const want = !still && !document.hidden && diggers.some((x) => x.kind === 'ladybug');
-    if (want !== askedWindows) {
+    const fast = want && diggers.some((x) => x.perch);
+    if (want !== askedWindows || fast !== askedFast) {
       askedWindows = want;
+      askedFast = fast;
       if (!want) windowsNow = [];
-      if (companion.windowsWanted) companion.windowsWanted(want);
+      if (companion.windowsWanted) companion.windowsWanted(want, fast);
     }
   }
   setInterval(wantWindows, 4000);
@@ -249,6 +254,7 @@ export function createCrypt(ctx) {
   }
   function leavePerch(d) {
     d.perch = null;
+    wantWindows();
     d.to = null;
     d.node.style.transitionDuration = '0s, 0.2s, 0.6s';
     d.node.style.bottom = '0px';
@@ -278,25 +284,36 @@ export function createCrypt(ctx) {
     const edge = open[Math.floor(Math.random() * open.length)];
     const to = rand(edge.x0, edge.x1 - WIDTH);
     const seconds = Math.max(1.5, Math.hypot(to - d.x, innerHeight - edge.y) / 160);
-    d.perch = { id: edge.id };
+    const win = windowsNow.find((w) => w.id === edge.id);
+    d.perch = { id: edge.id, wx: win ? win.x : 0 };
+    wantWindows();
     d.to = to;
     face(d, to < d.x);
     setMode(d, 'walk', seconds * 1000);
     perchTo(d, to, edge.y, seconds);
     return true;
   }
-  // The windows moved, closed or were covered: those on them go with them, or drop.
+  // The windows moved, closed or were covered: those on them go with them
+  // (the ladybug keeps its place on the window as it is dragged), or drop.
   companion.onWindows && companion.onWindows((list) => {
     windowsNow = Array.isArray(list) ? list : [];
     for (const d of diggers) {
       if (!d.perch || d.mode === 'held') continue;
+      const win = windowsNow.find((w) => w.id === d.perch.id);
       const here = edges(windowsNow).filter((e) => e.id === d.perch.id);
-      // The nearest stretch of its window's edge, if any is left.
-      const edge = here.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - d.x) - Math.abs((b.x0 + b.x1) / 2 - d.x))[0];
-      if (!edge) { leavePerch(d); continue; }
-      const x = Math.max(edge.x0, Math.min(edge.x1 - WIDTH, d.x));
+      if (!win || !here.length) { leavePerch(d); continue; }
+      // How far the window itself moved sideways since it was last seen.
+      const dx = win.x - d.perch.wx;
+      d.perch.wx = win.x;
+      const want = d.x + dx;
+      // The stretch of its window's edge it is on now, or the nearest one left.
+      const edge = here.find((e) => want >= e.x0 - 2 && want + WIDTH <= e.x1 + 2) ||
+        here.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - want) - Math.abs((b.x0 + b.x1) / 2 - want))[0];
+      const x = Math.max(edge.x0, Math.min(edge.x1 - WIDTH, want));
       if (Math.abs(x - d.x) < 1 && d.node.style.bottom === Math.round(innerHeight - edge.y) + 'px') continue;
-      perchTo(d, x, edge.y, 1.3);
+      // Quick, so it keeps up with a window being dragged.
+      if (d.to !== null && d.to !== undefined) d.to += dx;
+      perchTo(d, x, edge.y, 0.3);
     }
   });
 
