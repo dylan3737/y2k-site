@@ -32,10 +32,33 @@ export function createDragon(ctx) {
     return out;
   }
 
+  // An expedition ends by itself: when it is time (or already past, on a new
+  // start), ask the garden, which brings it home and banks what it found.
+  let homeTimer = 0;
+  let homing = false;
+  function watchTrip() {
+    clearTimeout(homeTimer);
+    if (!now || !now.trip) return;
+    const wait = now.trip.until - Date.now();
+    if (wait <= 0) {
+      if (!homing) { homing = true; act({}).finally(() => { homing = false; }); }
+      return;
+    }
+    homeTimer = setTimeout(watchTrip, Math.min(wait + 500, 2 ** 31 - 1));
+  }
+  function welcome() {
+    const r = now && now.report;
+    if (!r) return;
+    sound.bell();
+    say('It is back from its ' + r.name.toLowerCase() + '.\n' + r.tale + '\n+' + r.souls + ' souls' + (r.relic ? ', and a ' + r.relic.toLowerCase() : '') + '.', 7000);
+    act({ trip: { seen: true } });
+  }
   function update(view) {
     const before = now;
     now = view || null;
     draw();
+    watchTrip();
+    welcome();
     if (card.isOpen(owner)) paint();
     if (!before || !now) return;
     if (before.stage === 'egg' && now.stage !== 'egg') {
@@ -109,6 +132,8 @@ export function createDragon(ctx) {
       }
       place(0);
     }
+    // Away on an expedition: gone from the screen.
+    node.style.display = now.trip ? 'none' : '';
     node.classList.toggle('is-cracking', now.stage === 'egg' && now.warmth >= 70);
     node.title = now.stage === 'egg'
       ? 'A ' + NAMES[now.element].toLowerCase() + ' egg, ' + now.warmth + '% warm. Click it to warm it; double-click for its card.'
@@ -211,7 +236,7 @@ export function createDragon(ctx) {
 
   function canFind() {
     const h = now && now.hoard;
-    return !!h && now.stage !== 'egg' && h.left > 0 && Date.now() >= h.findAt && !shiny && !document.hidden &&
+    return !!h && now.stage !== 'egg' && !now.trip && h.left > 0 && Date.now() >= h.findAt && !shiny && !document.hidden &&
       !['drill', 'held', 'treasure'].includes(mode);
   }
 
@@ -359,7 +384,7 @@ export function createDragon(ctx) {
   const FLIGHT_MS = 9000;
   function canCrow() {
     const h = now && now.hoard;
-    return !!h && now.stage !== 'egg' && h.crowsLeft > 0 && Date.now() >= h.crowAt && !crowNow && !document.hidden &&
+    return !!h && now.stage !== 'egg' && !now.trip && h.crowsLeft > 0 && Date.now() >= h.crowAt && !crowNow && !document.hidden &&
       !['drill', 'held'].includes(mode);
   }
   function spawnCrow() {
@@ -447,7 +472,7 @@ export function createDragon(ctx) {
   // Where it goes: after the reaper, a little behind him; now and then off to
   // nap by the garden or to perch at the top of the screen.
   function wander() {
-    if (!now || now.stage === 'egg' || document.hidden || mode === 'drill' || mode === 'held' || mode === 'treasure') return;
+    if (!now || now.stage === 'egg' || now.trip || document.hidden || mode === 'drill' || mode === 'held' || mode === 'treasure') return;
     const t = performance.now();
     const [w, h] = SIZE[now.stage];
     if (t < until && mode !== 'follow') return;
@@ -825,7 +850,32 @@ export function createDragon(ctx) {
       c.disabled = !d.canTrain;
       return c;
     }));
-    page.append(feed, train, questRow(d));
+    page.append(feed, train, questRow(d), tripRow(d));
+  }
+
+  // Expeditions: send a drake or older away for a while; it is gone from the screen, the app open or shut.
+  // (One line, like feeding and training, to keep the card small; a hatchling has none.)
+  function tripRow(d) {
+    const row = el('div', 'row dragon-row');
+    row.dataset.trip = d.trip ? 'away' : d.trips.length ? 'ready' : 'none';
+    if (!d.trip && !d.trips.length) { row.hidden = true; return row; }
+    row.appendChild(el('span', 'muted', 'Trip'));
+    if (d.trip) {
+      const left = Math.max(1, Math.ceil((d.trip.until - Date.now()) / 60000));
+      row.appendChild(el('span', 'muted', d.trip.name + ': back in ' + (left >= 60 ? Math.round(left / 6) / 10 + 'h' : left + ' min')));
+      const back = tipped(chip('Call back', () => act({ trip: { recall: true } }).then((o) => (o.ok ? say('It turns around, with nothing to show.', 3000) : say(o.error, 3000)))),
+        'It comes home at once, with nothing');
+      back.dataset.tripRecall = '1';
+      row.appendChild(back);
+      return row;
+    }
+    for (const t of d.trips) {
+      const c = tipped(chip(t.name + ' · ' + t.hours + 'h', () => act({ trip: { send: t.id } }).then((o) => (o.ok ? say('It flies off. Back in ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + '.', 3000) : say(o.error, 3000)))),
+        'Gone ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + '; brings about ' + t.souls + ' souls, some growth, ' + t.relic + '% for a relic');
+      c.dataset.tripSend = t.id;
+      row.appendChild(c);
+    }
+    return row;
   }
 
   // Today's quest: three offered, pick one; when it is done, collect the pay.

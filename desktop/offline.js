@@ -24,7 +24,7 @@ export const HELP = [
   '• prs / issues / did ci pass / notifications (GitHub)',
   '• how\'s my dragon / pet the dragon / feed the dragon a snail / train the dragon to hunt',
   '• call a wraith / burst (the dragon\'s breath)',
-  '• dragon quest / take quest NAME / claim quest',
+  '• dragon quest / take quest NAME / claim quest / send the dragon exploring (scout, roam, voyage) / call the dragon back',
   '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the midnight robe / buy the gold robe',
   '• blades / wield the frost blade / buy the ember blade / altar / make an offering / quicken / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
@@ -340,6 +340,9 @@ function reaching(text, original) {
       return 'Offered today: ' + q.offered.map((x) => x.id + ' (' + x.ask.toLowerCase() + ')').join('; ') + '. Say “take quest NAME”.';
     });
   }
+  const go = /^send( my| the)? dragon( off)?( exploring| on an expedition)?( (scout|roam|voyage))?$/.exec(text);
+  if (go) return dr({ action: 'trip', trip: go[5] || 'scout' }, () => 'Off it goes.');
+  if (/^call( my| the)? dragon back$/.test(text)) return dr({ action: 'trip', trip: 'recall' }, () => 'It turns around, with nothing to show.');
   const tq = /^take( the)?( dragon)? quest (\w+)$/.exec(text);
   if (tq) return dr({ action: 'quest', quest: tq[3] }, () => 'Taken.');
   if (/^(claim|collect)( the| my)?( dragon)? quest$/.test(text)) return dr({ action: 'quest', quest: 'claim' }, (r) => 'Paid: ' + plural(r.paid, 'soul') + (r.scalesPaid ? ' and a scale' : '') + '.');
