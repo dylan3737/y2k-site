@@ -15,6 +15,14 @@
 // Guardian makes the garden's sprouts grow faster, a Trickster earns souls
 // when it plays.
 //
+// Quests: each day it is offered three small jobs (pet it, train it, catch
+// treasure...); the user takes one, and when the day's work is done it pays
+// souls, and for a hard one a Dragon Scale. One quest a day, taken or not.
+//
+// Expeditions: a drake or older can be sent away for an hour, four or eight.
+// It is gone from the screen meanwhile, the app open or shut, and comes home
+// with souls, a little growth and now and then a relic. The longer, the more.
+//
 // Prestige: an elder with a strong bond can ascend. It leaves Dragon Scales,
 // which are kept for good, and returns as an egg of a new element, one
 // lineage higher (it grows faster, and further). Scales buy perks in four
@@ -90,6 +98,48 @@ export const BURST_MS = 90 * 60000;
 export const BURST_GHOSTS = { ember: 2, frost: 1, shadow: 1, storm: 1 };
 export const BURST_IN_HUNTS = ['frost', 'storm'];
 
+// Daily quests: what is asked, how much (`n`), the event it counts, and its
+// pay: souls (times its stage) and Dragon Scales (hard ones only).
+export const QUESTS = [
+  { id: 'pet', name: 'Fuss', ask: 'Pet it 6 times', event: 'pet', n: 6, souls: 20, scales: 0 },
+  { id: 'meal', name: 'Dinner', ask: 'Feed it 2 meals', event: 'feed', n: 2, souls: 20, scales: 0 },
+  { id: 'snail', name: 'Treat', ask: "Give it its snail", event: 'snail', n: 1, souls: 25, scales: 0 },
+  { id: 'drill', name: 'Drills', ask: 'Train it twice', event: 'train', n: 2, souls: 30, scales: 0 },
+  { id: 'hour', name: 'Company', ask: 'Finish an hourglass with it', event: 'focus', n: 1, souls: 30, scales: 0 },
+  { id: 'ghosts', name: 'Hunting party', ask: 'Catch 25 ghosts in hunts', event: 'hunt', n: 25, souls: 40, scales: 1 },
+  { id: 'loot', name: 'Magpie', ask: 'It finds 3 treasures', event: 'treasure', n: 3, souls: 40, scales: 1 },
+  { id: 'trip', name: 'Explorer', ask: 'Send it on an expedition', event: 'trip', n: 1, souls: 30, scales: 0 },
+  { id: 'crows', name: 'Scarecrow', ask: 'It stops 2 crows', event: 'crow', n: 2, souls: 40, scales: 1 }
+];
+// Expeditions: how long, and what each hour brings (souls times its stage, growth,
+// and a chance of a relic).
+export const TRIPS = [
+  { id: 'scout', name: 'Scout', hours: 1 },
+  { id: 'roam', name: 'Roam', hours: 4 },
+  { id: 'voyage', name: 'Voyage', hours: 8 }
+];
+const TRIP_BY_ID = new Map(TRIPS.map((t) => [t.id, t]));
+export const TRIP_SOULS = 8;      // an hour's souls, times its stage
+export const TRIP_XP = 5;         // an hour's growth
+export const TRIP_RELIC = 0.08;   // an hour's chance of a relic (at most 50%)
+const TRIP_TALES = {
+  ember: ['It singed a mountain and came home pleased.', 'It napped in a volcano.'],
+  frost: ['It chased the snow to a far peak.', 'It froze a lake just to skate on it.'],
+  shadow: ['It slipped through a night that was not ours.', 'It came back smelling of old crypts.'],
+  storm: ['It rode a thundercloud halfway round the world.', 'It came back crackling.']
+};
+const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
+export const QUEST_OFFERS = 3;
+// The three offered on a day: the same for everyone that day, a different
+// three tomorrow (a plain walk through the list from a day-seeded start).
+export function offeredOn(day) {
+  const start = ((day * 2654435761) >>> 0) % QUESTS.length;
+  const step = [1, 3, 5][day % 3];
+  const out = [];
+  for (let i = 0; out.length < QUEST_OFFERS; i++) out.push(QUESTS[(start + i * step) % QUESTS.length].id);
+  return out;
+}
+
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const num = (n, d = 0) => (Number.isFinite(n) ? n : d);
 const pick = (rand) => ELEMENTS[Math.floor(rand() * ELEMENTS.length) % ELEMENTS.length];
@@ -100,6 +150,8 @@ export function freshDragon(now = Date.now(), rand = Math.random, lineage = 0) {
     train: { hunt: 0, garden: 0, tricks: 0 }, branch: null,
     lineage, scales: 0, perks: { power: 0, garden: 0, looks: 0, tricks: 0 }, heirloom: 0,
     petAt: 0, caredAt: now, at: now,
+    // Away on an expedition ({ kind, at, until }), and what it brought back, not yet seen.
+    trip: null, report: null,
     // Its hoard: treasures caught, ever; relics by level; when it last found one.
     hoard: { treasures: 0, relics: {}, foundAt: 0, lastRelic: null },
     // Crows: when the last came, and how many it has stopped, ever.
@@ -107,7 +159,9 @@ export function freshDragon(now = Date.now(), rand = Math.random, lineage = 0) {
     // When its breath burst was last spent (it charges from then).
     burstAt: now,
     // What it has had today (a UTC day): growth from meals, snails, warmth from rubbing.
-    today: { day: Math.floor(now / DAY), ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0 }
+    today: { day: Math.floor(now / DAY), ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0 },
+    // Today's quest: which was taken (null if none yet), how far along, and whether it was paid.
+    quest: { day: Math.floor(now / DAY), taken: null, n: 0, paid: false, done: 0 }
   };
 }
 
@@ -143,6 +197,22 @@ export function cleanDragon(raw, now = Date.now()) {
   const t = d.today && typeof d.today === 'object' ? d.today : {};
   if (num(t.day, -1) === Math.floor(now / DAY)) {
     out.today = { day: t.day, ate: clamp(num(t.ate), 0, 1e6), snails: Math.floor(clamp(num(t.snails), 0, 99)), warmth: clamp(num(t.warmth), 0, 100), petted: clamp(num(t.petted), 0, 1e6), treasures: Math.floor(clamp(num(t.treasures), 0, 99)), crows: Math.floor(clamp(num(t.crows), 0, 99)) };
+  }
+  const tr = d.trip && typeof d.trip === 'object' ? d.trip : null;
+  if (tr && TRIP_BY_ID.has(tr.kind) && out.stage >= 2) {
+    const at = clamp(num(tr.at), 0, now);
+    out.trip = { kind: tr.kind, at, until: clamp(num(tr.until, at), at, at + 9 * HOUR) };
+  }
+  const rp = d.report && typeof d.report === 'object' ? d.report : null;
+  if (rp && TRIP_BY_ID.has(rp.kind)) {
+    out.report = { kind: rp.kind, souls: Math.floor(clamp(num(rp.souls), 0, 1e6)), grew: Math.floor(clamp(num(rp.grew), 0, 1e6)),
+      relic: typeof rp.relic === 'string' ? rp.relic.slice(0, 40) : null, tale: typeof rp.tale === 'string' ? rp.tale.slice(0, 120) : '' };
+  }
+  const q = d.quest && typeof d.quest === 'object' ? d.quest : {};
+  out.quest.done = Math.floor(clamp(num(q.done), 0, 1e7));
+  if (num(q.day, -1) === Math.floor(now / DAY)) {
+    const def = QUEST_BY_ID.get(q.taken);
+    out.quest = { day: q.day, taken: def && offeredOn(q.day).includes(def.id) ? def.id : null, n: def ? Math.floor(clamp(num(q.n), 0, def.n)) : 0, paid: !!(def && q.paid), done: out.quest.done };
   }
   return out;
 }
@@ -214,6 +284,82 @@ const todayOf = (d, now) => {
   if (!d.today || d.today.day !== day) d.today = { day, ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0 };
   return d.today;
 };
+// Is it away on an expedition now?
+export const away = (d, now = Date.now()) => !!(d && d.trip && now < d.trip.until);
+const AWAY = 'It is away on an expedition.';
+
+export function sendTrip(d, kind, now = Date.now()) {
+  const t = TRIP_BY_ID.get(kind);
+  if (!t) return { ok: false, error: 'Expeditions are: ' + TRIPS.map((x) => x.id + ' (' + x.hours + 'h)').join(', ') + '.' };
+  if (d.stage < 2) return { ok: false, error: 'Only a drake or older can go exploring.' };
+  if (d.trip) return { ok: false, error: d.trip.until > now ? AWAY : 'It is back: let it tell you first.' };
+  d.trip = { kind, at: now, until: now + t.hours * HOUR };
+  d.report = null;
+  care(d, now, 2);
+  note(d, 'trip', 1, now);
+  return { ok: true, trip: kind, hours: t.hours, until: d.trip.until };
+}
+// Called early: it comes back at once, with nothing.
+export function recallTrip(d, now = Date.now()) {
+  if (!d.trip || d.trip.until <= now) return { ok: false, error: 'It is not away.' };
+  d.trip = null;
+  return { ok: true };
+}
+// A finished expedition: it comes home. The souls are for the caller to bank.
+export function collectTrip(d, now = Date.now(), rand = Math.random) {
+  if (!d.trip || d.trip.until > now) return { ok: false };
+  const t = TRIP_BY_ID.get(d.trip.kind);
+  const souls = t.hours * TRIP_SOULS * d.stage;
+  const grown = gain(d, t.hours * TRIP_XP);
+  let relic = null;
+  if (rand() < Math.min(0.5, TRIP_RELIC * t.hours)) relic = giveRelic(d, rand);
+  const tales = TRIP_TALES[d.element];
+  const tale = tales[Math.floor(rand() * tales.length) % tales.length];
+  d.report = { kind: t.id, souls, grew: grown.gained, relic: relic ? relic.name : null, tale };
+  d.trip = null;
+  care(d, now, 3);
+  return { ok: true, souls, grew: grown.grew, report: d.report };
+}
+export function seenTrip(d) {
+  d.report = null;
+  return { ok: true };
+}
+
+// Today's quest record, started afresh on a new day (the count of quests paid is kept).
+const questOf = (d, now) => {
+  const day = Math.floor(now / DAY);
+  if (!d.quest || d.quest.day !== day) d.quest = { day, taken: null, n: 0, paid: false, done: (d.quest && d.quest.done) || 0 };
+  return d.quest;
+};
+// Something happened that a quest may count (`n` of it).
+function note(d, event, n, now) {
+  if (d.stage === 0) return;
+  const q = questOf(d, now);
+  const def = q.taken && !q.paid ? QUEST_BY_ID.get(q.taken) : null;
+  if (def && def.event === event) q.n = Math.min(def.n, q.n + n);
+}
+export function takeQuest(d, id, now = Date.now()) {
+  if (d.stage === 0) return { ok: false, error: 'An egg cannot do a quest. Hatch it first.' };
+  const q = questOf(d, now);
+  if (q.taken) return { ok: false, error: 'It has taken a quest today already.' };
+  if (!offeredOn(q.day).includes(id)) return { ok: false, error: 'That one is not offered today. Offered: ' + offeredOn(q.day).join(', ') + '.' };
+  q.taken = id;
+  q.n = 0;
+  return { ok: true, quest: id };
+}
+// Pay a finished quest: scales go to the dragon now; the souls are for the caller to bank.
+export function claimQuest(d, now = Date.now()) {
+  const q = questOf(d, now);
+  const def = q.taken ? QUEST_BY_ID.get(q.taken) : null;
+  if (!def) return { ok: false, error: 'No quest taken today.' };
+  if (q.paid) return { ok: false, error: 'That quest is paid already. A new one tomorrow.' };
+  if (q.n < def.n) return { ok: false, error: def.ask + ': ' + q.n + ' of ' + def.n + ' so far.' };
+  q.paid = true;
+  q.done += 1;
+  d.scales += def.scales;
+  care(d, now, 3);
+  return { ok: true, quest: def.id, souls: def.souls * d.stage, scales: def.scales };
+}
 // Growth it can still take from meals today.
 export const appetiteLeft = (d, now = Date.now()) => (d.stage === 0 ? 0 : Math.max(0, APPETITE[d.stage] - todayOf(d, now).ate));
 
@@ -223,6 +369,7 @@ const care = (d, now, bond) => {
 };
 
 export function pet(d, now = Date.now()) {
+  if (away(d, now)) return { ok: false, error: AWAY };
   if (now - d.petAt < PET_GAP_MS) return { ok: false, error: 'It has had enough fuss for a moment.' };
   d.petAt = now;
   care(d, now, 2);
@@ -236,6 +383,7 @@ export function pet(d, now = Date.now()) {
   const t = todayOf(d, now);
   const xp = Math.max(0, Math.min(2, PET_XP_A_DAY - t.petted));
   t.petted += xp;
+  note(d, 'pet', 1, now);
   return { ok: true, ...gain(d, xp) };
 }
 
@@ -247,6 +395,7 @@ export function focus(d, minutes, now = Date.now()) {
     d.warmth = clamp(d.warmth + m * 0.8, 0, 100);
     return { ok: true, warmth: Math.round(d.warmth), ...hatchIfReady(d) };
   }
+  note(d, 'focus', 1, now);
   return { ok: true, ...gain(d, m / 2) };
 }
 
@@ -254,6 +403,7 @@ export function focus(d, minutes, now = Date.now()) {
 // how many souls it ate (`ate`): the caller takes those from the garden.
 export function feed(d, souls, now = Date.now()) {
   if (d.stage === 0) return { ok: false, error: 'An egg does not eat. Keep it warm.' };
+  if (away(d, now)) return { ok: false, error: AWAY };
   const left = appetiteLeft(d, now);
   if (left <= 0) return { ok: false, error: 'It is full. It will be hungry again tomorrow.' };
   const per = MEAL_SOULS[d.stage];
@@ -261,6 +411,7 @@ export function feed(d, souls, now = Date.now()) {
   if (growth <= 0) return { ok: false, error: 'A ' + STAGES[d.stage] + ' needs at least ' + per + ' souls for a mouthful.' };
   todayOf(d, now).ate += growth;
   care(d, now, 1);
+  note(d, 'feed', 1, now);
   return { ok: true, ate: growth * per, full: appetiteLeft(d, now) <= 0, ...gain(d, growth) };
 }
 
@@ -269,10 +420,12 @@ export function feed(d, souls, now = Date.now()) {
 export const SNAIL_XP = 80;
 export function snack(d, now = Date.now()) {
   if (d.stage === 0) return { ok: false, error: 'An egg does not eat. Keep it warm.' };
+  if (away(d, now)) return { ok: false, error: AWAY };
   const t = todayOf(d, now);
   if (t.snails >= SNAILS_A_DAY) return { ok: false, error: 'It has had its snail today. Tomorrow.' };
   t.snails += 1;
   care(d, now, 12);
+  note(d, 'snail', 1, now);
   return { ok: true, ate: 'snail', ...gain(d, SNAIL_XP) };
 }
 
@@ -282,11 +435,13 @@ export function snack(d, now = Date.now()) {
 export function train(d, kind, now = Date.now(), quality = 0.5) {
   if (!(kind in d.train)) return { ok: false, error: 'Train it to hunt, to tend the garden, or in tricks.' };
   if (d.stage === 0) return { ok: false, error: 'It has not hatched yet.' };
+  if (away(d, now)) return { ok: false, error: AWAY };
   if (d.energy < TRAIN_COST) return { ok: false, error: 'It is tired. Let it rest a while.' };
   const q = clamp(num(quality, 0.5), 0, 1);
   d.energy -= TRAIN_COST;
   d.train[kind] += 1;
   care(d, now, 2 + Math.round(q * 3));
+  note(d, 'train', 1, now);
   return { ok: true, trained: kind, quality: Math.round(q * 100) / 100, ...gain(d, 10 + 20 * q) };
 }
 
@@ -300,6 +455,7 @@ export function hunted(d, caught, now = Date.now()) {
   d.caredAt = Math.max(d.caredAt, now - DAY / 2);
   const xp = Math.min(huntAppetiteLeft(d, now), Math.min(60, caught));
   todayOf(d, now).ate += xp;
+  note(d, 'hunt', Math.floor(caught), now);
   return gain(d, xp);
 }
 
@@ -372,6 +528,7 @@ export function giveRelic(d, rand = Math.random) {
 // Can it find a treasure now? (A hatched dragon, past the gap, under the day's count.)
 export function treasureReady(d, now = Date.now()) {
   if (!d || d.stage === 0) return { ok: false, why: 'An egg finds nothing.' };
+  if (away(d, now)) return { ok: false, why: AWAY };
   if (todayOf(d, now).treasures >= TREASURES_A_DAY) return { ok: false, why: 'It has found all it will today.' };
   const wait = d.hoard.foundAt + TREASURE_GAP_MS - now;
   if (wait > 0) return { ok: false, why: 'Nothing shiny yet.', wait };
@@ -382,6 +539,7 @@ export function treasureReady(d, now = Date.now()) {
 export const burstCharge = (d, now = Date.now()) => (!d || d.stage < 2 ? 0 : clamp((now - d.burstAt) / BURST_MS, 0, 1));
 export function burst(d, now = Date.now()) {
   if (!d || d.stage < 2) return { ok: false, error: 'Only a drake or older has the breath for it.' };
+  if (away(d, now)) return { ok: false, error: AWAY };
   if (burstCharge(d, now) < 1) return { ok: false, error: 'Its breath is still building.' };
   d.burstAt = now;
   return { ok: true, element: d.element };
@@ -390,6 +548,7 @@ export function burst(d, now = Date.now()) {
 // Can a crow come now? (A hatched dragon to guard, past the gap, under the day's count.)
 export function crowReady(d, now = Date.now()) {
   if (!d || d.stage === 0) return { ok: false, why: 'Nothing guards the garden yet.' };
+  if (away(d, now)) return { ok: false, why: AWAY };
   if (todayOf(d, now).crows >= CROWS_A_DAY) return { ok: false, why: 'No more crows today.' };
   if (d.guard.crowAt + CROW_GAP_MS > now) return { ok: false, why: 'No crow about.' };
   return { ok: true };
@@ -408,6 +567,7 @@ export function crow(d, stopped, now = Date.now()) {
   if (!stopped) return { ok: true, stopped: false };
   d.guard.stopped += 1;
   care(d, now, 1);
+  note(d, 'crow', 1, now);
   return { ok: true, stopped: true, souls: CROW_SOULS * d.stage };
 }
 
@@ -420,6 +580,7 @@ export function treasure(d, now = Date.now(), rand = Math.random) {
   d.hoard.treasures += 1;
   d.hoard.foundAt = now;
   care(d, now, 1);
+  note(d, 'treasure', 1, now);
   const souls = TREASURE_SOULS * d.stage;
   const open = RELICS.filter((r) => relicLevel(d, r.id) < r.max);
   if (open.length && rand() < RELIC_CHANCE) {
@@ -432,6 +593,19 @@ export function treasure(d, now = Date.now(), rand = Math.random) {
 }
 // Souls a trickster earns when it plays (is petted).
 export const playSouls = (d) => (d && d.branch === 'trickster' && d.stage >= 3 ? 2 * (d.stage - 1) : 0);
+
+// Today's quests: the three offered, the one taken and how far along it is.
+function questView(d, now) {
+  if (d.stage === 0) return null;
+  const q = questOf(d, now);
+  const row = (def) => ({ id: def.id, name: def.name, ask: def.ask, n: def.n, souls: def.souls * d.stage, scales: def.scales });
+  const taken = q.taken ? QUEST_BY_ID.get(q.taken) : null;
+  return {
+    offered: offeredOn(q.day).map((id) => row(QUEST_BY_ID.get(id))),
+    taken: taken ? { ...row(taken), have: q.n, ready: !q.paid && q.n >= taken.n, paid: q.paid } : null,
+    done: q.done
+  };
+}
 
 // What the page and Speak are shown.
 export function viewDragon(d, now = Date.now()) {
@@ -449,6 +623,11 @@ export function viewDragon(d, now = Date.now()) {
     ascend: can.ok ? { scales: can.scales } : { why: can.why },
     perks: PERKS.map((p) => ({ id: p.id, name: p.name, blurb: p.blurb, level: d.perks[p.id], max: p.costs.length,
       cost: d.perks[p.id] < p.costs.length ? p.costs[d.perks[p.id]] : null, now: p.effect(d.perks[p.id]) })),
+    quest: questView(d, now),
+    // Away on an expedition (until when), the ones it can go on, what it brought home last.
+    trip: d.trip ? { kind: d.trip.kind, name: TRIP_BY_ID.get(d.trip.kind).name, until: d.trip.until, done: d.trip.until <= now } : null,
+    trips: d.stage >= 2 ? TRIPS.map((t) => ({ id: t.id, name: t.name, hours: t.hours, souls: t.hours * TRIP_SOULS * d.stage, relic: Math.round(Math.min(0.5, TRIP_RELIC * t.hours) * 100) })) : [],
+    report: d.report ? { ...d.report, name: TRIP_BY_ID.get(d.report.kind).name } : null,
     breaths: breaths(d), aura: d.perks.looks,
     heirloom: { level: d.heirloom || 0, max: HEIRLOOM_COSTS.length, cost: (d.heirloom || 0) < HEIRLOOM_COSTS.length ? HEIRLOOM_COSTS[d.heirloom || 0] : null },
     hoard: { treasures: d.hoard.treasures, findable: treasureReady(d, now).ok,

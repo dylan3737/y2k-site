@@ -24,6 +24,7 @@ export const HELP = [
   '• prs / issues / did ci pass / notifications (GitHub)',
   '• how\'s my dragon / pet the dragon / feed the dragon a snail / train the dragon to hunt',
   '• call a wraith / burst (the dragon\'s breath)',
+  '• dragon quest / take quest NAME / claim quest / send the dragon exploring (scout, roam, voyage) / call the dragon back',
   '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the midnight robe / buy the gold robe',
   '• blades / wield the frost blade / buy the ember blade / altar / make an offering / quicken / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
@@ -330,6 +331,21 @@ function reaching(text, original) {
   if (/^(feed|give)( my| the)? dragon( a)? snail$|^feed( my| the)? dragon$/.test(text)) return dr({ action: 'snail' }, () => 'Crunch. Its favourite.');
   const tr = /^train( my| the)? dragon( to| in)? (hunt|hunting|garden|gardening|tricks?)$/.exec(text);
   if (tr) return dr({ action: 'train', kind: tr[3].startsWith('hunt') ? 'hunt' : tr[3].startsWith('garden') ? 'garden' : 'tricks' }, (d) => 'Trained. Energy ' + d.energy + '.');
+  // Its daily quest: see it, take one by its name, collect the pay.
+  if (/^(dragon )?quests?$|^(what('|’)?s|show)( my| the)?( dragon('s)?)? quests?( today)?\??$/.test(text)) {
+    return dr({ action: 'status' }, (d) => {
+      const q = d.quest;
+      if (!q) return 'It has no quests yet.';
+      if (q.taken) return q.taken.paid ? 'Today’s quest is done.' : q.taken.name + ': ' + q.taken.ask + ', ' + q.taken.have + ' of ' + q.taken.n + (q.taken.ready ? '. Say “claim quest”.' : '.');
+      return 'Offered today: ' + q.offered.map((x) => x.id + ' (' + x.ask.toLowerCase() + ')').join('; ') + '. Say “take quest NAME”.';
+    });
+  }
+  const go = /^send( my| the)? dragon( off)?( exploring| on an expedition)?( (scout|roam|voyage))?$/.exec(text);
+  if (go) return dr({ action: 'trip', trip: go[5] || 'scout' }, () => 'Off it goes.');
+  if (/^call( my| the)? dragon back$/.test(text)) return dr({ action: 'trip', trip: 'recall' }, () => 'It turns around, with nothing to show.');
+  const tq = /^take( the)?( dragon)? quest (\w+)$/.exec(text);
+  if (tq) return dr({ action: 'quest', quest: tq[3] }, () => 'Taken.');
+  if (/^(claim|collect)( the| my)?( dragon)? quest$/.test(text)) return dr({ action: 'quest', quest: 'claim' }, (r) => 'Paid: ' + plural(r.paid, 'soul') + (r.scalesPaid ? ' and a scale' : '') + '.');
   if (/^(call|summon)( a| the)? wraith$/.test(text)) return dr({ action: 'wraith' }, (r) => 'A ' + r.called.toLowerCase() + ' answers. Strike it ' + r.strikes + ' times.');
   if (/^((the |my )?dragon('s)? )?(burst|breath burst|breathe)$/.test(text)) return dr({ action: 'burst' }, (r) => (r.breathedOn ? 'It breathes on the wraith.' : 'Click where it should breathe.'));
   // His Arts and robes.

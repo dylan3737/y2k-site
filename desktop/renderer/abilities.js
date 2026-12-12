@@ -1070,6 +1070,8 @@ export function createAbilities(ctx) {
       case 'dragon': {
         const a = input.action;
         const what = { pet: { pet: true }, snail: { snail: true }, ascend: { ascend: true }, adopt: { adopt: true }, heirloom: { heirloom: true },
+          trip: ['scout', 'roam', 'voyage'].includes(input.trip) ? { trip: { send: input.trip } } : input.trip === 'recall' ? { trip: { recall: true } } : null,
+          quest: input.quest === 'claim' ? { quest: { claim: true } } : typeof input.quest === 'string' ? { quest: { take: input.quest } } : null,
           feed: Number.isInteger(input.souls) && input.souls > 0 && input.souls <= 1000 ? { feed: input.souls } : null,
           train: ['hunt', 'garden', 'tricks'].includes(input.kind) ? { train: input.kind } : null,
           perk: ['power', 'garden', 'looks', 'tricks'].includes(input.perk) ? { perk: input.perk } : null }[a];
@@ -1095,12 +1097,14 @@ export function createAbilities(ctx) {
           ctx.dragon.aimBurst();
           return { ok: true, result: { aiming: 'the user now clicks where it should breathe (Esc to stop)' } };
         }
-        if (!what) return { ok: false, error: 'action must be status, pet, feed (with souls 1-1000), snail, train (with kind), ascend, perk (with perk), heirloom, adopt, wraith or burst' };
+        if (!what) return { ok: false, error: 'action must be status, pet, feed (with souls 1-1000), snail, train (with kind), quest (with quest: an id from status, or claim), trip (with trip: scout, roam, voyage or recall), ascend, perk (with perk), heirloom, adopt, wraith or burst' };
         const out = await companion.crypt({ dragon: what });
         if (out.crypt) ctx.crypt.update(out.crypt, { gained: out.gained });
         const d = ctx.dragon.get();
         return out.ok
           ? { ok: true, result: { did: a, stage: d && d.stage, xp: d && d.xp, nextAt: d && d.nextAt, bond: d && d.bond, energy: d && d.energy, grew: out.grew, hatched: out.hatched, scales: d && d.scales,
+            ...(a === 'trip' ? { away: d && d.trip && d.trip.name } : {}),
+            ...(a === 'quest' ? { quest: d && d.quest && d.quest.taken, paid: out.gained, scalesPaid: out.scales } : {}),
             ...(a === 'heirloom' ? { heirlooms: out.heirloom, souls: out.crypt && out.crypt.souls } : {}) } }
           : { ok: false, error: out.error };
       }

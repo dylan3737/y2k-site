@@ -573,6 +573,7 @@ function rise(c, now) {
 export function callWraith(c, now = Date.now()) {
   if (!c.dragon || c.dragon.stage < 2) return { ok: false, error: 'Only a drake or older can call a wraith.' };
   const w = c.wraiths;
+  if (dragons.away(c.dragon, now)) return { ok: false, error: 'It is away on an expedition.' };
   if (w.open && now - w.open.at < WRAITH_OPEN_MS) return { ok: false, error: 'A wraith is already abroad.' };
   const wait = w.calledAt + WRAITH_CALL_MS - now;
   if (w.calledAt && wait > 0) return { ok: false, error: 'It called one not long ago. Again in ' + Math.ceil(wait / 60000) + ' minutes.' };
@@ -841,6 +842,18 @@ export function dragonAct(c, a, now = Date.now()) {
     out = dragons.ascend(d, now);
   } else if (typeof a.perk === 'string') {
     out = dragons.buyPerk(d, a.perk);
+  } else if (a.trip) {
+    // Expeditions: { send: id }, { recall: true } or { seen: true } (what it brought is banked when it is home).
+    if (typeof a.trip.send === 'string') out = dragons.sendTrip(d, a.trip.send, now);
+    else if (a.trip.recall) out = dragons.recallTrip(d, now);
+    else out = dragons.seenTrip(d);
+  } else if (a.quest) {
+    // A daily quest: { take: id } or { claim: true } (the souls it pays are banked here).
+    if (typeof a.quest.take === 'string') out = dragons.takeQuest(d, a.quest.take, now);
+    else {
+      out = dragons.claimQuest(d, now);
+      if (out.ok) { bank(c, out.souls); out.gained = out.souls; }
+    }
   } else if (a.heirloom) {
     out = heirloom(c);
   } else {
@@ -864,6 +877,9 @@ export function act(c, action, now = Date.now()) {
   tally(c, now);
   // The dragon's time passes too: the egg warms, and may hatch.
   const aged = c.dragon ? dragons.age(c.dragon, now) : {};
+  // An expedition that has ended: it comes home, and what it brought is banked.
+  const home = c.dragon ? dragons.collectTrip(c.dragon, now) : { ok: false };
+  if (home.ok) bank(c, home.souls);
   const a = action && typeof action === 'object' ? action : {};
   const out = a.raise ? raise(c, a.raise, a.kind, now)
     : 'reap' in a ? reap(c, a.reap, now)
@@ -882,7 +898,7 @@ export function act(c, action, now = Date.now()) {
               : a.quicken ? quicken(c, now)
               : a.rouse ? rouse(c, now)
               : a.dragon ? dragonAct(c, a.dragon, now) : { ok: true };
-  return { ...out, ...(aged.hatched ? { hatched: true } : {}), reached: reach(c) };
+  return { ...out, ...(aged.hatched ? { hatched: true } : {}), ...(home.ok ? { home: home.report } : {}), reached: reach(c) };
 }
 
 // What the page and Speak are shown: whole souls only.

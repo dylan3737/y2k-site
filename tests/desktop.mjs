@@ -680,7 +680,8 @@ try {
   await page.waitForTimeout(250);
   check('filled up, it is full till tomorrow, and offers no more', /full till tomorrow/i.test(await page.textContent('#card')) &&
     !(await page.$('#card .chip[data-feed="bite"]')), await page.textContent('#card'));
-  check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320));
+  check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320),
+    await page.$eval('#card', (n) => 'scroll ' + n.scrollHeight + ', client ' + n.clientHeight + ', box ' + Math.round(n.getBoundingClientRect().height)));
   // Training starts its drill (a flight lesson); left alone, it still learns a little.
   await page.click('#card .chip[data-train="garden"]');
   check('training starts a drill', !!(await page.waitForSelector('.drill-ring', { timeout: 2000 }).catch(() => null)));
@@ -704,6 +705,60 @@ try {
   await page.waitForTimeout(300);
   check('it eats the snail, and grows', (await page.evaluate(() => window.__reaper.dragon.get().xp)) > xpSnail &&
     !(await page.$('.field .digger.is-snail')) && !(await page.$('#card .chip[data-feed="snail"]')));
+
+  // Today's quest: three offered, take one, finish it, collect the pay.
+  check('the card offers three quests', (await page.locator('#card .chip[data-quest-take]').count()) === 3);
+  const questId = await page.locator('#card .chip[data-quest-take]').first().evaluate((n) => n.dataset.questTake);
+  await page.click('#card .chip[data-quest-take]');
+  await page.waitForTimeout(300);
+  check('taking one shows its progress, and nothing to collect yet', (await page.locator('#card [data-quest="taken"]').count()) === 1 &&
+    (await page.locator('#card .chip[data-quest-claim]').isDisabled()), questId);
+  await page.evaluate(() => {
+    const saved = window.__companion.read();
+    const q = saved.crypt.dragon.quest;
+    q.n = 99;
+    localStorage.setItem('reaper-companion', JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.waitForSelector('#body');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__reaper.dragon.open());
+  await page.waitForTimeout(200);
+  const soulsQ = await page.evaluate(() => window.__reaper.crypt.get().souls);
+  check('a finished quest can be collected', (await page.locator('#card [data-quest="ready"]').count()) === 1);
+  await page.click('#card .chip[data-quest-claim]');
+  await page.waitForTimeout(300);
+  check('it pays souls, once', (await page.evaluate(() => window.__reaper.crypt.get().souls)) > soulsQ && (await page.locator('#card [data-quest="paid"]').count()) === 1);
+  await page.evaluate(() => window.__reaper.dragon.close());
+
+  // An expedition: away, it is gone from the screen; when it is over the garden brings it home.
+  const keptDragon = await page.evaluate(() => JSON.stringify(window.__companion.read().crypt.dragon));
+  const setDragon = (patch) => page.evaluate((p) => {
+    const saved = window.__companion.read();
+    Object.assign(saved.crypt.dragon, JSON.parse(p));
+    localStorage.setItem('reaper-companion', JSON.stringify(saved));
+  }, JSON.stringify(patch));
+  const reopen = async () => { await page.reload(); await page.waitForSelector('#body'); await page.waitForTimeout(500); };
+  await setDragon({ stage: 2, xp: 150, trip: { kind: 'roam', at: Date.now() - 1000, until: Date.now() + 3 * 3600000 } });
+  await reopen();
+  check('away on an expedition, it is gone from the screen', await page.evaluate(() => getComputedStyle(document.querySelector('.field .dragon')).display === 'none'));
+  await page.evaluate(() => window.__reaper.dragon.open());
+  await page.waitForTimeout(200);
+  check('its card says it is away, and can call it back', (await page.locator('#card [data-trip="away"]').count()) === 1 && (await page.locator('#card .chip[data-trip-recall]').count()) === 1);
+  await page.evaluate(() => window.__reaper.dragon.close());
+  const soulsTrip = await page.evaluate(() => window.__reaper.crypt.get().souls);
+  await setDragon({ trip: { kind: 'roam', at: Date.now() - 5 * 3600000, until: Date.now() - 3600000 } });
+  await reopen();
+  await page.waitForTimeout(800);
+  check('when it is due, it comes home with souls and is back on the screen', (await page.evaluate(() => window.__reaper.crypt.get().souls)) >= soulsTrip + 4 * 8 * 2 &&
+    (await page.evaluate(() => getComputedStyle(document.querySelector('.field .dragon')).display !== 'none')) &&
+    !(await page.evaluate(() => window.__reaper.dragon.get().trip)));
+  await page.evaluate(() => window.__reaper.dragon.open());
+  await page.waitForTimeout(200);
+  check('a drake is offered the three expeditions', (await page.locator('#card .chip[data-trip-send]').count()) === 3);
+  await page.evaluate(() => window.__reaper.dragon.close());
+  await setDragon(JSON.parse(keptDragon));
+  await reopen();
 
   // Dragged onto a snail, it eats that one. (A new day: it has not had one.)
   await page.evaluate(() => {
