@@ -95,6 +95,9 @@ jobs:
       - run: node tests/windows.mjs
         if: always()
         working-directory: desktop
+      - run: node tests/sessions.mjs
+        if: always()
+        working-directory: desktop
       - run: node tests/spotify.mjs
         if: always()
         working-directory: desktop
