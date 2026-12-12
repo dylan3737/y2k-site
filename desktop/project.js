@@ -35,15 +35,18 @@ export function defaultRoots(home = os.homedir()) {
     .filter(([dir]) => { try { return fs.statSync(dir).isDirectory(); } catch { return false; } });
 }
 
-// Does this folder's git config point at the repository (owner/name, any case)?
-function originIs(dir, want) {
+// The GitHub repositories (owner/name) this folder's git config points at.
+function origins(dir) {
   let config = '';
-  try { config = fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8'); } catch { return false; }
-  return [...config.matchAll(/^\s*url\s*=\s*(.+)$/gim)].some((m) => {
-    const hit = /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(m[1].trim());
-    return !!hit && hit[1].toLowerCase() === want;
-  });
+  try { config = fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8'); } catch { return []; }
+  return [...config.matchAll(/^\s*url\s*=\s*(.+)$/gim)]
+    .map((m) => /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(m[1].trim()))
+    .filter(Boolean).map((hit) => hit[1]);
 }
+// Does this folder's git config point at the repository (owner/name, any case)?
+const originIs = (dir, want) => origins(dir).some((r) => r.toLowerCase() === want);
+// The repository this folder is a copy of, or null.
+export const originRepo = (dir) => origins(dir)[0] || null;
 
 // Copies of owner/name already on this computer: git folders whose origin is it,
 // the most recently changed first. A bounded look (it stops after a moment), and
