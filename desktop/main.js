@@ -10,13 +10,14 @@ import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createOracle, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
+import { createOracle, looksSecret, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
 import { createFreeMind, serverPath } from './freemind.js';
 import * as reach from './reach.js';
 import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
 import * as project from './project.js';
 import { createOverseer } from './overseer.js';
+import * as sessions from './sessions.js';
 import * as projectwork from './projectwork.js';
 import { createGithub } from './github.js';
 import { listModels } from './ollama.js';
@@ -670,6 +671,8 @@ function wireIpc() {
     }
   });
   setInterval(() => { if (overseer.count()) overseer.tick().catch(() => {}); }, 60000).unref();
+  // The user's own Claude Code sessions, read-only (sessions.js). Not the temporary folders his own jobs use.
+  ipcMain.handle('sessions', () => sessions.list({ hide: looksSecret, skip: [os.tmpdir(), '/private' + os.tmpdir(), '/private/var/folders', path.join(app.getPath('userData'))] }));
   ipcMain.handle('overseer', async (_e, { action, input } = {}) => {
     const i = input && typeof input === 'object' ? input : {};
     if (action === 'watch') return overseer.add(i);
@@ -705,14 +708,21 @@ function wireIpc() {
     if (!there) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
     const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here });
     const have = { local: !!server && fs.existsSync(server), claude: await claudeInstalled() };
-    const picked = projectwork.plan(i.request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
-    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, where: tilde(there.folder), ...picked } } : picked;
+    // A fix for failing checks: what failed and its log come from GitHub, for the pull request named.
+    let fix = null;
+    if (i.ci && (action === 'plan' || action === 'start')) {
+      fix = await projectwork.ciFix(github, there.folder, i.ci);
+      if (!fix.ok) return fix;
+    }
+    const request = fix ? fix.request : i.request;
+    const picked = projectwork.plan(request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
+    if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, where: tilde(there.folder), ...picked, ...(fix ? { ci: fix.info } : {}) } } : picked;
     if (action === 'start') {
       if (!picked.ok) return picked;
       // The page asked about this pick; it is the one used.
       if (picked.engine === 'local') unloadSoon();
-      return projectwork.start({ request: i.request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
-        otherRunning: () => selfwork.isRunning(dataDir) });
+      return projectwork.start({ request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
+        otherRunning: () => selfwork.isRunning(dataDir), from: fix ? fix.from : undefined });
     }
     return { ok: false, error: 'action must be plan, start, status, cancel or undo' };
   });

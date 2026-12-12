@@ -1,7 +1,7 @@
 // Speak's conversation loop against a fake Messages API that streams a tool
 // call, then an answer. Plain Node: no Electron and no real API calls.
 import { createServer } from 'node:http';
-import { createOracle, selfChange, projectChange, workOn, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
+import { createOracle, selfChange, projectChange, workOn, ciChange, compactTool, looksSecret, TOOL_DEFS } from '../oracle.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -272,6 +272,8 @@ try {
   check('a quoted name, or one with a full stop after it, is still the name', same(workOn("work on 'still', add a feature"), { name: 'still', rest: 'add a feature' }) && same(workOn('work on "still"'), { name: 'still', rest: '' }) &&
     same(workOn('work on `still`'), { name: 'still', rest: '' }) && same(workOn('work on still.'), { name: 'still', rest: '' }) && same(workOn('work on “still”: fix the footer'), { name: 'still', rest: 'fix the footer' }) &&
     same(workOn("let's work in my 'ruinborne' repo"), { name: 'ruinborne', rest: '' }));
+  check('"fix the CI on #25" names the pull request', ciChange('fix the CI on #25') === 25 && ciChange('can you fix the failing checks on pull request 7?') === 7 && ciChange('the build failed on PR #12, please fix it') === 12 && ciChange('fix the tests in pr 3') === 3);
+  check('and other talk about CI or fixing is not that', [ciChange('fix the footer on #25'), ciChange('is CI passing on #25?'), ciChange('fix the CI'), ciChange('fix the CI on yourself #3'), ciChange('watch the checks on #25')].every((x) => x === null));
   check('words that are not names are not', ['work on yourself', 'work on it', 'work on my homework', 'work on this', 'work on something', 'what is the weather', 'I work on Fridays', 'tell me about still'].every((t) => workOn(t) === null));
   // A plain request to change the user's project is known, and little else is.
   check('a plain request to change their project is known', projectChange('add a dark mode toggle to my project') === 'add a dark mode toggle to my project' &&

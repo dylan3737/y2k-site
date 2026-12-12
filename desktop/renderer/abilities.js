@@ -111,6 +111,7 @@ export function createAbilities(ctx) {
   }
   // Projects he has been allowed to read, until the page is reloaded.
   const projectsAllowed = new Set();
+  const sessionsAllowed = { v: false };
 
   // --- Raven: reminders ----------------------------------------------------------------
   let ravens = []; // { id, at, text }
@@ -1155,12 +1156,15 @@ export function createAbilities(ctx) {
           if (!(await ctx.speak.ask(asked))) return { ok: false, error: 'The user said no.' };
           return companion.projectWork(a, {});
         }
-        if (typeof input.request !== 'string' || !input.request.trim()) return { ok: false, error: 'request must say what to change' };
-        const wanted = { request: input.request.slice(0, 2000), engine: ['local', 'claude'].includes(input.engine) ? input.engine : undefined, model: ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined };
+        const ci = Number.isInteger(input.ci_pr) && input.ci_pr > 0 ? { number: input.ci_pr } : undefined;
+        if (!ci && (typeof input.request !== 'string' || !input.request.trim())) return { ok: false, error: 'request must say what to change' };
+        const wanted = { ci, request: ci ? '' : input.request.slice(0, 2000), engine: ['local', 'claude'].includes(input.engine) ? input.engine : undefined, model: ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined };
         const planned = await companion.projectWork('plan', wanted);
         if (!planned.ok || a === 'plan') return planned;
         const r = planned.result;
-        const question = 'Let him change your project “' + String(r.project).slice(0, 40) + '”' + (r.where ? ' (' + String(r.where).slice(0, 70) + ')' : '') + ' on a new branch (“' + wanted.request.slice(0, 90) + (wanted.request.length > 90 ? '…' : '') + '”), using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
+        const question = r.ci
+          ? 'Let him try to fix the failing checks (' + r.ci.failed.slice(0, 3).join(', ').slice(0, 80) + ') on pull request #' + r.ci.number + ' of your project “' + String(r.project).slice(0, 40) + '”' + (r.where ? ' (' + String(r.where).slice(0, 70) + ')' : '') + ', on a new branch made from “' + String(r.ci.branch).slice(0, 50) + '”, using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is pushed or merged.' + (r.note ? ' ' + r.note : '')
+          : 'Let him change your project “' + String(r.project).slice(0, 40) + '”' + (r.where ? ' (' + String(r.where).slice(0, 70) + ')' : '') + ' on a new branch (“' + wanted.request.slice(0, 90) + (wanted.request.length > 90 ? '…' : '') + '”), using ' + r.name + ' (' + r.why + ')? It is ' + r.cost + '. A Terminal opens; nothing is merged.' + (r.note ? ' ' + r.note : '');
         if (!(await ctx.speak.ask(question))) return { ok: false, error: 'The user said no.' };
         return companion.projectWork('start', wanted);
       }
@@ -1174,6 +1178,14 @@ export function createAbilities(ctx) {
       }
       case 'overview':
         return companion.overseer('overview', { repo: input.repo });
+      // The user's own Claude Code sessions in their terminals, read-only; asked once.
+      case 'claude_sessions': {
+        if (!sessionsAllowed.v) {
+          if (!(await ctx.speak.ask('Let him look at your Claude Code sessions: which folders they are in, when each last did something, and how each began?'))) return { ok: false, error: 'The user said no.' };
+          sessionsAllowed.v = true;
+        }
+        return companion.sessions();
+      }
       // His project: a folder the user chose, and a read-only look inside it. The
       // first look into a folder is asked; choosing one is its own dialog.
       case 'project': {

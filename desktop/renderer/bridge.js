@@ -113,6 +113,11 @@ function browserStandIn() {
       return { ok: true, result: { query: input.query, matches: ['src/cart.js:2: // TODO: tax'] } };
     },
     // A made-up job on a project, for the page tests: what was asked and what was started.
+    async sessions() {
+      const st = window.__companion.sessionsState ||= { calls: 0 };
+      st.calls++;
+      return { ok: true, result: { sessions: [{ folder: '~/code/shop', began: 'add a cart page', lastActive: '2 min ago', working: true }, { folder: '~/code/blog', lastActive: '3 h ago', working: false }], working: 1 } };
+    },
     async projectWork(action, input = {}) {
       const w = window.__companion.projectWork ||= { calls: [], job: null };
       w.calls.push({ action, ...input });
@@ -124,7 +129,7 @@ function browserStandIn() {
       const pick = input.model === 'opus' || big ? { engine: 'claude', model: 'opus', name: 'Claude Opus 5.5', why: 'a large change', cost: 'uses your Claude usage', rung: 3 }
         : /remove|delete/.test(input.request || '') ? { engine: 'claude', model: 'haiku', name: 'Claude Haiku 5.5', why: 'it removes code, which the free mind has been the least dependable at', cost: 'uses your Claude usage', rung: 1 }
           : { engine: 'local', name: 'the free local mind', why: 'a small change; the free mind is enough', cost: 'free, on this computer', rung: 0 };
-      const planned = { project: p.folder, where: '~/code/' + p.folder, kind: 'small', files: 2, checks: ['lint', 'test'], next: 'Claude Haiku 5.5', ...pick };
+      const planned = { project: p.folder, where: '~/code/' + p.folder, kind: 'small', files: 2, checks: ['lint', 'test'], next: 'Claude Haiku 5.5', ...pick, ...(input.ci ? { ci: { repo: 'me/shop', number: input.ci.number, title: 'Cart', branch: 'cart-page', failed: ['checks'] } } : {}) };
       if (action === 'plan') return { ok: true, result: planned };
       w.job = { project: p.folder, request: input.request, step: 'the coding agent is making the change', finished: false, branch: 'reaper/test-1', engine: input.engine, model: input.model };
       return { ok: true, result: { opened: 'Terminal', project: p.folder, engine: pick.name, branch: 'reaper/test-1', checks: ['lint', 'test'], status: 'Started, not done.' } };

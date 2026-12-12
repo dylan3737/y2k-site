@@ -1326,6 +1326,28 @@ try {
   await toolCall('project_work', { action: 'delete' });
   outcome = await toolOut();
   check('project_work: an unknown action is refused', outcome && !outcome.ok);
+  await toolCall('project_work', { action: 'start', ci_pr: 7 });
+  await page.waitForTimeout(200);
+  const ciAsk = await page.textContent('.ask:not(.is-answered)');
+  check('project_work: a CI fix asks, naming the pull request, what failed and the branch it is made from', ciAsk.includes('#7') && ciAsk.includes('checks') && ciAsk.includes('“cart-page”') && ciAsk.includes('“shop”') && /nothing is pushed or merged/.test(ciAsk), ciAsk);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('project_work: allowed, the page sent the pull request, not a request of its own', outcome && outcome.ok && await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start' && c.ci && c.ci.number === 7 && !c.request)), JSON.stringify(outcome));
+  // His own Claude Code sessions: asked once, then free.
+  await toolCall('claude_sessions', {});
+  await page.waitForTimeout(200);
+  check('claude_sessions: asks before looking', /Claude Code sessions/.test(await page.textContent('.ask:not(.is-answered)')) && (await page.evaluate(() => (window.__companion.sessionsState || { calls: 0 }).calls)) === 0);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  check('claude_sessions: declined, nothing is read', outcome && !outcome.ok && (await page.evaluate(() => (window.__companion.sessionsState || { calls: 0 }).calls)) === 0);
+  await toolCall('claude_sessions', {});
+  await page.waitForTimeout(200);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  check('claude_sessions: allowed, it lists them', outcome && outcome.ok && outcome.result.sessions.length === 2 && outcome.result.sessions[0].working === true, JSON.stringify(outcome));
+  await toolCall('claude_sessions', {});
+  outcome = await toolOut();
+  check('claude_sessions: asked once, then free', outcome && outcome.ok && !(await page.$('.ask:not(.is-answered)')));
   await toolCall('project', { action: 'clear' });
   await toolOut();
 

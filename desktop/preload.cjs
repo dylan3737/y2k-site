@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('companion', {
   spotify: (input) => ipcRenderer.invoke('spotify', input),
   selfWork: (input) => ipcRenderer.invoke('self-work', input),
   selfWorkJob: (action) => ipcRenderer.invoke('self-work-job', action),
+  sessions: () => ipcRenderer.invoke('sessions'),
   github: (mode, input) => ipcRenderer.invoke('github', { mode, input }),
   trash: (paths) => ipcRenderer.invoke('trash', paths),
   pathForFile: (file) => webUtils.getPathForFile(file),
