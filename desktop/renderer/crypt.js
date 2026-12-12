@@ -4,6 +4,7 @@
 import { el, chip } from './dom.js';
 // How many sprites are drawn (the rules' number); the rest work out of sight.
 import { SHOWN } from '../crypt.js';
+import { edges } from './perch.js';
 
 const souls = (n) => n + (n === 1 ? ' soul' : ' souls');
 
@@ -87,9 +88,10 @@ export function createCrypt(ctx) {
       const item = el('div', 'crypt-item');
       const text = el('div');
       text.append(el('b', null, u.name + ' ' + u.level + '/' + u.max), el('span', 'muted', u.blurb + ' Now: ' + u.now + (u.next ? ', next: ' + u.next + '.' : '.')));
-      const get = chip(u.cost === null ? 'Done' : String(u.cost), () => buy(u.id), 'solid');
-      get.disabled = u.cost === null || now.souls < u.cost;
-      get.setAttribute('aria-label', u.cost === null ? u.name + ' is complete' : 'Buy ' + u.name + ' for ' + u.cost + ' souls');
+      const get = chip(u.locked ? 'Locked' : u.cost === null ? 'Done' : String(u.cost), () => buy(u.id), 'solid');
+      get.disabled = !!u.locked || u.cost === null || now.souls < u.cost;
+      get.setAttribute('aria-label', u.locked ? u.name + ' is locked: it ' + u.locked : u.cost === null ? u.name + ' is complete' : 'Buy ' + u.name + ' for ' + u.cost + ' souls');
+      if (u.locked) text.appendChild(el('span', 'muted', ' Opens when it ' + u.locked + '.'));
       item.append(text, get);
       page.appendChild(item);
     }
@@ -189,6 +191,7 @@ export function createCrypt(ctx) {
     if (held.moved < 5) return;
     if (d.mode !== 'held') {
       setMode(d, 'held', Infinity);
+      d.perch = null;
       d.node.classList.add('is-held');
       d.node.classList.remove('is-faded');
       d.to = null;
@@ -219,9 +222,91 @@ export function createCrypt(ctx) {
     }, 350);
   }
 
+  // --- Ladybugs on windows ---------------------------------------------------
+  // A ladybug flies up now and then onto the top edge of a window on the screen
+  // (the parts nothing covers; main.js says where they are, outlines only) and
+  // crawls along it. It goes with the window when that is dragged, and drops
+  // back to the ground when the window closes or is covered. They do not take
+  // part under reduced motion.
+  let windowsNow = [];
+  let askedWindows = false;
+  const WIDTH = 24;
+  function wantWindows() {
+    const want = !still && !document.hidden && diggers.some((x) => x.kind === 'ladybug');
+    if (want !== askedWindows) {
+      askedWindows = want;
+      if (!want) windowsNow = [];
+      if (companion.windowsWanted) companion.windowsWanted(want);
+    }
+  }
+  setInterval(wantWindows, 4000);
+  // Fly (or walk) to a place on a window's edge: its feet on the edge.
+  function perchTo(d, x, y, seconds) {
+    d.x = Math.max(8, Math.min(span(), x));
+    d.node.style.transitionDuration = seconds.toFixed(2) + 's, 0.2s, ' + seconds.toFixed(2) + 's';
+    d.node.style.left = Math.round(d.x) + 'px';
+    d.node.style.bottom = Math.round(innerHeight - y) + 'px';
+  }
+  function leavePerch(d) {
+    d.perch = null;
+    d.to = null;
+    d.node.style.transitionDuration = '0s, 0.2s, 0.6s';
+    d.node.style.bottom = '0px';
+    setMode(d, 'dig', rand(8000, 20000));
+  }
+  function perchNext(d) {
+    const here = edges(windowsNow).filter((e) => e.id === d.perch.id);
+    const edge = here.find((e) => d.x >= e.x0 - 2 && d.x + WIDTH <= e.x1 + 2) || here[0];
+    if (!edge) return leavePerch(d);
+    const roll = Math.random();
+    if (roll < 0.55 && edge.x1 - edge.x0 > WIDTH + 30) {
+      const to = rand(edge.x0, edge.x1 - WIDTH);
+      const seconds = Math.abs(to - d.x) / 22;
+      face(d, to < d.x);
+      d.to = to;
+      setMode(d, 'walk', seconds * 1000);
+      perchTo(d, to, edge.y, seconds);
+      return;
+    }
+    if (roll < 0.8) return setMode(d, 'look', 2600);
+    if (roll < 0.9) return leavePerch(d);
+    setMode(d, 'dig', rand(6000, 16000));
+  }
+  function climb(d) {
+    const open = edges(windowsNow).filter((e) => e.x1 - e.x0 >= WIDTH + 30);
+    if (!open.length) return false;
+    const edge = open[Math.floor(Math.random() * open.length)];
+    const to = rand(edge.x0, edge.x1 - WIDTH);
+    const seconds = Math.max(1.5, Math.hypot(to - d.x, innerHeight - edge.y) / 160);
+    d.perch = { id: edge.id };
+    d.to = to;
+    face(d, to < d.x);
+    setMode(d, 'walk', seconds * 1000);
+    perchTo(d, to, edge.y, seconds);
+    return true;
+  }
+  // The windows moved, closed or were covered: those on them go with them, or drop.
+  companion.onWindows && companion.onWindows((list) => {
+    windowsNow = Array.isArray(list) ? list : [];
+    for (const d of diggers) {
+      if (!d.perch || d.mode === 'held') continue;
+      const here = edges(windowsNow).filter((e) => e.id === d.perch.id);
+      // The nearest stretch of its window's edge, if any is left.
+      const edge = here.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - d.x) - Math.abs((b.x0 + b.x1) / 2 - d.x))[0];
+      if (!edge) { leavePerch(d); continue; }
+      const x = Math.max(edge.x0, Math.min(edge.x1 - WIDTH, d.x));
+      if (Math.abs(x - d.x) < 1 && d.node.style.bottom === Math.round(innerHeight - edge.y) + 'px') continue;
+      perchTo(d, x, edge.y, 1.3);
+    }
+  });
+
   // What a sprite does next, once it is done with what it was doing.
   function next(d) {
     const was = d.mode;
+    if (d.kind === 'ladybug' && !still) {
+      if (d.perch) return perchNext(d);
+      if (windowsNow.length && Math.random() < 0.4 && climb(d)) return;
+    }
 
     const roll = Math.random();
     // A frog mostly sits; a crawler mostly crawls.
@@ -680,6 +765,8 @@ export function createCrypt(ctx) {
   });
 
   return {
+    // For the page tests: a ladybug at once climbs onto a window, instead of when it next decides.
+    perchNow() { const d = diggers.find((x) => x.kind === 'ladybug' && x.mode !== 'held'); return !!d && !d.perch && climb(d); },
     open(which) {
       if (which) tab = which;
       paint();

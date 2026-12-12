@@ -15,7 +15,7 @@ export const HELP = [
   '• 25 minute timer / stop timer',
   '• how did today go',
   '• garden / raise a sprite / raise 3 sprites',
-  '• upgrades / buy shovels (or graves, sand, lure) / milestones',
+  '• upgrades / buy shovels (or graves, sand, lure; then moonlit beds, long vigil, gilded sand) / milestones',
   '• remember I like tea / what do you remember / forget tea',
   '• play Blue Monday by New Order / play the album Discovery / start a radio for this song',
   '• pause / next song / what\'s playing',
@@ -193,9 +193,10 @@ function cryptwork(text) {
       return plural(out.result.raised, 'moss sprite') + ' planted. ' + plural(out.result.souls, 'soul') + ' left.';
     };
   }
-  const shop = /^(buy|upgrade|get|sharpen|deepen)\s+(the\s+|my\s+|a\s+)?(sharper\s+|deeper\s+|finer\s+|ghost\s+|green\s+)?(shovels?|graves?|thumbs?|roots?|sand|lures?)$/.exec(text);
+  const shop = /^(buy|upgrade|get|sharpen|deepen)\s+(the\s+|my\s+|a\s+)?(sharper\s+|deeper\s+|finer\s+|ghost\s+|green\s+)?(shovels?|graves?|thumbs?|roots?|sand|lures?|moonlit\s+beds?|moon\s*beds?|long\s+vigil|vigil|gilded\s+sand)$/.exec(text);
   if (shop) {
-    const upgrade = { sh: 'shovels', th: 'shovels', gr: 'graves', ro: 'graves', sa: 'sand', lu: 'lure' }[shop[4].slice(0, 2)];
+    const upgrade = /beds?$/.test(shop[4]) ? 'moonbeds' : /vigil/.test(shop[4]) ? 'vigil' : /^gilded/.test(shop[4]) ? 'gilded'
+      : { sh: 'shovels', th: 'shovels', gr: 'graves', ro: 'graves', sa: 'sand', lu: 'lure' }[shop[4].slice(0, 2)];
     return async ({ tool }) => {
       const out = await tool('buy_upgrade', { upgrade });
       if (!out.ok) return out.error || 'It could not be bought.';
@@ -211,7 +212,7 @@ function cryptwork(text) {
       if (wanted === 'milestones') {
         return [c.milestonesReached + ' milestones reached.', ...c.nextMilestones.map((m) => '• ' + m)].join('\n');
       }
-      return c.upgrades.map((u) => '• ' + u.name + ' ' + u.level + '/' + u.max + (u.cost === null ? ' (done)' : ': ' + u.cost + ' souls for ' + u.next)).join('\n');
+      return c.upgrades.map((u) => '• ' + u.name + ' ' + u.level + '/' + u.max + (u.locked ? ' (locked: it ' + u.locked + ')' : u.cost === null ? ' (done)' : ': ' + u.cost + ' souls for ' + u.next)).join('\n');
     };
   }
   if (!/^((show|open)\s+)?(my\s+|the\s+)?(garden|crypt|souls|sprites|workers|skeletons|minions)\??$|^how many (souls|sprites|workers|skeletons)\b/.test(text)) return null;
