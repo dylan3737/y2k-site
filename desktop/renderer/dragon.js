@@ -825,7 +825,41 @@ export function createDragon(ctx) {
       c.disabled = !d.canTrain;
       return c;
     }));
-    page.append(feed, train);
+    page.append(feed, train, questRow(d));
+  }
+
+  // Today's quest: three offered, pick one; when it is done, collect the pay.
+  function questRow(d) {
+    const qd = d.quest;
+    const box = el('div', 'dragon-quest');
+    box.dataset.quest = qd.taken ? (qd.taken.paid ? 'paid' : qd.taken.ready ? 'ready' : 'taken') : 'offered';
+    const pay = (x) => x.souls + ' souls' + (x.scales ? ' + ' + x.scales + ' scale' : '');
+    if (!qd.taken) {
+      box.appendChild(el('span', 'muted', 'Today’s quest: pick one'));
+      const row = el('div', 'row dragon-row');
+      for (const x of qd.offered) {
+        const c = tipped(chip(x.name, () => act({ quest: { take: x.id } }).then((o) => (o.ok ? say('Quest: ' + x.ask.toLowerCase() + '.', 3000) : say(o.error, 3000)))),
+          x.ask + ' · pays ' + pay(x));
+        c.dataset.questTake = x.id;
+        row.appendChild(c);
+      }
+      box.appendChild(row);
+      return box;
+    }
+    const t = qd.taken;
+    box.appendChild(meter(t.name, t.have, t.n, 'is-quest', t.ask + ': ' + t.have + ' of ' + t.n + ' · pays ' + pay(t)));
+    if (t.paid) box.appendChild(el('span', 'muted', 'Done today. A new quest tomorrow.'));
+    else {
+      const go = tipped(chip(t.ready ? 'Collect · ' + pay(t) : t.have + '/' + t.n + ' · ' + t.ask, () => act({ quest: { claim: true } }).then((o) => {
+        if (!o.ok) return say(o.error, 3000);
+        sound.chime();
+        say('Quest done.' + (o.scales ? '\n+' + o.scales + ' dragon scale.' : ''), 3000);
+      }), t.ready ? 'solid' : undefined), t.ask);
+      go.dataset.questClaim = '1';
+      go.disabled = !t.ready;
+      box.appendChild(go);
+    }
+    return box;
   }
 
   function hoardPage(d) {

@@ -225,5 +225,55 @@ crypt.act(eggy, { dragon: { adopt: true } }, T0);
 crypt.act(eggy, { raise: 1, kind: 'snail' }, T0);
 check('an egg does not eat snails, and the snail is spared', !crypt.act(eggy, { dragon: { snail: true } }, T0).ok && eggy.kinds.includes('snail'));
 
+
+// Daily quests.
+{
+  const Q0 = T0 + 400 * 24 * HOUR;
+  const day = Math.floor(Q0 / (24 * HOUR));
+  const offers = dragon.offeredOn(day);
+  check('three different quests are offered a day, the same all day, others tomorrow',
+    offers.length === 3 && new Set(offers).size === 3 && offers.join() === dragon.offeredOn(day).join() && offers.join() !== dragon.offeredOn(day + 1).join(), offers.join());
+  const make = () => { const x = crypt.fresh(Q0); x.souls = 1e4; x.rank = 1; crypt.act(x, { dragon: { adopt: true } }, Q0); x.dragon.stage = 2; x.dragon.xp = 150; return x; };
+  const q = make();
+  check('an egg is offered no quest', dragon.viewDragon(Object.assign(dragon.freshDragon(Q0), {}), Q0).quest === null);
+  check('a quest not offered today is refused', !crypt.act(q, { dragon: { quest: { take: 'nonsense' } } }, Q0).ok);
+  check('nothing to claim before one is taken', !crypt.act(q, { dragon: { quest: { claim: true } } }, Q0).ok);
+  // Take one that only needs petting or what the test can do: pick by what is offered.
+  const id = offers[0];
+  const def = dragon.QUESTS.find((x) => x.id === id);
+  out = crypt.act(q, { dragon: { quest: { take: id } } }, Q0);
+  check('one can be taken', out.ok && q.dragon.quest.taken === id);
+  check('but only one a day', !crypt.act(q, { dragon: { quest: { take: offers[1] } } }, Q0).ok);
+  check('not paid until it is done', !crypt.act(q, { dragon: { quest: { claim: true } } }, Q0).ok);
+  // Do the work by calling the dragon's own rules.
+  const doIt = (n) => {
+    const d = q.dragon;
+    const t = Q0 + 1000;
+    for (let i = 0; i < n; i++) {
+      const at = t + i * 20 * 60000;
+      d.energy = 100;
+      ({ pet: () => dragon.pet(d, at), feed: () => dragon.feed(d, 50, at), snail: () => dragon.snack(d, at), train: () => dragon.train(d, 'hunt', at),
+        focus: () => dragon.focus(d, 25, at), hunt: () => dragon.hunted(d, def.n, at), treasure: () => dragon.treasure(d, at, () => 0.9), crow: () => dragon.crow(d, true, at) })[def.event]();
+    }
+  };
+  doIt(def.n - 1 > 0 && def.event !== 'hunt' ? def.n - 1 : 0);
+  check('it counts as the day goes', q.dragon.quest.n === (def.event === 'hunt' ? 0 : def.n - 1), q.dragon.quest.n + ' of ' + def.n);
+  const before = { souls: q.souls, scales: q.dragon.scales };
+  if (q.dragon.quest.n < def.n) doIt(def.event === 'hunt' ? 1 : def.n);
+  out = crypt.act(q, { dragon: { quest: { claim: true } } }, Q0 + 400);
+  check('done, it pays souls (and a scale for a hard one)', out.ok && q.souls >= before.souls + def.souls * 2 && q.dragon.scales === before.scales + def.scales, JSON.stringify(out));
+  check('and only once', !crypt.act(q, { dragon: { quest: { claim: true } } }, Q0 + 500).ok && q.dragon.quest.paid && q.dragon.quest.done === 1);
+  const saved = JSON.parse(JSON.stringify(q.dragon));
+  const later = dragon.viewDragon(q.dragon, Q0 + 25 * HOUR).quest;
+  check('tomorrow it is offered three again', later.taken === null && later.offered.length === 3 && later.done === 1);
+  // A saved quest survives a reload, a stale one does not.
+  const back = dragon.cleanDragon(saved, Q0 + 1000);
+  check('a saved quest comes back', back.quest.taken === id && back.quest.paid === true && back.quest.done === 1);
+  const stale = dragon.cleanDragon(saved, Q0 + 30 * HOUR);
+  check('a day later it is forgotten, the count kept', stale.quest.taken === null && stale.quest.done === 1);
+  const junk = dragon.cleanDragon({ ...saved, quest: { day, taken: 'zzz', n: 99, paid: true, done: -5 } }, Q0 + 1000);
+  check('a damaged quest is made sane', junk.quest.taken === null && junk.quest.n === 0 && junk.quest.done === 0);
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll dragon checks passed');
 process.exit(failures ? 1 : 0);

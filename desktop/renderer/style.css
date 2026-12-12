@@ -476,6 +476,9 @@ body.is-capturing * { visibility: hidden !important; }
 .dragon-bar.is-bond span { background: #ff9ec7; }
 .dragon-bar.is-energy span { background: #ffe58a; }
 .dragon-bar.is-hunger span { background: #ffb27a; }
+.dragon-bar.is-quest span { background: #c9a6ff; }
+.dragon-quest { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.15); }
+.dragon-quest > .chip { margin-top: 5px; }
 .dragon-branch { font-size: 9px; color: #ffe58a; margin: 8px 0; }
 .dragon-ascend { margin: 10px 0 6px; }
 .dragon-scales { font-size: 9px; color: #9ce6f2; margin: 6px 0; }

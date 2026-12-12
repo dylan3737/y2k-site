@@ -841,6 +841,13 @@ export function dragonAct(c, a, now = Date.now()) {
     out = dragons.ascend(d, now);
   } else if (typeof a.perk === 'string') {
     out = dragons.buyPerk(d, a.perk);
+  } else if (a.quest) {
+    // A daily quest: { take: id } or { claim: true } (the souls it pays are banked here).
+    if (typeof a.quest.take === 'string') out = dragons.takeQuest(d, a.quest.take, now);
+    else {
+      out = dragons.claimQuest(d, now);
+      if (out.ok) { bank(c, out.souls); out.gained = out.souls; }
+    }
   } else if (a.heirloom) {
     out = heirloom(c);
   } else {

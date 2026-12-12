@@ -233,12 +233,13 @@ export const TOOL_DEFS = [
   },
   {
     name: 'dragon',
-    description: 'The reaper\'s dragon. status: its element, stage, growth, bond, energy, training, path, lineage, scales and perks (use it for any question about the dragon). Only when the user asks: pet; feed (souls from the garden, `souls`); snail (its favourite food: one of the garden\'s snails); train (`kind`: hunt, garden or tricks); ascend (an elder with bond 60+ becomes an egg a lineage higher, for Dragon Scales); perk (`perk`: power, garden, looks or tricks, bought with scales); heirloom (one more heirloom for its line, bought with souls from the garden: it grows faster and keeps part of its relics through ascension); adopt (take the egg, if there is no dragon yet); wraith (a drake or older calls a wraith for the user to fight: once every 3 hours, costs it 40 energy; status of the wraith tiers is in get_crypt); burst (its charged breath burst: on a wraith being fought it hits the wraith, otherwise the user clicks where to aim it).',
+    description: 'The reaper\'s dragon. status: its element, stage, growth, bond, energy, training, path, lineage, scales and perks (use it for any question about the dragon). Only when the user asks: pet; feed (souls from the garden, `souls`); snail (its favourite food: one of the garden\'s snails); train (`kind`: hunt, garden or tricks); quest (its daily quest: status lists the three offered today and the one taken; `quest` is the id of the one to take, or "claim" to collect the pay of a finished one; one a day); ascend (an elder with bond 60+ becomes an egg a lineage higher, for Dragon Scales); perk (`perk`: power, garden, looks or tricks, bought with scales); heirloom (one more heirloom for its line, bought with souls from the garden: it grows faster and keeps part of its relics through ascension); adopt (take the egg, if there is no dragon yet); wraith (a drake or older calls a wraith for the user to fight: once every 3 hours, costs it 40 energy; status of the wraith tiers is in get_crypt); burst (its charged breath burst: on a wraith being fought it hits the wraith, otherwise the user clicks where to aim it).',
     input_schema: object({
-      action: { type: 'string', enum: ['status', 'pet', 'feed', 'snail', 'train', 'ascend', 'perk', 'heirloom', 'adopt', 'wraith', 'burst'] },
+      action: { type: 'string', enum: ['status', 'pet', 'feed', 'snail', 'train', 'quest', 'ascend', 'perk', 'heirloom', 'adopt', 'wraith', 'burst'] },
       souls: { type: 'integer', description: 'For feed: how many souls, 1 to 1000.' },
       kind: { type: 'string', enum: ['hunt', 'garden', 'tricks'], description: 'For train.' },
-      perk: { type: 'string', enum: ['power', 'garden', 'looks', 'tricks'], description: 'For perk.' }
+      perk: { type: 'string', enum: ['power', 'garden', 'looks', 'tricks'], description: 'For perk.' },
+      quest: { type: 'string', description: 'For quest: the id of the quest to take (from status), or claim.' }
     }, ['action'])
   },
   {

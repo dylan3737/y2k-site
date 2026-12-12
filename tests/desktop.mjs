@@ -705,6 +705,31 @@ try {
   check('it eats the snail, and grows', (await page.evaluate(() => window.__reaper.dragon.get().xp)) > xpSnail &&
     !(await page.$('.field .digger.is-snail')) && !(await page.$('#card .chip[data-feed="snail"]')));
 
+  // Today's quest: three offered, take one, finish it, collect the pay.
+  check('the card offers three quests', (await page.locator('#card .chip[data-quest-take]').count()) === 3);
+  const questId = await page.locator('#card .chip[data-quest-take]').first().evaluate((n) => n.dataset.questTake);
+  await page.click('#card .chip[data-quest-take]');
+  await page.waitForTimeout(300);
+  check('taking one shows its progress, and nothing to collect yet', (await page.locator('#card [data-quest="taken"]').count()) === 1 &&
+    (await page.locator('#card .chip[data-quest-claim]').isDisabled()), questId);
+  await page.evaluate(() => {
+    const saved = window.__companion.read();
+    const q = saved.crypt.dragon.quest;
+    q.n = 99;
+    localStorage.setItem('reaper-companion', JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.waitForSelector('#body');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__reaper.dragon.open());
+  await page.waitForTimeout(200);
+  const soulsQ = await page.evaluate(() => window.__reaper.crypt.get().souls);
+  check('a finished quest can be collected', (await page.locator('#card [data-quest="ready"]').count()) === 1);
+  await page.click('#card .chip[data-quest-claim]');
+  await page.waitForTimeout(300);
+  check('it pays souls, once', (await page.evaluate(() => window.__reaper.crypt.get().souls)) > soulsQ && (await page.locator('#card [data-quest="paid"]').count()) === 1);
+  await page.evaluate(() => window.__reaper.dragon.close());
+
   // Dragged onto a snail, it eats that one. (A new day: it has not had one.)
   await page.evaluate(() => {
     const saved = window.__companion.read();
