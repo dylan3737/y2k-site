@@ -680,7 +680,8 @@ try {
   await page.waitForTimeout(250);
   check('filled up, it is full till tomorrow, and offers no more', /full till tomorrow/i.test(await page.textContent('#card')) &&
     !(await page.$('#card .chip[data-feed="bite"]')), await page.textContent('#card'));
-  check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320));
+  check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320),
+    await page.$eval('#card', (n) => 'scroll ' + n.scrollHeight + ', client ' + n.clientHeight + ', box ' + Math.round(n.getBoundingClientRect().height)));
   // Training starts its drill (a flight lesson); left alone, it still learns a little.
   await page.click('#card .chip[data-train="garden"]');
   check('training starts a drill', !!(await page.waitForSelector('.drill-ring', { timeout: 2000 }).catch(() => null)));
