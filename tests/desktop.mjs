@@ -1211,18 +1211,21 @@ try {
     check('no errors with his arts', ap.errors.length === 0, ap.errors.join('; '));
   }
 
-  // A hunter breathes on ghosts in a hunt.
+  // A hunter flies at ghosts in a hunt and catches them.
   page = await open({ wander: false, muted: true, crypt: { souls: 0, skeletons: 1, born: [Date.now() - 5 * 3600000], total: 0, at: Date.now(),
     dragon: { element: 'ember', stage: 3, xp: 500, bond: 80, energy: 100, branch: 'hunter', lineage: 0, scales: 0, at: Date.now(), caredAt: Date.now() } } });
   // Caught ghosts leave the page a moment later, so count the catches as they happen.
   await page.evaluate(() => {
     window.__breathed = 0;
+    window.__beams = 0;
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('dragon-breath')) window.__beams++; })
+      .observe(document.body, { subtree: true, childList: true });
     new MutationObserver((ms) => { for (const m of ms) if (m.target.classList && m.target.classList.contains('is-caught') && m.oldValue && !m.oldValue.includes('is-caught')) window.__breathed++; })
       .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   });
   await page.evaluate(() => window.__reaper.abilities.reapAt(0));
   await page.waitForTimeout(3600);
-  check('a hunter dragon breathes on ghosts and catches them', (await page.evaluate(() => window.__breathed)) >= 1 && (await page.$$('.dragon-breath')).length >= 0,
+  check('a hunter dragon flies at ghosts, breathes on them and catches them', (await page.evaluate(() => window.__breathed)) >= 1 && (await page.evaluate(() => window.__beams)) >= 1,
     String(await page.evaluate(() => window.__breathed)));
 
   // A moth starts as a caterpillar on the ground, then hangs as a cocoon.

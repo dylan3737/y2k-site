@@ -349,23 +349,31 @@ export function createAbilities(ctx) {
     dragonHunts();
   }
 
-  // A hunter dragon breathes on ghosts through the hunt: one at a time, no
-  // combo, as many as it can (more with its stage and the Old blood perk).
+  // The dragon flies after ghosts through the hunt: one at a time, no combo, as
+  // many as it can (a hunter's stage and the Old blood perk; one for any other
+  // dragon that has hatched). Busy, it breathes on one from where it is.
   function dragonHunts() {
     const d = ctx.dragon;
-    let left = d ? d.breaths() : 0;
+    let left = d ? d.huntCatches() : 0;
     if (!left) return;
     const mine = hunt;
-    const once = () => {
+    const once = async () => {
       if (!hunt || hunt !== mine || hunt.wraith || !left) return;
       const loose = hunt.ghosts.filter((g) => !g.caught && !g.held);
       if (!loose.length) return;
       const g = loose[Math.floor(Math.random() * loose.length)];
       left -= 1;
       g.held = true;
-      d.breathe(g.x + GHOST_W / 2, g.y + GHOST_H / 2);
-      setTimeout(() => { if (hunt === mine) catchGhost(g, { byMoth: true }); }, 260);
-      setTimeout(once, 1700);
+      const gx = g.x + GHOST_W / 2, gy = g.y + GHOST_H / 2;
+      const hit = () => { if (hunt === mine) catchGhost(g, { byMoth: true }); };
+      if (!(await d.snatch(gx, gy, hit))) {
+        // Too busy to fly: breathes on it from where it is; or tries again later.
+        if (!d.breaths()) { g.held = false; left += 1; setTimeout(once, 3000); return; }
+        d.breathe(gx, gy);
+        await new Promise((r) => setTimeout(r, 260));
+        hit();
+      }
+      setTimeout(once, 400);
     };
     setTimeout(once, 1200);
   }

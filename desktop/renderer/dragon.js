@@ -1193,6 +1193,29 @@ export function createDragon(ctx) {
     // How many ghosts a hunter breathes on in a hunt; the Lore perk's level.
     breaths: () => (now ? now.breaths : 0),
     lore: () => (now ? (now.perks.find((p) => p.id === 'tricks') || { level: 0 }).level : 0),
+    // In a hunt it flies up to a ghost and breathes on it (`hit` runs as it lands),
+    // and stays where it is, for the next one. False when it is busy and cannot.
+    async snatch(tx, ty, hit) {
+      if (!now || !node || now.stage === 'egg' || now.trip || ['held', 'drill', 'treasure'].includes(mode)) return false;
+      mode = 'treasure';
+      node.classList.remove('is-napping');
+      const [w, h] = SIZE[now.stage];
+      const toRight = tx > x + w / 2;
+      node.classList.toggle('is-right', toRight);
+      x = tx - w / 2 + (toRight ? -80 : 80);
+      y = ty - h * 0.3;
+      place(0.4);
+      await wait(450);
+      breathe(tx, ty);
+      await wait(280);
+      hit();
+      await wait(150);
+      mode = 'stare';
+      until = performance.now() + 3000;
+      return true;
+    },
+    // How many ghosts it goes after in a hunt: a hunter's breaths, and one for any other that has hatched.
+    huntCatches: () => (now ? now.breaths || (now.stage !== 'egg' && !now.trip ? 1 : 0) : 0),
     // A ladybug on its back tickles: a sneeze of its element, sparks from its nose.
     sneeze() {
       if (!node || !now) return;

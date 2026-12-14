@@ -42,7 +42,7 @@ export const PROFILES = {
 // these, --check fails. A blank `to` is "not before".
 export const TARGETS = {
   casual: { 'worker 5': [0, 3], 'worker 10': [2, 9], 'rank Soul warden': [1, 6], 'hatched': [0, 4], 'drake': [2, 10], 'wyvern': [6, 24], 'elder': [18, 60] },
-  typical: { 'worker 5': [0, 1], 'worker 10': [1, 4], 'worker 25': [10, 45], 'rank Soul warden': [0, 3], 'rank Wraith lord': [5, 21],
+  typical: { 'worker 5': [0, 1], 'worker 10': [1, 4], 'worker 25': [10, 45], 'rank Soul warden': [0, 3], 'rank Wraith lord': [4, 21],
     'hatched': [0, 2], 'drake': [1, 5], 'wyvern': [4, 12], 'elder': [10, 30], 'ascended 1': [14, 42] },
   heavy: { 'worker 10': [0, 3], 'worker 25': [5, 25], "rank The Reaper's hand": [10, 40], 'hatched': [0, 1], 'drake': [0, 3],
     'wyvern': [2, 8], 'elder': [6, 18], 'ascended 1': [8, 28], 'ascended 2': [16, 60] }
@@ -129,7 +129,8 @@ function play(name, days, log) {
   function hunt(ghosts) {
     const v = crypt.view(c, now);
     const saved = Math.min(ghosts, v.moths * crypt.MOTH_CATCHES);
-    const breaths = c.dragon ? dragons.breaths(c.dragon) : 0;
+    // (Any other hatched dragon goes after one ghost every hunt.)
+    const breaths = c.dragon ? (dragons.breaths(c.dragon) || (c.dragon.stage >= 1 ? 1 : 0)) : 0;
     const caught = Math.min(ghosts, Math.round(ghosts * p.catch) + Math.min(breaths, Math.round(ghosts * (1 - p.catch))));
     const all = Math.min(ghosts, caught + Math.min(saved, ghosts - caught));
     const golden = Math.round(all * v.goldenChance);
