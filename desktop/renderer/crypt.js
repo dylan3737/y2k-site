@@ -470,10 +470,22 @@ export function createCrypt(ctx) {
       const node = el('div', moth ? 'cocoon' : 'seed');
       node.style.left = Math.round(Math.max(8, Math.min(innerWidth - 40, x)) + (moth ? 0 : W_BONE / 2 - 9)) + 'px';
       field.appendChild(node);
-      g = { node, x };
+      g = { node, x, swept: false };
       graves.set(bone.id, g);
+      // A seed can be swept off the screen with a click; it still sprouts when its time comes.
+      if (!moth) {
+        node.classList.add('hit');
+        node.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 || g.swept) return;
+          e.stopPropagation();
+          g.swept = true;
+          node.classList.add('is-swept');
+          setTimeout(() => node.remove(), 420);
+        });
+      }
     }
-    g.node.title = (moth ? 'A cocoon. It opens in ' : 'A seed. It sprouts in ') + bone.rest + (bone.rest === 1 ? ' minute.' : ' minutes.');
+    g.node.title = moth ? 'A cocoon. It opens in ' + bone.rest + (bone.rest === 1 ? ' minute.' : ' minutes.')
+      : 'A seed. It sprouts in ' + bone.rest + (bone.rest === 1 ? ' minute' : ' minutes') + '. Click to sweep it away.';
     return g;
   }
 

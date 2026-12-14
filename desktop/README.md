@@ -162,7 +162,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 | Wraith lord | 14,000 | 800 |
 | The Reaper's hand | 70,000 | 2,500 |
 
-**Summon is the Gathering**: he calls every moss sprite, snail, frog, tomb toad and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes. So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
+**Summon is the Gathering**: he calls every moss sprite, snail, frog, tomb toad and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes (click a seed to sweep it off the screen; its worker still comes back in its time). So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
 
 ### The dragon
 

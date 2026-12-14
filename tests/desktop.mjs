@@ -218,6 +218,14 @@ try {
   check('and they all rest a while, seeds where they stood', (await page.$$('.field .seed')).length === 3 && (await page.$$('.field .digger')).length === 0 &&
     (await page.evaluate(() => window.__reaper.crypt.get().bones.every((b) => b.rest === 30))),
   JSON.stringify({ seeds: (await page.$$('.field .seed')).length, diggers: (await page.$$('.field .digger')).length, bones: await page.evaluate(() => window.__reaper.crypt.get().bones) }));
+  // A seed can be swept away with a click, and stays gone (the worker still comes back in its time).
+  await page.evaluate(() => document.querySelector('.field .seed').dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })));
+  await page.waitForTimeout(700);
+  check('clicking a seed sweeps it away', (await page.$$('.field .seed')).length === 2);
+  await page.evaluate(() => window.__reaper.crypt.update(window.__reaper.crypt.get()));
+  await page.waitForTimeout(200);
+  check('and it stays swept when the garden is looked at again, its worker still resting', (await page.$$('.field .seed')).length === 2 &&
+    (await page.evaluate(() => window.__reaper.crypt.get().bones.every((b) => b.rest > 0))));
   await castFromRing(page, 'slash');
   await page.waitForTimeout(2200);
   const feast = await page.evaluate(() => window.__reaper.crypt.get());

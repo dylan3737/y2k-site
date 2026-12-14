@@ -64,36 +64,41 @@ const sheet = (frames) => {
   return cv;
 };
 
-// --- The Tomb toad: a heavy, pale-green toad, 28x22, sitting, facing right ---------
-const TOAD = { skin: hex('#8b84ad'), dark: hex('#5a5280'), belly: hex('#d6cfe6'), wart: hex('#443d68'), eye: hex('#fff0a8'), lid: hex('#5a5280'), slab: hex('#a9a7b8'), slabDark: hex('#7c7a90'), moss: hex('#6f9a78') };
+// --- The Tomb toad: a squat toad of cracked stone, 28x22, facing right, with a tombstone on its back ---
+const TOAD = { skin: hex('#7d789c'), dark: hex('#4b4670'), light: hex('#a9a4cc'), belly: hex('#c9c3df'), stone: hex('#b4b2c6'), stoneDark: hex('#85839c'),
+  rune: hex('#7ee0d0'), runeDim: hex('#3f9a8e'), eye: hex('#fff0a8'), moss: hex('#6f9a78'), tooth: hex('#f4f0ff') };
 function toadFrame(i) {
   const c = new Canvas(28, 22);
-  const breath = i === 1 || i === 3 ? 1 : 0; // the body swells a little
-  const lean = i === 2 ? 1 : 0;              // a leg shuffles
-  // A small gravestone slab on its back, a tuft of moss in its crack: the soul rests on it.
-  c.rect(3, 4 + breath, 12, 3, TOAD.slab);
-  c.rect(3, 6 + breath, 12, 1, TOAD.slabDark);
-  c.set(8, 5 + breath, TOAD.slabDark); c.set(9, 6 + breath, TOAD.slabDark);
-  c.set(4, 3 + breath, TOAD.moss); c.set(5, 3 + breath, TOAD.moss); c.set(13, 3 + breath, TOAD.moss);
-  // Hind leg and foot.
-  c.ellipse(8, 17, 5, 4, TOAD.dark);
-  c.rect(5 + lean, 19, 8, 2, TOAD.dark);
-  // The body.
-  c.ellipse(11, 13 - breath * 0.5, 9.5, 7 + breath * 0.5, TOAD.skin);
-  c.ellipse(13, 17, 6.5, 3.5, TOAD.belly);
-  // The head, and its wide mouth.
-  c.ellipse(20.5, 12, 6, 5, TOAD.skin);
-  c.rect(19, 15, 8, 1, TOAD.wart);
-  // Front leg.
-  c.rect(18 - lean, 17, 3, 4, TOAD.dark);
-  c.rect(17 - lean, 20, 5, 1, TOAD.dark);
-  // Warts, to look like it has seen a few centuries.
-  for (const [x, y] of [[6, 9], [9, 7], [12, 9], [14, 12], [5, 13], [10, 12]]) c.set(x, y, TOAD.wart);
-  // An eye on top of the head, bright, and a nostril.
-  c.ellipse(21, 8.5, 2, 2, TOAD.eye);
-  c.set(22, 8, INK); c.set(22, 9, INK);
-  if (i === 2) { c.rect(19, 8, 4, 1, TOAD.lid); c.rect(20, 9, 3, 1, TOAD.eye); c.set(22, 9, INK); }
-  c.set(25, 11, INK);
+  const swell = i === 1 || i === 3 ? 0.6 : 0;   // it breathes
+  const glow = i === 1 || i === 3;               // its runes pulse
+  const blink = i === 2;
+  // Feet.
+  c.rect(5, 19, 6, 2, TOAD.dark);
+  c.rect(16, 19, 6, 2, TOAD.dark);
+  // The body: a boulder, lighter on top, with a pale belly.
+  c.ellipse(11, 14.5, 9.4, 7 + swell, TOAD.skin);
+  c.ellipse(11, 11.6, 6.6, 2, TOAD.light);
+  c.ellipse(13, 18.6, 5.6, 2.4, TOAD.belly);
+  // The head: broad and flat, with brow ridges.
+  c.ellipse(20.2, 13.5, 5.4, 5.2, TOAD.skin);
+  c.ellipse(20.2, 10.6, 4, 1.5, TOAD.light);
+  c.rect(18, 8, 5, 1, TOAD.dark);
+  // The tombstone on its back: an arch, a cross cut into it, moss at its foot.
+  c.rect(5, 4, 9, 7, TOAD.stone);
+  c.ellipse(9.5, 4.5, 4.6, 3, TOAD.stone);
+  c.rect(5, 9, 9, 2, TOAD.stoneDark);
+  c.rect(9, 3, 1, 5, TOAD.stoneDark); c.rect(7, 5, 5, 1, TOAD.stoneDark);
+  c.set(5, 10, TOAD.moss); c.set(6, 10, TOAD.moss); c.set(13, 10, TOAD.moss); c.set(6, 9, TOAD.moss);
+  // A wide mouth and two small fangs.
+  c.rect(17, 16, 9, 1, TOAD.dark);
+  c.set(21, 17, TOAD.tooth); c.set(24, 17, TOAD.tooth);
+  // A big glowing eye with a slit pupil (shut on the blink frame).
+  if (blink) { c.rect(19, 11, 5, 1, TOAD.dark); } else { c.ellipse(21, 11, 2.4, 2.2, TOAD.eye); c.rect(21, 10, 1, 3, INK); }
+  c.set(25, 14, INK);
+  // Cracks across the stone, and runes that pulse.
+  for (const [x, y] of [[4, 13], [5, 14], [6, 15], [7, 15], [14, 12], [15, 13]]) c.set(x, y, TOAD.dark);
+  const rune = glow ? TOAD.rune : TOAD.runeDim;
+  for (const [x, y] of [[8, 13], [9, 14], [8, 15], [10, 16], [12, 15], [13, 17], [11, 18]]) c.set(x, y, rune);
   c.outline();
   return c;
 }
