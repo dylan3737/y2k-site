@@ -131,13 +131,15 @@ export function createCrypt(ctx) {
   const W_BONE = 36;
   // How each walks: its pace (pixels a second), and whether it is drawn
   // facing left (so it is flipped to go right).
-  const PACE = { digger: 24, snail: 6, frog: 70, caterpillar: 8, robin: 60, ladybug: 10 };
+  const PACE = { digger: 24, snail: 6, frog: 70, caterpillar: 8, robin: 60, ladybug: 10, toad: 12, child: 20 };
   const FACES_LEFT = new Set(['snail', 'robin', 'ladybug']);
   // Those that crawl keep moving their legs (frames) as they go; frogs and
   // robins hop; sprites bob.
   const CRAWLS = new Set(['snail', 'caterpillar', 'ladybug']);
   // Which can be reaped: the ones that grow ghosts.
-  const REAPABLE = new Set(['digger', 'snail', 'frog']);
+  const REAPABLE = new Set(['digger', 'snail', 'frog', 'toad', 'child']);
+  // Those that sit most of the time and hop about now and then.
+  const HOPS = new Set(['frog', 'toad']);
   const SPOTS = [6, 43, 80, 25, 62, 15, 52, 90, 34, 71, 11, 57, 86, 20, 47, 75];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fallen = [];
@@ -389,9 +391,9 @@ export function createCrypt(ctx) {
 
     const roll = Math.random();
     // A frog mostly sits; a crawler mostly crawls.
-    const goes = d.kind === 'frog' ? 0.25 : CRAWLS.has(d.kind) ? 0.75 : 0.6;
+    const goes = HOPS.has(d.kind) ? 0.25 : CRAWLS.has(d.kind) ? 0.75 : 0.6;
     if (was !== 'walk' && roll < goes) {
-      const to = d.kind === 'frog' ? Math.max(8, Math.min(span(), d.x + (Math.random() < 0.5 ? -1 : 1) * rand(40, 110))) : destination(d);
+      const to = HOPS.has(d.kind) ? Math.max(8, Math.min(span(), d.x + (Math.random() < 0.5 ? -1 : 1) * rand(40, 110))) : destination(d);
       const seconds = Math.abs(to - d.x) / (PACE[d.kind] || PACE.digger);
       face(d, to < d.x);
       d.to = to;
@@ -640,6 +642,9 @@ export function createCrypt(ctx) {
         // snail's shell or a frog's lily pad.
         if (look === 'digger') node.appendChild(el('div', 'sprout'));
         if (look === 'snail' || look === 'frog') node.appendChild(el('div', 'bloom'));
+        // The toad's soul, on the slab on its back; the lantern child's lantern.
+        if (look === 'toad') node.appendChild(el('div', 'orb'));
+        if (look === 'child') node.appendChild(el('div', 'lantern'));
         field.appendChild(node);
         d = { id: bone.id, node, x: 0, to: null, mode: 'dig', until: 0, left: false, kind: look };
         const me = d;
@@ -667,6 +672,8 @@ export function createCrypt(ctx) {
         snail: 'A snail: gathers twice as much; ' + bone.ripe + ' of 3 ghosts',
         frog: 'A frog: gathers half as much again; ' + bone.ripe + ' of 4 ghosts',
         caterpillar: 'A caterpillar: a moth in ' + Math.max(0, bone.rest - 30) + ' minutes, after a cocoon',
+        toad: 'A tomb toad: gathers twice as much; ' + bone.ripe + ' of 5 ghosts',
+        child: 'A lantern child: gathers half as much again; ' + bone.ripe + ' of 6 ghosts',
         robin: 'A robin: reaped workers come back sooner',
         ladybug: 'A ladybug: more spirit-lights in hunts'
       }[look] || (bone.ripe >= 6 ? 'In full bloom: 6 ghosts' : bone.ripe === 1 ? 'A seedling: 1 ghost' : 'Growing: ' + bone.ripe + ' ghosts');
@@ -782,6 +789,7 @@ export function createCrypt(ctx) {
     if (out.ok) {
       sound.chime();
       const what = { snail: 'A snail. Take your time.', frog: 'A frog. It approves of nothing.', bee: 'Busy, busy.',
+        toad: 'A toad. It has seen everything.', child: 'A small light. Be kind to it.',
         moth: 'A caterpillar. Give it a few hours.', robin: 'A robin. It sings at dawn. And noon.', wisp: 'A light that is not yours to follow.',
         ladybug: 'A ladybug. For luck.' }[out.kind];
       say(what && out.raised === 1 ? what : out.raised === 1 ? 'Grow.' : out.raised + ' sprout.', 2500);

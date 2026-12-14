@@ -324,6 +324,24 @@ check('a frog gathers half as much again', crypt.perHour(fr) === 1.5 * crypt.RAT
 out = crypt.act(fr, { reap: 0 }, T0 + 3.1 * HOUR);
 check('and grows a ghost every hour and a half', out.ok && out.ghosts === 3 && out.kind === 'frog', JSON.stringify(out));
 
+// The tomb toad (twice as much, a ghost every two hours, five at most) and the lantern child
+// (half as much again, a ghost every hour and a quarter, six at most).
+const td = blank(T0);
+td.souls = 1e5; td.rank = 2;
+crypt.act(td, { raise: 1, kind: 'toad' }, T0);
+check('a tomb toad gathers twice as much', crypt.perHour(td) === 2 * crypt.RATE_PER_HOUR);
+out = crypt.act(td, { reap: 0 }, T0 + 4.1 * HOUR);
+check('and its soul takes in a ghost every two hours', out.ok && out.ghosts === 3 && out.kind === 'toad', JSON.stringify(out));
+check('it is not open before Soul warden', !crypt.act({ ...blank(T0), souls: 1e5, rank: 1 }, { raise: 1, kind: 'toad' }, T0).ok);
+const kd = blank(T0);
+kd.souls = 1e5; kd.rank = 3;
+crypt.act(kd, { raise: 1, kind: 'child' }, T0);
+check('a lantern child gathers half as much again', crypt.perHour(kd) === 1.5 * crypt.RATE_PER_HOUR);
+out = crypt.act(kd, { reap: 0 }, T0 + 3 * HOUR);
+check('and its lantern takes in a ghost every hour and a quarter', out.ok && out.ghosts === 3 && out.kind === 'child', JSON.stringify(out));
+for (let i = 0; i < 3; i++) crypt.act(kd, { raise: 1, kind: 'child' }, T0);
+check('three lantern children at most', kd.kinds.filter((k) => k === 'child').length === 3);
+
 // The caterpillar: a moth starts as one, and only a turned moth can be reaped.
 const cat = blank(T0);
 cat.souls = 1e4; cat.rank = 2;

@@ -284,13 +284,15 @@ body.is-capturing * { visibility: hidden !important; }
 .digger.is-snail { --sheet-w: 224px; width: 56px; height: 40px; background-image: url('../assets/snail.png'); background-size: 224px 40px; }
 .digger.is-frog { --sheet-w: 224px; width: 56px; height: 44px; background-image: url('../assets/frog.png'); background-size: 224px 44px; }
 .digger.is-caterpillar { --sheet-w: 176px; width: 44px; height: 20px; background-image: url('../assets/caterpillar.png'); background-size: 176px 20px; }
+.digger.is-toad { --sheet-w: 224px; width: 56px; height: 44px; background-image: url('../assets/toad.png'); background-size: 224px 44px; }
+.digger.is-child { --sheet-w: 160px; width: 40px; height: 48px; background-image: url('../assets/child.png'); background-size: 160px 48px; }
 .digger.is-robin { --sheet-w: 160px; width: 40px; height: 40px; background-image: url('../assets/robin.png'); background-size: 160px 40px; }
 .digger.is-ladybug { --sheet-w: 48px; --frames: 2; width: 24px; height: 20px; background-image: url('../assets/ladybug.png'); background-size: 48px 20px; }
 /* Crawlers keep their legs going as they go; frogs and robins hop along. */
-.digger.is-snail.is-walking, .digger.is-caterpillar.is-walking, .digger.is-ladybug.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
-.digger.is-frog.is-walking, .digger.is-robin.is-walking { animation: dig 1.2s steps(var(--frames)) infinite paused, hop 0.45s ease-out infinite; }
+.digger.is-snail.is-walking, .digger.is-caterpillar.is-walking, .digger.is-ladybug.is-walking, .digger.is-child.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
+.digger.is-frog.is-walking, .digger.is-toad.is-walking, .digger.is-robin.is-walking { animation: dig 1.2s steps(var(--frames)) infinite paused, hop 0.45s ease-out infinite; }
 /* A frog sits and blinks; a robin pecks: their work runs slower. */
-.digger.is-frog, .digger.is-robin { animation-duration: 2.4s; }
+.digger.is-frog, .digger.is-toad, .digger.is-robin { animation-duration: 2.4s; }
 .digger:not(.is-digger) { filter: none; }
 
 /* The bloom on a snail's shell or a frog's lily pad: a bud that opens as it ripens (--stage 1-6). */
@@ -304,6 +306,11 @@ body.is-capturing * { visibility: hidden !important; }
 }
 .digger.is-snail .bloom { left: 26px; top: -10px; }
 .digger.is-frog .bloom { left: 38px; top: 26px; }
+/* The tomb toad's soul on its slab, and the lantern child's lantern: they swell and brighten as they ripen (--stage 1-6). */
+.digger .orb, .digger .lantern { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.digger .orb { left: 8px; top: -13px; width: 20px; height: 20px; background: url('../assets/toad-orb.png') calc((var(--stage, 1) - 1) * -20px) 0 / 120px 20px no-repeat; }
+.digger .lantern { left: 22px; top: -18px; width: 20px; height: 24px; background: url('../assets/child-lantern.png') calc((var(--stage, 1) - 1) * -20px) 0 / 120px 24px no-repeat; }
+.digger.is-ripe .orb, .digger.is-ripe .lantern { filter: drop-shadow(0 0 4px rgba(255, 190, 225, 1)) drop-shadow(0 0 10px rgba(255, 160, 210, 0.7)); }
 .digger.is-ripe .bloom { filter: drop-shadow(0 0 4px rgba(255, 190, 225, 1)) drop-shadow(0 0 10px rgba(255, 160, 210, 0.7)); }
 
 /* A bee: 14x12 pixel frames at twice the size, its wings a blur. */

@@ -541,7 +541,7 @@ try {
     page = await open({ wander: false, muted: true, crypt: { souls: 5000, skeletons: 2, born: [Date.now() - 3600000, Date.now() - 4 * 3600000],
       kinds: ['digger', 'moth'], rank: 4, score: 3000, total: 0, at: Date.now() } });
     await page.evaluate(() => window.__reaper.abilities.cast('crypt'));
-    for (const kind of ['snail', 'frog', 'bee', 'robin', 'ladybug', 'wisp']) {
+    for (const kind of ['snail', 'frog', 'toad', 'child', 'bee', 'robin', 'ladybug', 'wisp']) {
       await page.click('#card .chip[data-kind="' + kind + '"]');
       await page.waitForTimeout(150);
     }
@@ -549,11 +549,12 @@ try {
     const look = await page.evaluate(() => {
       const bg = (sel) => { const n = document.querySelector(sel); return n ? getComputedStyle(n).backgroundImage : ''; };
       return { sprite: bg('.field .digger.is-digger'), sprout: bg('.field .digger.is-digger .sprout'), snail: bg('.field .digger.is-snail'),
-        snailBloom: bg('.field .digger.is-snail .bloom'), frog: bg('.field .digger.is-frog'), frogBloom: bg('.field .digger.is-frog .bloom'),
+        snailBloom: bg('.field .digger.is-snail .bloom'), frog: bg('.field .digger.is-frog'), frogBloom: bg('.field .digger.is-frog .bloom'), toad: bg('.field .digger.is-toad'), toadOrb: bg('.field .digger.is-toad .orb'),
+        child: bg('.field .digger.is-child'), lantern: bg('.field .digger.is-child .lantern'),
         robin: bg('.field .digger.is-robin'), ladybug: bg('.field .digger.is-ladybug'), bee: bg('.field .bee'), moth: bg('.field .moth'), wisp: bg('.field .wisp-worker') };
     });
     check('each worker comes as its own creature', Object.entries({ sprite: 'sprite', sprout: 'sprout', snail: 'snail', snailBloom: 'bloom', frog: 'frog',
-      frogBloom: 'bloom', robin: 'robin', ladybug: 'ladybug', bee: 'bee', moth: 'moth', wisp: 'wisp' }).every(([k, file]) => new RegExp(file + '\\.png').test(look[k])),
+      frogBloom: 'bloom', toad: 'toad', toadOrb: 'toad-orb', child: 'child', lantern: 'child-lantern', robin: 'robin', ladybug: 'ladybug', bee: 'bee', moth: 'moth', wisp: 'wisp' }).every(([k, file]) => new RegExp(file + '\\.png').test(look[k])),
     JSON.stringify(look));
     // Ladybugs on windows: asks where the windows are only while one is showing; climbs onto the
     // top edge of one, goes with it when it moves, and drops when it is covered or gone.
@@ -592,8 +593,8 @@ try {
       return [...seen].every((x) => ['0px', '-56px', '-112px', '-168px'].includes(x));
     }));
     check('the snail works across its own whole sheet', (await page.$eval('.field .digger.is-snail', (n) => getComputedStyle(n).getPropertyValue('--sheet-w').trim())) === '224px');
-    // One sprite, a snail at twice, a frog at half as much again; the rest gather nothing.
-    check('snails and frogs gather more; the helpers nothing', (await page.evaluate(() => window.__reaper.crypt.get().perHour)) === 6.8,
+    // One sprite, a snail and a toad at twice, a frog and a lantern child at half as much again; the rest gather nothing.
+    check('snails, frogs, toads and lantern children gather more; the helpers nothing', (await page.evaluate(() => window.__reaper.crypt.get().perHour)) === 12,
       String(await page.evaluate(() => window.__reaper.crypt.get().perHour)));
     const g = await page.locator('.field .digger.is-snail').boundingBox();
     check('a snail can be aimed at for reaping', (await page.evaluate((p) => {
