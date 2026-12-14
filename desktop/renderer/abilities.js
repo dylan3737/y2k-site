@@ -217,7 +217,7 @@ export function createAbilities(ctx) {
   let best = 0;
   let scoreEl = null;
 
-  // `light` makes it a spirit-light for certain (a reaped moth's).
+  // `light` makes it a spirit-light for certain (a reaped worker's that gives lights).
   function spawnGhost(from, light = false) {
     const golden = light || Math.random() < hunt.goldenChance;
     const g = el('div', 'ghost hit' + (golden ? ' is-golden' : ''));
@@ -244,15 +244,15 @@ export function createAbilities(ctx) {
     scoreEl.textContent = 'SCORE ' + hunt.points + (hunt.combo > 1 ? '  ×' + hunt.combo : '');
   }
 
-  function catchGhost(ghost, { byMoth = false } = {}) {
+  function catchGhost(ghost, { byHelper = false } = {}) {
     if (!hunt || hunt.wraith || ghost.caught) return;
     ghost.caught = true;
     const now = performance.now();
-    if (!byMoth) {
+    if (!byHelper) {
       hunt.combo = now - hunt.lastCatch < COMBO_MS ? Math.min(COMBO_MAX, hunt.combo + 1) : 1;
       hunt.lastCatch = now;
     }
-    const points = (ghost.golden ? 3 : 1) * 10 * (byMoth ? 1 : hunt.combo);
+    const points = (ghost.golden ? 3 : 1) * 10 * (byHelper ? 1 : hunt.combo);
     hunt.points += points;
     hunt.caught += 1;
     if (ghost.golden) hunt.golden += 1;
@@ -297,30 +297,24 @@ export function createAbilities(ctx) {
     huntRing.style.setProperty('--left', Math.max(0, left / hunt.length).toFixed(3));
     huntRing.classList.toggle('is-late', left < 3000);
     // Over when time runs out, or when every ghost has been caught. As time
-    // runs out, the moths swoop on ghosts that would get away.
+    // runs out, a dragon with the Lore perk fetches one that would get away.
     if (hunt.ghosts.every((g) => g.caught)) return endHunt();
-    if (left <= 0) return mothsSwoop().then(() => { if (hunt) endHunt(); });
+    if (left <= 0) return dragonFetches().then(() => { if (hunt) endHunt(); });
     requestAnimationFrame(moveGhosts);
   }
 
-  // Each moth catches MOTH_CATCHES of the ghosts still loose at the end, at
-  // base points (no combo): it flies from where it rests, takes one, flies back.
-  const MOTH_CATCHES = 2;
-  async function mothsSwoop() {
-    const moths = (ctx.crypt && ctx.crypt.moths && ctx.crypt.moths()) || 0;
-    if (!hunt || (!moths && !(ctx.dragon && ctx.dragon.lore() >= 3))) return;
+  // A dragon of the Lore perk's third level fetches one more ghost that would get
+  // away when the time runs out: it flies at it and takes it.
+  async function dragonFetches() {
+    const d = ctx.dragon;
+    if (!hunt || !d || d.lore() < 3) return;
+    const g = hunt.ghosts.find((x) => !x.caught && !x.held);
+    if (!g) return;
+    g.held = true;
     hunt.swooping = true;
-    // (A dragon of the Lore perk's third level fetches one more.)
-    const fetches = moths * MOTH_CATCHES + (ctx.dragon && ctx.dragon.lore() >= 3 ? 1 : 0);
-    const loose = hunt.ghosts.filter((g) => !g.caught).slice(0, fetches);
-    for (const g of loose) {
-      // Held still while the moth comes for it.
-      g.held = true;
-      await ctx.crypt.swoop(g.x + GHOST_W / 2, g.y + GHOST_H / 2);
-      catchGhost(g, { byMoth: true });
-    }
-    if (loose.length) say(loose.length === 1 ? 'The moth took one.' : 'The moths took ' + loose.length + '.', 2500);
-    await new Promise((r) => setTimeout(r, loose.length ? 350 : 0));
+    await d.snatch(g.x + GHOST_W / 2, g.y + GHOST_H / 2, () => { if (hunt) catchGhost(g, { byHelper: true }); });
+    if (hunt) say('It fetched one back.', 2500);
+    await new Promise((r) => setTimeout(r, 350));
   }
 
   // The hunt for `count` ghosts bursting out at `from`, a point or a list of
@@ -365,7 +359,7 @@ export function createAbilities(ctx) {
       left -= 1;
       g.held = true;
       const gx = g.x + GHOST_W / 2, gy = g.y + GHOST_H / 2;
-      const hit = () => { if (hunt === mine) catchGhost(g, { byMoth: true }); };
+      const hit = () => { if (hunt === mine) catchGhost(g, { byHelper: true }); };
       if (!(await d.snatch(gx, gy, hit))) {
         // Too busy to fly: breathes on it from where it is; or tries again later.
         if (!d.breaths()) { g.held = false; left += 1; setTimeout(once, 3000); return; }
@@ -1321,7 +1315,7 @@ export function createAbilities(ctx) {
     strikeNear(x, y, r) {
       if (!hunt || hunt.wraith) return 0;
       const near = hunt.ghosts.filter((g) => !g.caught && Math.hypot(g.x + GHOST_W / 2 - x, g.y + GHOST_H / 2 - y) <= r);
-      for (const g of near) catchGhost(g, { byMoth: true });
+      for (const g of near) catchGhost(g, { byHelper: true });
       return near.length;
     },
     reapAt,

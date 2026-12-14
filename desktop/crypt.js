@@ -17,10 +17,9 @@
 // Gathering reaps them all at once; now and then a wraith answers too.
 //
 // Ranks open other workers: the snail and the frog gather more and grow
-// fewer ghosts, more slowly; the bee pollinates (a ghost at once); the moth
-// starts as a caterpillar, catches escaping ghosts, and gives spirit-lights
-// when reaped; the robin shortens the rest after a reaping; the will-o'-wisp
-// makes sprouts grow faster; the ladybug brings more spirit-lights.
+// fewer ghosts, more slowly; the bee pollinates (a ghost at once); the robin
+// shortens the rest after a reaping; the will-o'-wisp makes sprouts grow
+// faster; the ladybug brings more spirit-lights.
 
 import * as dragons from './dragon.js';
 
@@ -97,26 +96,22 @@ export const KINDS = [
   { id: 'digger', name: 'Moss sprite', blurb: 'Gathers souls while its sprout grows; reap it at full bloom for the most ghosts.', dig: 1, ghosts: true, ripest: 6, every: 1, price: 1, rank: 0, most: Infinity },
   { id: 'snail', name: 'Snail', blurb: 'Inches along with a garden on its shell. Gathers twice as much; its flower grows ghosts slowly, three at most.', dig: 2, ghosts: true, ripest: 3, every: 2, price: 2, rank: 1, most: Infinity },
   { id: 'frog', name: 'Frog', blurb: 'Sits on its lily pad. Gathers half as much again; its lotus grows a ghost every hour and a half, four at most.', dig: 1.5, ghosts: true, ripest: 4, every: 1.5, price: 1.5, rank: 1, most: Infinity },
-  { id: 'toad', name: 'Tomb toad', blurb: 'Hauls a glowing soul on the gravestone slab on its back. Gathers twice as much; the soul takes in a ghost every two hours, five at most.', dig: 2, ghosts: true, ripest: 5, every: 2, price: 2.5, rank: 2, most: 4 },
   { id: 'bee', name: 'Bee', blurb: 'Pollinates: buzzes to a worker and gives it a ghost on the spot (each worker once an hour).', dig: 0, ghosts: false, price: 2.5, rank: 2, most: 3 },
-  { id: 'moth', name: 'Moth', blurb: 'Starts as a caterpillar, spins a cocoon, and becomes a moth that catches two ghosts that would get away when a hunt runs out. Reaped, it gives two spirit-lights.', dig: 0, ghosts: false, lights: 2, price: 2, rank: 2, most: 3 },
   { id: 'robin', name: 'Robin', blurb: 'Hops about and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two.', dig: 0, ghosts: false, price: 3, rank: 3, most: 2 },
   { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 2.5, rank: 3, most: 3 },
   { id: 'wisp', name: "Will-o'-wisp", blurb: 'A drifting flame. Gathers nothing, but every sprout grows a quarter faster for each.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
   { id: 'ladybug', name: 'Ladybug', blurb: 'Brings luck: each one makes spirit-lights more likely in a hunt.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 }
 ];
-// Each moth saves this many ghosts a hunt.
-export const MOTH_CATCHES = 2;
-// A moth is a caterpillar this long, then a cocoon for the last half hour.
-export const METAMORPHOSIS_MS = 3 * 60 * 60000;
-export const COCOON_MS = 30 * 60000;
+// The furthest ahead a saved worker may be due to come back (older saves had moths, which turned in a few hours).
+const MAX_WAIT_MS = 3 * 60 * 60000;
 // A bee pollinates once in this long (shared among the bees), and a worker
 // is pollinated at most once an hour.
 export const POLLEN_MS = 20 * 60000;
 // Each ladybug adds this to the chance of a spirit-light.
 export const LADYBUG_LUCK = 0.05;
 // Workers from older saves, under their new names.
-const RENAMED = { lantern: 'wisp', ghoul: 'snail', toadstool: 'snail', bat: 'moth' };
+// (Moths and tomb toads, since gone, come back as moss sprites.)
+const RENAMED = { lantern: 'wisp', ghoul: 'snail', toadstool: 'snail', bat: 'digger', moth: 'digger', toad: 'digger' };
 const KIND_BY_ID = new Map(KINDS.map((k) => [k.id, k]));
 const kindOf = (c, i) => KIND_BY_ID.get((c.kinds && c.kinds[i]) || 'digger') || KINDS[0];
 const counted = (c, id) => (c.kinds || []).filter((k) => k === id).length;
@@ -309,9 +304,9 @@ export function clean(raw, now = Date.now()) {
   // (Ones raised together are a millisecond apart, so the last can be just ahead.)
   const savedKinds = Array.isArray(c.born) && Array.isArray(c.kinds) && c.kinds.length === c.born.length ? c.kinds : [];
   const pairs = Array.isArray(c.born)
-    ? c.born.map((t, i) => [t, savedKinds[i]]).filter(([t]) => Number.isFinite(t) && t <= now + METAMORPHOSIS_MS + MAX_SKELETONS) : [];
+    ? c.born.map((t, i) => [t, savedKinds[i]]).filter(([t]) => Number.isFinite(t) && t <= now + MAX_WAIT_MS + MAX_SKELETONS) : [];
   out.born = [];
-  for (const [t, kind] of pairs.slice(0, out.skeletons)) birth(out, Math.min(t, now + METAMORPHOSIS_MS + MAX_SKELETONS), KIND_BY_ID.has(RENAMED[kind] || kind) ? RENAMED[kind] || kind : 'digger');
+  for (const [t, kind] of pairs.slice(0, out.skeletons)) birth(out, Math.min(t, now + MAX_WAIT_MS + MAX_SKELETONS), KIND_BY_ID.has(RENAMED[kind] || kind) ? RENAMED[kind] || kind : 'digger');
   while (out.born.length < out.skeletons) birth(out, now);
   out.loose = Math.min(out.loose, MAX_LOOSE);
   if (out.robes.includes(c.robe)) out.robe = c.robe;
@@ -380,8 +375,7 @@ export function raise(c, count = 1, kind = 'digger', now = Date.now()) {
   while (raised < wanted && c.skeletons < MAX_SKELETONS && counted(c, k.id) < k.most && c.souls >= kindCost(c, k.id)) {
     c.souls -= kindCost(c, k.id);
     c.skeletons += 1;
-    // A moth starts as a caterpillar: it is "up" once it has turned.
-    if (c.born) birth(c, k.id === 'moth' ? now + METAMORPHOSIS_MS : now, k.id);
+    if (c.born) birth(c, now, k.id);
     raised += 1;
   }
   if (raised) return { ok: true, raised, kind: k.id };
@@ -467,14 +461,14 @@ export function reap(c, index = 0, now = Date.now()) {
   if (!(i >= 0 && i < c.skeletons)) return { ok: false, error: 'No such worker.' };
   const k = kindOf(c, i);
   if (!k.ghosts && !k.lights) return { ok: false, error: 'A ' + k.name.toLowerCase() + ' cannot be reaped.' };
-  if (!awake(c, i, now)) return { ok: false, error: k.id === 'moth' ? 'That one is still a cocoon.' : 'That one is still a seed.' };
-  // A moth gives spirit-lights, always; the others the ghosts they have grown.
+  if (!awake(c, i, now)) return { ok: false, error: 'That one is still a seed.' };
+  // A worker that gives spirit-lights gives them always; the others the ghosts they have grown.
   // (A keen scythe brings one more out of a sprout reaped by hand.)
   const ghosts = Math.min(MAX_LOOSE, k.lights || holds(c, i, now) + (k.ghosts ? artLevel(c, 'scythe') : 0));
   if (c.boosts) delete c.boosts[c.born[i]];
   c.born.splice(i, 1);
   c.kinds.splice(i, 1);
-  // It rests (a seed, or a cocoon), then comes back as what it was.
+  // It rests as a seed, then comes back as what it was.
   birth(c, now + restMs(c), k.id);
   c.loose = ghosts;
   return { ok: true, ghosts, lights: k.lights || 0, kind: k.id };
@@ -924,8 +918,6 @@ export function view(c, now = Date.now()) {
     })),
     loose: c.loose,
     dragon: dragons.viewDragon(c.dragon, now),
-    // Moths up and about (not cocoons): each saves ghosts at a hunt's end.
-    moths: (c.born || []).filter((t, i) => kindOf(c, i).id === 'moth' && awake(c, i, now)).length,
     score: c.score,
     rank: RANKS[c.rank].name,
     nextRank: c.rank + 1 < RANKS.length ? { name: RANKS[c.rank + 1].name, at: RANKS[c.rank + 1].at, reward: RANKS[c.rank + 1].reward } : null,

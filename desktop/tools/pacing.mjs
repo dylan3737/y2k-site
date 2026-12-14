@@ -125,10 +125,10 @@ function play(name, days, log) {
     }
   }
 
-  // A hunt: `ghosts` loose; catch some; moths save some of the rest.
+  // A hunt: `ghosts` loose; catch some; the dragon takes the rest it can.
   function hunt(ghosts) {
     const v = crypt.view(c, now);
-    const saved = Math.min(ghosts, v.moths * crypt.MOTH_CATCHES);
+    const saved = 0;
     // (A hatched dragon goes after every ghost still loose.)
     const breaths = c.dragon ? (c.dragon.stage >= 1 ? Infinity : 0) : 0;
     const caught = Math.min(ghosts, Math.round(ghosts * p.catch) + Math.min(breaths, Math.round(ghosts * (1 - p.catch))));
@@ -164,7 +164,7 @@ function play(name, days, log) {
     }
     for (let guard = 0; guard < 8; guard++) {
       const bones = crypt.view(c, now).bones;
-      const i = bones.findIndex((b) => !b.rest && ((b.most && b.ripe >= b.most) || (b.kind === 'moth')));
+      const i = bones.findIndex((b) => !b.rest && (b.most && b.ripe >= b.most));
       if (i < 0) break;
       const out = crypt.act(c, { reap: i }, now);
       if (!out.ok) break;

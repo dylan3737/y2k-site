@@ -1,6 +1,6 @@
-// Draws the pixel art of the Tomb toad and the Lantern child (assets/toad.png,
-// toad-orb.png, child.png, child-lantern.png), with no dependencies: shapes are
-// painted on a small canvas, outlined, and written out as PNGs.
+// Draws the pixel art of the Lantern child (assets/child.png and
+// child-lantern.png), with no dependencies: shapes are painted on a small
+// canvas, outlined, and written out as PNGs.
 //   node tools/worker-art.mjs            write the assets
 //   node tools/worker-art.mjs preview P  also write a magnified contact sheet to P
 import fs from 'node:fs';
@@ -64,59 +64,6 @@ const sheet = (frames) => {
   return cv;
 };
 
-// --- The Tomb toad: a squat toad of cracked stone, 28x22, facing right, with a tombstone on its back ---
-const TOAD = { skin: hex('#7d789c'), dark: hex('#4b4670'), light: hex('#a9a4cc'), belly: hex('#c9c3df'), stone: hex('#b4b2c6'), stoneDark: hex('#85839c'),
-  rune: hex('#7ee0d0'), runeDim: hex('#3f9a8e'), eye: hex('#fff0a8'), moss: hex('#6f9a78'), tooth: hex('#f4f0ff') };
-function toadFrame(i) {
-  const c = new Canvas(28, 22);
-  const swell = i === 1 || i === 3 ? 0.6 : 0;   // it breathes
-  const glow = i === 1 || i === 3;               // its runes pulse
-  const blink = i === 2;
-  // Feet.
-  c.rect(5, 19, 6, 2, TOAD.dark);
-  c.rect(16, 19, 6, 2, TOAD.dark);
-  // The body: a boulder, lighter on top, with a pale belly.
-  c.ellipse(11, 14.5, 9.4, 7 + swell, TOAD.skin);
-  c.ellipse(11, 11.6, 6.6, 2, TOAD.light);
-  c.ellipse(13, 18.6, 5.6, 2.4, TOAD.belly);
-  // The head: broad and flat, with brow ridges.
-  c.ellipse(20.2, 13.5, 5.4, 5.2, TOAD.skin);
-  c.ellipse(20.2, 10.6, 4, 1.5, TOAD.light);
-  c.rect(18, 8, 5, 1, TOAD.dark);
-  // The tombstone on its back: an arch, a cross cut into it, moss at its foot.
-  c.rect(5, 4, 9, 7, TOAD.stone);
-  c.ellipse(9.5, 4.5, 4.6, 3, TOAD.stone);
-  c.rect(5, 9, 9, 2, TOAD.stoneDark);
-  c.rect(9, 3, 1, 5, TOAD.stoneDark); c.rect(7, 5, 5, 1, TOAD.stoneDark);
-  c.set(5, 10, TOAD.moss); c.set(6, 10, TOAD.moss); c.set(13, 10, TOAD.moss); c.set(6, 9, TOAD.moss);
-  // A wide mouth and two small fangs.
-  c.rect(17, 16, 9, 1, TOAD.dark);
-  c.set(21, 17, TOAD.tooth); c.set(24, 17, TOAD.tooth);
-  // A big glowing eye with a slit pupil (shut on the blink frame).
-  if (blink) { c.rect(19, 11, 5, 1, TOAD.dark); } else { c.ellipse(21, 11, 2.4, 2.2, TOAD.eye); c.rect(21, 10, 1, 3, INK); }
-  c.set(25, 14, INK);
-  // Cracks across the stone, and runes that pulse.
-  for (const [x, y] of [[4, 13], [5, 14], [6, 15], [7, 15], [14, 12], [15, 13]]) c.set(x, y, TOAD.dark);
-  const rune = glow ? TOAD.rune : TOAD.runeDim;
-  for (const [x, y] of [[8, 13], [9, 14], [8, 15], [10, 16], [12, 15], [13, 17], [11, 18]]) c.set(x, y, rune);
-  c.outline();
-  return c;
-}
-
-// The soul the toad carries: six stages, 10x10, from a faint spark to a full, bright orb.
-function orbStage(n) {
-  const c = new Canvas(10, 10);
-  const glow = hex('#d8c6ff'), core = hex('#fff6ff'), edge = hex('#8f6fe0');
-  const r = 1.4 + n * 0.55;
-  c.ellipse(4.5, 5, r, r, edge);
-  c.ellipse(4.5, 5, Math.max(0.6, r - 1), Math.max(0.6, r - 1), glow);
-  c.ellipse(4, 4.5, Math.max(0.5, r - 2.2), Math.max(0.5, r - 2.2), core);
-  // Ghosts swirling inside: one more speck for each stage past the first.
-  const specks = [[4, 6], [6, 4], [3, 3], [6, 6], [5, 3], [3, 6]];
-  for (let k = 0; k < Math.min(n - 1, specks.length); k++) c.set(specks[k][0], specks[k][1], hex('#7a55d6'));
-  return c;
-}
-
 // --- The Lantern child: a small ghost with a paper lantern, 20x24 ------------------
 const KID = { body: hex('#e9e4ff'), shade: hex('#bdb2ec'), cheek: hex('#ffc3dd'), pole: hex('#8a6a4a') };
 function childFrame(i) {
@@ -156,8 +103,6 @@ function lanternStage(n) {
 }
 
 const files = {
-  'toad.png': sheet([0, 1, 2, 3].map(toadFrame)),
-  'toad-orb.png': sheet([1, 2, 3, 4, 5, 6].map((n) => { const o = orbStage(n); o.outline(hex('#5a3fa0')); return o; })),
   'child.png': sheet([0, 1, 2, 3].map(childFrame)),
   'child-lantern.png': sheet([1, 2, 3, 4, 5, 6].map(lanternStage))
 };

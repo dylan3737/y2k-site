@@ -128,17 +128,15 @@ Higher ranks open other workers, each its own creature (all pixel art, like him)
 | **Moss sprite** | | ×1 | Gathers 1.5 souls an hour; its sprout grows up to six ghosts, one an hour. |
 | **Snail** | Ghost catcher | ×2 | Inches along with a little garden on its shell. Gathers twice as much; the flower on its shell grows a ghost every two hours, three at most. |
 | **Frog** | Ghost catcher | ×1.5 | Sits on its lily pad, blinks, and hops now and then. Gathers half as much again; the lotus on its pad grows a ghost every hour and a half, four at most. |
-| **Tomb toad** | Soul warden | ×2.5 | A heavy, stone-violet toad with a small gravestone on its back, where a glowing **soul** sits and swells as it takes in ghosts. Gathers twice as much; a ghost every two hours, five at most. It sits most of the time and hops now and then. Four at most. |
 | **Bee** | Soul warden | ×2.5 | Buzzes from worker to worker and pollinates one now and then: it grows a ghost on the spot. Each worker once an hour; the bees, between them, once every 20 minutes. Three at most. |
-| **Moth** | Soul warden | ×2 | Starts as a **caterpillar** that inches about for a few hours, spins a cocoon at the top of the screen, and comes out a moth. The moth flutters about the top and rests against it; pick it up and put it anywhere. When a hunt runs out it catches two ghosts that would get away (at base points, no combo). Reap it (drop him so he touches it, or carry it down to him) for **two spirit-lights**; it rests as a cocoon meanwhile. Three at most. |
 | **Lantern child** | Shade hunter | ×2.5 | A small ghost who holds up a paper lantern on a stick; the lantern warms from grey to gold as it fills with light. Gathers half as much again; a ghost every hour and a quarter, six at most. Three at most. |
 | **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two. Two at most. |
 | **Will-o'-wisp** | Shade hunter | ×3 | A small floating flame that drifts over the sprites. Every sprout grows a quarter faster for each one. Three at most. |
 | **Ladybug** | Shade hunter | ×3 | Crawls along the bottom of the screen, and now and then flies up onto the **top edge of one of your open windows** (the part nothing covers) to crawl along it. It goes with the window when you drag it, and drops back down when the window is closed or covered. Each makes spirit-lights 5% more likely in a hunt, on top of the Ghost lure. Three at most. |
 
-The sprite, the snail, the frog, the tomb toad and the lantern child grow ghosts and can be reaped; so can a moth. The rest can't, and gather nothing: their help is their job.
+The sprite, the snail, the frog and the lantern child grow ghosts and can be reaped. The rest can't, and gather nothing: their help is their job.
 
-(Older saves carry over: skeletons became moss sprites, ghouls and toadstools snails, bats moths, lantern bearers wisps.)
+(Older saves carry over: skeletons became moss sprites, ghouls and toadstools snails, lantern bearers wisps; bats, and the moths and tomb toads that came later, moss sprites.)
 
 ### Reaping and the hunt
 
@@ -162,7 +160,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 | Wraith lord | 14,000 | 800 |
 | The Reaper's hand | 70,000 | 2,500 |
 
-**Summon is the Gathering**: he calls every moss sprite, snail, frog, tomb toad and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes (click a seed to sweep it off the screen; its worker still comes back in its time). So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
+**Summon is the Gathering**: he calls every moss sprite, snail, frog and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes (click a seed to sweep it off the screen; its worker still comes back in its time). So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
 
 ### The dragon
 
@@ -446,7 +444,7 @@ Needs: macOS, the repository this app was built from (the build records where it
 - Screen pictures go to the model at no more than 1568 pixels on the long edge.
 - With a local model, your words, screen pictures and clipboard go only to Ollama on your computer. With no mind, they go nowhere.
 - He can't read what is inside your files, move them, or click or type in other apps.
-- The garden's workers and moths take clicks: pick one up and put it down somewhere else.
+- The garden's workers take clicks: pick one up and put it down somewhere else.
 
 ### Other details
 
@@ -553,7 +551,7 @@ npm run dist:linux
 | `spotify.js` | Spotify control: the app's own scripting on macOS; media keys and the window title on Windows |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
 | `selfwork.js` | Working on himself: the Terminal script that runs a coding agent on a branch of its own |
-| `tools/worker-art.mjs` | Draws the tomb toad and the lantern child (their sheets, the soul and the lantern's stages) with no dependencies; `node tools/worker-art.mjs preview out.png` also writes a magnified sheet to look at |
+| `tools/worker-art.mjs` | Draws the lantern child (its sheet and the lantern's stages) with no dependencies; `node tools/worker-art.mjs preview out.png` also writes a magnified sheet to look at |
 | `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |
 | `tools/build-info.mjs` | Records the commit and repository a build comes from, for working on himself |
 | `dragon.js` | The dragon's rules: hatching, growing, training, bond, ascension and its perks |
@@ -563,7 +561,7 @@ npm run dist:linux
 | `preload.cjs` | The small API the page is allowed to use |
 | `renderer/app.js` | Movement, dragging and throwing, resting, sleeping and haunting, the ring, greetings, and which parts of the window take clicks |
 | `renderer/abilities.js` | Every ability, and the tool calls Speak makes |
-| `renderer/crypt.js` | The Garden's card, with its three tabs, and its workers, seeds, moths and wisps on screen |
+| `renderer/crypt.js` | The Garden's card, with its three tabs, and its workers, seeds, bees and wisps on screen |
 | `renderer/speak.js` | The Speak card, choosing a mind, its permission questions and copy buttons |
 | `renderer/effects.js` | The screen effects over a picture of the screen: Shatter, Glitch and Soul Rip on a canvas; Vortex, Burn and Melt as WebGL shaders |
 | `renderer/sound.js` | The bell, a sound for each screen effect, and Hum |

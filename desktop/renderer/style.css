@@ -283,16 +283,14 @@ body.is-capturing * { visibility: hidden !important; }
 /* The other ground workers, each its own pixel sheet at twice the size. */
 .digger.is-snail { --sheet-w: 224px; width: 56px; height: 40px; background-image: url('../assets/snail.png'); background-size: 224px 40px; }
 .digger.is-frog { --sheet-w: 224px; width: 56px; height: 44px; background-image: url('../assets/frog.png'); background-size: 224px 44px; }
-.digger.is-caterpillar { --sheet-w: 176px; width: 44px; height: 20px; background-image: url('../assets/caterpillar.png'); background-size: 176px 20px; }
-.digger.is-toad { --sheet-w: 224px; width: 56px; height: 44px; background-image: url('../assets/toad.png'); background-size: 224px 44px; }
 .digger.is-child { --sheet-w: 160px; width: 40px; height: 48px; background-image: url('../assets/child.png'); background-size: 160px 48px; }
 .digger.is-robin { --sheet-w: 160px; width: 40px; height: 40px; background-image: url('../assets/robin.png'); background-size: 160px 40px; }
 .digger.is-ladybug { --sheet-w: 48px; --frames: 2; width: 24px; height: 20px; background-image: url('../assets/ladybug.png'); background-size: 48px 20px; }
 /* Crawlers keep their legs going as they go; frogs and robins hop along. */
-.digger.is-snail.is-walking, .digger.is-caterpillar.is-walking, .digger.is-ladybug.is-walking, .digger.is-child.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
-.digger.is-frog.is-walking, .digger.is-toad.is-walking, .digger.is-robin.is-walking { animation: dig 1.2s steps(var(--frames)) infinite paused, hop 0.45s ease-out infinite; }
+.digger.is-snail.is-walking, .digger.is-ladybug.is-walking, .digger.is-child.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
+.digger.is-frog.is-walking, .digger.is-robin.is-walking { animation: dig 1.2s steps(var(--frames)) infinite paused, hop 0.45s ease-out infinite; }
 /* A frog sits and blinks; a robin pecks: their work runs slower. */
-.digger.is-frog, .digger.is-toad, .digger.is-robin { animation-duration: 2.4s; }
+.digger.is-frog, .digger.is-robin { animation-duration: 2.4s; }
 .digger:not(.is-digger) { filter: none; }
 
 /* The bloom on a snail's shell or a frog's lily pad: a bud that opens as it ripens (--stage 1-6). */
@@ -306,11 +304,10 @@ body.is-capturing * { visibility: hidden !important; }
 }
 .digger.is-snail .bloom { left: 26px; top: -10px; }
 .digger.is-frog .bloom { left: 38px; top: 26px; }
-/* The tomb toad's soul on its slab, and the lantern child's lantern: they swell and brighten as they ripen (--stage 1-6). */
-.digger .orb, .digger .lantern { position: absolute; image-rendering: pixelated; pointer-events: none; }
-.digger .orb { left: 9px; top: -16px; width: 20px; height: 20px; background: url('../assets/toad-orb.png') calc((var(--stage, 1) - 1) * -20px) 0 / 120px 20px no-repeat; }
+/* The lantern child's lantern: it warms and brightens as it ripens (--stage 1-6). */
+.digger .lantern { position: absolute; image-rendering: pixelated; pointer-events: none; }
 .digger .lantern { left: 22px; top: -18px; width: 20px; height: 24px; background: url('../assets/child-lantern.png') calc((var(--stage, 1) - 1) * -20px) 0 / 120px 24px no-repeat; }
-.digger.is-ripe .orb, .digger.is-ripe .lantern { filter: drop-shadow(0 0 4px rgba(255, 190, 225, 1)) drop-shadow(0 0 10px rgba(255, 160, 210, 0.7)); }
+.digger.is-ripe .lantern { filter: drop-shadow(0 0 4px rgba(255, 190, 225, 1)) drop-shadow(0 0 10px rgba(255, 160, 210, 0.7)); }
 .digger.is-ripe .bloom { filter: drop-shadow(0 0 4px rgba(255, 190, 225, 1)) drop-shadow(0 0 10px rgba(255, 160, 210, 0.7)); }
 
 /* A bee: 14x12 pixel frames at twice the size, its wings a blur. */
@@ -347,43 +344,6 @@ body.is-capturing * { visibility: hidden !important; }
 @keyframes settle-in { from { translate: 0 6px; opacity: 0; } }
 .seed.hit { cursor: pointer; }
 .seed.is-swept { pointer-events: none !important; animation: swept 0.4s ease-out forwards; }
-
-/* A moth: 28x20 pixel frames at twice the size; four of flight, one resting. */
-.moth {
-  position: fixed;
-  width: 56px;
-  height: 40px;
-  pointer-events: none;
-  background: url('../assets/moth.png') -224px 0 / 280px 40px no-repeat;
-  image-rendering: pixelated;
-  transition-property: left, top;
-  transition-timing-function: ease-in-out;
-  filter: drop-shadow(0 0 4px rgba(230, 210, 255, 0.6));
-  z-index: 6;
-}
-.moth.is-flying { animation: moth-flap 0.4s steps(4) infinite; }
-.moth.is-left { scale: -1 1; }
-.moth.is-swooping { transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
-@keyframes moth-flap { from { background-position: 0 0; } to { background-position: -224px 0; } }
-/* It can be picked up: it flutters faster in the hand. */
-.moth.hit { cursor: grab; }
-.moth.is-held { cursor: grabbing; transition-duration: 0s !important; animation-duration: 0.22s; }
-/* The one the dragged reaper would reap. */
-.moth.is-aimed { filter: brightness(1.3) drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px rgba(255, 170, 220, 0.95)); }
-
-/* A moth resting after a reaping: a cocoon hanging from the top of the screen. */
-.cocoon {
-  position: fixed;
-  top: 0;
-  width: 24px;
-  height: 40px;
-  pointer-events: none;
-  background: url('../assets/cocoon.png') 0 0 / 24px 40px no-repeat;
-  image-rendering: pixelated;
-  transform-origin: 50% 0;
-  animation: cocoon-sway 4s ease-in-out infinite;
-}
-@keyframes cocoon-sway { 0%, 100% { rotate: -4deg; } 50% { rotate: 4deg; } }
 
 /* A will-o'-wisp: 16x24 pixel frames at twice the size, drifting and glowing. */
 .wisp-worker {
@@ -530,7 +490,7 @@ body.is-capturing * { visibility: hidden !important; }
 @media (prefers-reduced-motion: reduce) {
   .digger, .digger.is-ripe, .digger.is-walking, .digger.is-hopping, .digger.is-rising, .digger.is-startled { animation: none !important; }
   .wisp, .snore { display: none; }
-  .moth.is-flying, .wisp-worker, .ghost.is-golden::before, .cocoon, .bee { animation: none; }
+  .wisp-worker, .ghost.is-golden::before, .bee { animation: none; }
   .note, .pollen { display: none; }
   .dragon, .dragon.is-egg, .drill-ring { animation: none; }
   .breath-ember, .breath-shard, .breath-smoke { display: none; }

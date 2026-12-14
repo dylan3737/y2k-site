@@ -545,11 +545,11 @@ try {
 
   // The other kinds, at a rank that opens them
   {
-    // A sprite, and a moth that has already turned; the rest raised from the card.
-    page = await open({ wander: false, muted: true, crypt: { souls: 5000, skeletons: 2, born: [Date.now() - 3600000, Date.now() - 4 * 3600000],
-      kinds: ['digger', 'moth'], rank: 4, score: 3000, total: 0, at: Date.now() } });
+    // A sprite; the rest raised from the card.
+    page = await open({ wander: false, muted: true, crypt: { souls: 5000, skeletons: 1, born: [Date.now() - 3600000],
+      kinds: ['digger'], rank: 4, score: 3000, total: 0, at: Date.now() } });
     await page.evaluate(() => window.__reaper.abilities.cast('crypt'));
-    for (const kind of ['snail', 'frog', 'toad', 'child', 'bee', 'robin', 'ladybug', 'wisp']) {
+    for (const kind of ['snail', 'frog', 'child', 'bee', 'robin', 'ladybug', 'wisp']) {
       await page.click('#card .chip[data-kind="' + kind + '"]');
       await page.waitForTimeout(150);
     }
@@ -557,12 +557,12 @@ try {
     const look = await page.evaluate(() => {
       const bg = (sel) => { const n = document.querySelector(sel); return n ? getComputedStyle(n).backgroundImage : ''; };
       return { sprite: bg('.field .digger.is-digger'), sprout: bg('.field .digger.is-digger .sprout'), snail: bg('.field .digger.is-snail'),
-        snailBloom: bg('.field .digger.is-snail .bloom'), frog: bg('.field .digger.is-frog'), frogBloom: bg('.field .digger.is-frog .bloom'), toad: bg('.field .digger.is-toad'), toadOrb: bg('.field .digger.is-toad .orb'),
+        snailBloom: bg('.field .digger.is-snail .bloom'), frog: bg('.field .digger.is-frog'), frogBloom: bg('.field .digger.is-frog .bloom'),
         child: bg('.field .digger.is-child'), lantern: bg('.field .digger.is-child .lantern'),
-        robin: bg('.field .digger.is-robin'), ladybug: bg('.field .digger.is-ladybug'), bee: bg('.field .bee'), moth: bg('.field .moth'), wisp: bg('.field .wisp-worker') };
+        robin: bg('.field .digger.is-robin'), ladybug: bg('.field .digger.is-ladybug'), bee: bg('.field .bee'), wisp: bg('.field .wisp-worker') };
     });
     check('each worker comes as its own creature', Object.entries({ sprite: 'sprite', sprout: 'sprout', snail: 'snail', snailBloom: 'bloom', frog: 'frog',
-      frogBloom: 'bloom', toad: 'toad', toadOrb: 'toad-orb', child: 'child', lantern: 'child-lantern', robin: 'robin', ladybug: 'ladybug', bee: 'bee', moth: 'moth', wisp: 'wisp' }).every(([k, file]) => new RegExp(file + '\\.png').test(look[k])),
+      frogBloom: 'bloom', child: 'child', lantern: 'child-lantern', robin: 'robin', ladybug: 'ladybug', bee: 'bee', wisp: 'wisp' }).every(([k, file]) => new RegExp(file + '\\.png').test(look[k])),
     JSON.stringify(look));
     // Ladybugs on windows: asks where the windows are only while one is showing; climbs onto the
     // top edge of one, goes with it when it moves, and drops when it is covered or gone.
@@ -593,16 +593,9 @@ try {
     await page.evaluate(() => window.__companion.emit('windows', []));
     await page.waitForTimeout(300);
     check('and when its window is gone', (await page.$eval('.field .digger.is-ladybug', (n) => n.style.bottom)) === '0px');
-    check('a flying moth shows one of its own frames', await page.evaluate(async () => {
-      const b = document.querySelector('.field .moth');
-      b.classList.add('is-flying');
-      const seen = new Set();
-      for (let i = 0; i < 12; i++) { seen.add(getComputedStyle(b).backgroundPositionX); await new Promise((r) => setTimeout(r, 37)); }
-      return [...seen].every((x) => ['0px', '-56px', '-112px', '-168px'].includes(x));
-    }));
     check('the snail works across its own whole sheet', (await page.$eval('.field .digger.is-snail', (n) => getComputedStyle(n).getPropertyValue('--sheet-w').trim())) === '224px');
-    // One sprite, a snail and a toad at twice, a frog and a lantern child at half as much again; the rest gather nothing.
-    check('snails, frogs, toads and lantern children gather more; the helpers nothing', (await page.evaluate(() => window.__reaper.crypt.get().perHour)) === 12,
+    // One sprite, a snail at twice, a frog and a lantern child at half as much again; the rest gather nothing.
+    check('snails, frogs and lantern children gather more; the helpers nothing', (await page.evaluate(() => window.__reaper.crypt.get().perHour)) === 9,
       String(await page.evaluate(() => window.__reaper.crypt.get().perHour)));
     const g = await page.locator('.field .digger.is-snail').boundingBox();
     check('a snail can be aimed at for reaping', (await page.evaluate((p) => {
@@ -619,42 +612,6 @@ try {
     const rb = await page.locator('.field .digger.is-robin').boundingBox();
     check('a robin cannot', (await page.evaluate((p) => window.__reaper.crypt.diggerAt(p), { x: rb.x + rb.width / 2, y: rb.y + 10 })) === -1);
 
-    // A moth can be picked up and put somewhere else.
-    await page.evaluate(() => { const m = document.querySelector('.field .moth'); m.style.transitionDuration = '0s'; m.style.left = '600px'; m.style.top = '200px'; });
-    await page.waitForTimeout(50);
-    const mb = await page.locator('.field .moth').boundingBox();
-    await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
-    await page.mouse.down();
-    for (let i = 1; i <= 6; i++) { await page.mouse.move(mb.x + mb.width / 2 - i * 40, mb.y + mb.height / 2 + i * 30); await page.waitForTimeout(20); }
-    const held = await page.locator('.field .moth').boundingBox();
-    check('a moth can be picked up and carried', !!(await page.$('.field .moth.is-held')) && held.x < mb.x - 150 && held.y > mb.y + 120, JSON.stringify([mb, held]));
-    await page.mouse.up();
-    await page.waitForTimeout(100);
-    check('let go, it flies on', !(await page.$('.field .moth.is-held')) && !!(await page.$('.field .moth.is-flying')));
-
-    // In a hunt, a moth takes ghosts that would get away (one that is about, not a cocoon).
-    const skeletonAt = await page.evaluate(() => window.__reaper.crypt.get().bones.findIndex((b) => b.kind === 'digger'));
-    const caughtBefore = await page.evaluate(() => window.__companion.read().crypt.deeds.caught);
-    await page.evaluate((i) => window.__reaper.abilities.reapAt(i), skeletonAt);
-    // Until the hunt has run out (and the moth has been).
-    await page.waitForTimeout(1000);
-    for (let i = 0; i < 40 && (await page.evaluate(() => window.__reaper.abilities.hunting)); i++) await page.waitForTimeout(500);
-    await page.waitForTimeout(600);
-    const batted = await page.evaluate(() => window.__reaper.crypt.get());
-    // Nobody clicks: every ghost would get away, but the moth takes two (10 points each, no combo).
-    // (Counted as ghosts, not points: a ladybug makes a spirit-light, worth three, likelier.)
-    const caughtAfter = await page.evaluate(() => window.__companion.read().crypt.deeds.caught);
-    check('when the hunt runs out, the moth catches two ghosts getting away', caughtAfter - caughtBefore === 2 && !(await page.$('.ghost:not(.is-caught)')), JSON.stringify({ score: batted.score, bubble: await page.textContent('#bubble') }));
-    // Dropped on a moth, he reaps it: two spirit-lights, and a cocoon at the top.
-    await page.evaluate(() => { const m = document.querySelector('.field .moth'); m.style.transitionDuration = '0s'; m.style.left = '300px'; m.style.top = '6px'; });
-    await page.waitForTimeout(50);
-    const mothAt = await page.evaluate(() => window.__reaper.crypt.diggerAt({ x: -999, y: -999 }, { left: 290, top: 0, right: 382, bottom: 114 }));
-    check('his figure touching a moth aims at it', mothAt >= 0 && (await page.evaluate((i) => window.__reaper.crypt.get().bones[i].kind, mothAt)) === 'moth');
-    await page.evaluate((i) => window.__reaper.abilities.reapAt(i), mothAt);
-    await page.waitForTimeout(400);
-    check('a reaped moth gives two spirit-lights', (await page.$$('.ghost.is-golden:not(.is-caught)')).length === 2 && (await page.$$('.ghost:not(.is-caught)')).length === 2,
-      String((await page.$$('.ghost')).length));
-    check('and rests as a cocoon at the top', (await page.$$('.field .cocoon')).length === 1 && !(await page.$('.field .moth')));
     await castFromRing(page, 'slash');
     await page.waitForTimeout(1800);
   }
@@ -842,7 +799,7 @@ try {
   await page.evaluate(() => {
     const saved = window.__companion.read();
     const t = Date.now() - 3600000;
-    const kinds = ['wisp', 'moth', 'digger', 'digger', 'snail', 'digger', 'robin', 'bee', 'frog', 'frog'];
+    const kinds = ['wisp', 'ladybug', 'digger', 'digger', 'snail', 'digger', 'robin', 'bee', 'frog', 'frog'];
     Object.assign(saved.crypt, { skeletons: 10, born: kinds.map((_, i) => t + i), kinds, rank: 3 });
     localStorage.setItem('reaper-companion', JSON.stringify(saved));
   });
@@ -1237,11 +1194,11 @@ try {
   check('a hunter dragon flies at ghosts, breathes on them and catches them', (await page.evaluate(() => window.__breathed)) >= 1 && (await page.evaluate(() => window.__beams)) >= 1,
     String(await page.evaluate(() => window.__breathed)));
 
-  // A moth starts as a caterpillar on the ground, then hangs as a cocoon.
-  page = await open({ wander: false, muted: true, crypt: { souls: 0, skeletons: 2, born: [Date.now() + 2 * 3600000, Date.now() + 10 * 60000],
-    kinds: ['moth', 'moth'], rank: 2, total: 0, at: Date.now() } });
-  check('a young moth is a caterpillar on the ground, an older one a cocoon', (await page.$$('.field .digger.is-caterpillar')).length === 1 &&
-    (await page.$$('.field .cocoon')).length === 1 && !(await page.$('.field .moth')));
+  // Moths and tomb toads, since gone, come back as moss sprites from an older save.
+  page = await open({ wander: false, muted: true, crypt: { souls: 0, skeletons: 2, born: [Date.now() - 3600000, Date.now() - 3600000 + 1],
+    kinds: ['moth', 'toad'], rank: 2, total: 0, at: Date.now() } });
+  check('a moth and a tomb toad from an older save are moss sprites now', (await page.$$('.field .digger.is-digger')).length === 2 &&
+    !(await page.$('.field .moth')) && (await page.evaluate(() => window.__reaper.crypt.get().bones.every((b) => b.kind === 'digger'))));
 
   // Away and back
   page = await open({ wander: false, soul: 50 });
