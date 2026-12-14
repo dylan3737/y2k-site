@@ -212,6 +212,8 @@ export function createCrypt(ctx) {
       d.node.classList.add('is-startled');
       return;
     }
+    // A ladybug let go at the top edge of a window settles on it.
+    if (d.kind === 'ladybug' && !still && settleOnWindow(d)) return;
     // Down it falls, lands with a bump, and digs where it landed.
     d.node.style.bottom = '0px';
     setTimeout(() => {
@@ -291,6 +293,29 @@ export function createCrypt(ctx) {
     face(d, to < d.x);
     setMode(d, 'walk', seconds * 1000);
     perchTo(d, to, edge.y, seconds);
+    return true;
+  }
+  // A ladybug put down near the top edge of a window (its feet within reach of
+  // the stretch nothing covers) stays on it, as if it had flown there.
+  const SETTLE_REACH = 40;
+  function settleOnWindow(d) {
+    const r = d.node.getBoundingClientRect();
+    const mid = r.left + r.width / 2;
+    let best = null;
+    for (const e of edges(windowsNow)) {
+      const off = Math.abs(r.bottom - e.y);
+      if (off > SETTLE_REACH || mid < e.x0 - WIDTH / 2 || mid > e.x1 + WIDTH / 2) continue;
+      if (!best || off < best.off) best = { e, off };
+    }
+    if (!best) return false;
+    const { e } = best;
+    const win = windowsNow.find((w) => w.id === e.id);
+    d.perch = { id: e.id, wx: win ? win.x : 0 };
+    d.to = null;
+    d.node.classList.remove('is-held');
+    perchTo(d, Math.max(e.x0, Math.min(e.x1 - WIDTH, mid - WIDTH / 2)), e.y, 0.25);
+    setMode(d, 'look', 1800);
+    wantWindows();
     return true;
   }
   // The windows moved, closed or were covered: those on them go with them
