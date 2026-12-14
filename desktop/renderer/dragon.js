@@ -3,6 +3,7 @@
 // are in ../dragon.js and live in the garden's state; this draws what the
 // garden is told, and asks it to act.
 import { el, chip } from './dom.js';
+import { edges } from './perch.js';
 
 // On-screen size of each stage (its pixel art at twice the size).
 // (Frames of 40x38, 46x46, 64x56 and 78x66 art pixels, from hatchling to elder.)
@@ -57,6 +58,7 @@ export function createDragon(ctx) {
     const before = now;
     now = view || null;
     draw();
+    wantWindows();
     watchTrip();
     welcome();
     if (card.isOpen(owner)) paint();
@@ -92,6 +94,8 @@ export function createDragon(ctx) {
     node.style.transitionDuration = seconds.toFixed(2) + 's';
     node.style.left = Math.round(x) + 'px';
     node.style.top = Math.round(y) + 'px';
+    node.classList.toggle('is-peeking', mode === 'peek' && peekReady);
+    if (mode !== 'peek') node.classList.remove('is-ducking');
     syncGlint(seconds);
   }
 
@@ -177,6 +181,7 @@ export function createDragon(ctx) {
         syncGlint(0.3);
         showOff();
       }
+      if (mode === 'peek' && peekReady) duck();
       return petted(e);
     }
     node.classList.remove('is-held');
@@ -396,18 +401,61 @@ export function createDragon(ctx) {
     node.style.left = (fromLeft ? -40 : innerWidth + 10) + 'px';
     node.style.top = Math.round(rand(20, innerHeight * 0.3)) + 'px';
     field.appendChild(node);
-    const c = { node, id: target.id, done: false, sent: false };
+    const goal = { left: Math.round(target.box.left + target.box.width / 2 - 18), top: Math.round(target.box.top - 22) };
+    const c = { node, id: target.id, done: false, sent: false, goal, perch: null };
     crowNow = c;
     node.addEventListener('pointerdown', (e) => { e.stopPropagation(); guard(); });
-    requestAnimationFrame(() => {
-      node.style.transition = 'left ' + FLIGHT_MS + 'ms ease-in, top ' + FLIGHT_MS + 'ms ease-in';
-      node.style.left = Math.round(target.box.left + target.box.width / 2 - 18) + 'px';
-      node.style.top = Math.round(target.box.top - 22) + 'px';
-    });
-    c.arrive = setTimeout(() => landed(c), FLIGHT_MS);
-    if (Math.random() < (now.hoard.watch || 0)) setTimeout(() => guard(), rand(1200, 2600));
+    // Patrol: now and then it stops first on the top edge of a window, to look about.
+    const stop = !still && Math.random() < 0.5 ? crowPerchSpot() : null;
+    let delay = rand(1200, 2600);
+    if (stop) {
+      c.perch = { id: stop.id, wx: stop.wx, x: stop.x, y: stop.y };
+      requestAnimationFrame(() => crowFly(c, CROW_LEG_MS, stop.x, stop.y - 28));
+      c.hold = setTimeout(() => crowTakeOff(c), CROW_LEG_MS + CROW_HOLD_MS);
+      delay = CROW_LEG_MS + rand(600, 1800);
+    } else {
+      requestAnimationFrame(() => crowFly(c, FLIGHT_MS, goal.left, goal.top));
+      c.arrive = setTimeout(() => landed(c), FLIGHT_MS);
+    }
+    if (Math.random() < (now.hoard.watch || 0)) setTimeout(() => guard(), delay);
     return true;
   }
+  const CROW_LEG_MS = 4500;
+  const CROW_HOLD_MS = 3500;
+  function crowFly(c, ms, left, top) {
+    c.node.style.transition = 'left ' + ms + 'ms ease-in-out, top ' + ms + 'ms ease-in-out';
+    c.node.style.left = Math.round(left) + 'px';
+    c.node.style.top = Math.round(top) + 'px';
+  }
+  // A stretch of a window's top edge to sit on, or null.
+  function crowPerchSpot() {
+    const list = ctx.windows.list();
+    const open = edges(list).filter((e) => e.x1 - e.x0 >= 70);
+    if (!open.length) return null;
+    const e = open[Math.floor(Math.random() * open.length)];
+    const win = list.find((o) => o.id === e.id);
+    return { id: e.id, wx: win ? win.x : 0, x: rand(e.x0, e.x1 - 36), y: e.y };
+  }
+  // Done looking about: on to the sprout.
+  function crowTakeOff(c) {
+    if (c.done || !c.perch) return;
+    clearTimeout(c.hold);
+    c.perch = null;
+    crowFly(c, FLIGHT_MS - CROW_LEG_MS + 1500, c.goal.left, c.goal.top);
+    c.arrive = setTimeout(() => landed(c), FLIGHT_MS - CROW_LEG_MS + 1500);
+  }
+  // The window it sits on is dragged about: it goes along, or leaves if it is gone.
+  ctx.windows.onChange((list) => {
+    const c = crowNow;
+    if (!c || !c.perch || c.done) return;
+    const win = list.find((o) => o.id === c.perch.id);
+    const edge = edges(list).find((e) => e.id === c.perch.id);
+    if (!win || !edge) return crowTakeOff(c);
+    c.perch.x = Math.max(edge.x0, Math.min(edge.x1 - 36, c.perch.x + (win.x - c.perch.wx)));
+    c.perch.wx = win.x;
+    c.perch.y = edge.y;
+    crowFly(c, 300, c.perch.x, edge.y - 28);
+  });
   // It got there first: it pecks, takes a ghost and is gone.
   async function landed(c) {
     if (c.done) return;
@@ -447,6 +495,7 @@ export function createDragon(ctx) {
     if (c.done) return;
     c.done = true;
     clearTimeout(c.arrive);
+    clearTimeout(c.hold);
     const r = c.node.getBoundingClientRect();
     ctx.puff(r.left + r.width / 2, r.top + r.height / 2);
     c.node.remove();
@@ -488,6 +537,7 @@ export function createDragon(ctx) {
       place(2);
       return;
     }
+    if (mode === 'follow' && t >= until && roll >= 0.25 && roll < 0.33 && peekAtWindow(t)) return;
     if (mode === 'follow' && t >= until && roll < 0.25) {
       mode = roll < 0.15 ? 'nap' : 'perch';
       until = t + rand(20000, 50000);
@@ -498,7 +548,10 @@ export function createDragon(ctx) {
       return;
     }
     if (mode !== 'follow') {
+      const wasPeek = mode === 'peek';
+      if (wasPeek) { peek = null; peekReady = false; }
       mode = 'follow';
+      if (wasPeek) wantWindows();
       until = t + rand(15000, 40000);
       node.classList.remove('is-napping');
     }
@@ -515,6 +568,59 @@ export function createDragon(ctx) {
     }
   }
   setInterval(wander, 900);
+
+  // --- Peek-a-boo --------------------------------------------------------------------
+  // Now and then it flies to the top edge of one of your windows and peeks over
+  // it, only its head showing. Click it and it ducks out of sight, then pops up
+  // again. It goes with the window as it is dragged about.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let peekReady = false;
+  let peek = null; // { id, wx, off }
+  function wantWindows() {
+    const on = !!now && now.stage !== 'egg' && !still;
+    ctx.windows.want('dragon', on, on && mode === 'peek');
+  }
+  function peekAtWindow(t) {
+    if (still || !now || now.stage === 'egg') return false;
+    const [w, h] = SIZE[now.stage];
+    const open = edges(ctx.windows.list()).filter((e) => e.x1 - e.x0 >= w + 20);
+    if (!open.length) return false;
+    const e = open[Math.floor(Math.random() * open.length)];
+    const win = ctx.windows.list().find((o) => o.id === e.id);
+    mode = 'peek';
+    peekReady = false;
+    until = t + rand(9000, 15000);
+    peek = { id: e.id, wx: win ? win.x : 0 };
+    x = rand(e.x0, e.x1 - w);
+    y = e.y - h * 0.55;
+    node.classList.remove('is-napping');
+    node.classList.toggle('is-right', x > innerWidth / 2);
+    place(1.8);
+    wantWindows();
+    setTimeout(() => { if (mode === 'peek' && peek) { peekReady = true; node.classList.add('is-peeking'); } }, 1900);
+    return true;
+  }
+  function duck() {
+    node.classList.add('is-ducking');
+    sound.chime();
+    setTimeout(() => {
+      if (mode !== 'peek') return;
+      node.classList.remove('is-ducking');
+      say('Boo!', 1500);
+      until = Math.min(until, performance.now() + 3500);
+    }, 1500);
+  }
+  ctx.windows.onChange((list) => {
+    if (mode !== 'peek' || !peek || !now) return;
+    const win = list.find((o) => o.id === peek.id);
+    const edge = edges(list).find((e) => e.id === peek.id);
+    if (!win || !edge) { until = 0; return; }
+    const [w, h] = SIZE[now.stage];
+    x = Math.max(edge.x0, Math.min(edge.x1 - w, x + (win.x - peek.wx)));
+    peek.wx = win.x;
+    y = edge.y - h * 0.55;
+    place(0.3);
+  });
 
   // --- In a hunt -------------------------------------------------------------------
   // A hunter breathes on a ghost: a burst of its element from its mouth to it.
@@ -1071,6 +1177,12 @@ export function createDragon(ctx) {
       return true;
     },
     spawnCrow,
+    // Peek over the top of a window at once (tests; it does so by itself now and then).
+    peekNow() {
+      if (!now || !node || ['drill', 'held', 'treasure'].includes(mode)) return false;
+      mode = 'follow';
+      return peekAtWindow(performance.now());
+    },
     aimBurst,
     fireBurst,
     callWraith,
@@ -1081,6 +1193,27 @@ export function createDragon(ctx) {
     // How many ghosts a hunter breathes on in a hunt; the Lore perk's level.
     breaths: () => (now ? now.breaths : 0),
     lore: () => (now ? (now.perks.find((p) => p.id === 'tricks') || { level: 0 }).level : 0),
+    // A ladybug on its back tickles: a sneeze of its element, sparks from its nose.
+    sneeze() {
+      if (!node || !now) return;
+      const r = node.getBoundingClientRect();
+      const fx = node.classList.contains('is-right') ? r.right - 10 : r.left + 10;
+      const fy = r.top + r.height * 0.3;
+      const dir = node.classList.contains('is-right') ? 1 : -1;
+      for (let i = 0; i < 9; i++) {
+        const spark = el('div', 'dragon-spark is-' + now.element);
+        spark.style.left = Math.round(fx) + 'px';
+        spark.style.top = Math.round(fy) + 'px';
+        spark.style.setProperty('--dx', Math.round(dir * rand(20, 70)) + 'px');
+        spark.style.setProperty('--dy', Math.round(rand(-30, 20)) + 'px');
+        field.appendChild(spark);
+        setTimeout(() => spark.remove(), 1100);
+      }
+      node.classList.remove('is-startled');
+      say('Achoo!', 1500);
+    },
+    // It can carry a ladybug: hatched, at home and not in the hand.
+    rideable: () => !!now && !!node && now.stage !== 'egg' && !now.trip && mode !== 'held',
     // Where it is, for a breath or a dive to start from.
     box: () => (node ? node.getBoundingClientRect() : null)
   };

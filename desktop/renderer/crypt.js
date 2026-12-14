@@ -192,6 +192,7 @@ export function createCrypt(ctx) {
     if (d.mode !== 'held') {
       setMode(d, 'held', Infinity);
       d.perch = null;
+      d.rider = null;
       d.node.classList.add('is-held');
       d.node.classList.remove('is-faded');
       d.to = null;
@@ -243,7 +244,7 @@ export function createCrypt(ctx) {
       askedWindows = want;
       askedFast = fast;
       if (!want) windowsNow = [];
-      if (companion.windowsWanted) companion.windowsWanted(want, fast);
+      ctx.windows.want('ladybugs', want, fast);
     }
   }
   setInterval(wantWindows, 4000);
@@ -318,9 +319,44 @@ export function createCrypt(ctx) {
     wantWindows();
     return true;
   }
+  // --- A ladybug on the dragon -------------------------------------------------
+  // Now and then one climbs up and sits on the dragon's back, going where it
+  // goes. After a while it tickles, and the dragon sneezes it off.
+  function rideSync(d, seconds) {
+    const box = ctx.dragon && ctx.dragon.rideable() ? ctx.dragon.box() : null;
+    if (!box) return false;
+    perchTo(d, box.left + box.width * d.rider.at - WIDTH / 2, box.top + box.height * 0.22, seconds);
+    return true;
+  }
+  function mount(d) {
+    if (still || !ctx.dragon.rideable() || diggers.some((o) => o.rider)) return false;
+    const box = ctx.dragon.box();
+    d.rider = { at: rand(0.35, 0.65), until: performance.now() + rand(7000, 14000) };
+    d.to = null;
+    setMode(d, 'look', 600000);
+    rideSync(d, Math.max(1.5, Math.hypot(box.left - d.x, innerHeight - box.top) / 160));
+    return true;
+  }
+  function dismount(d, sneezed) {
+    d.rider = null;
+    leavePerch(d);
+    if (!sneezed) return;
+    d.node.classList.remove('is-startled');
+    void d.node.offsetWidth;
+    d.node.classList.add('is-startled');
+  }
+  setInterval(() => {
+    for (const d of diggers) {
+      if (!d.rider) continue;
+      if (d.mode === 'held') { d.rider = null; continue; }
+      if (!rideSync(d, 0.45)) { dismount(d, false); continue; }
+      if (performance.now() >= d.rider.until) { ctx.dragon.sneeze(); dismount(d, true); }
+    }
+  }, 400);
+
   // The windows moved, closed or were covered: those on them go with them
   // (the ladybug keeps its place on the window as it is dragged), or drop.
-  companion.onWindows && companion.onWindows((list) => {
+  ctx.windows.onChange((list) => {
     windowsNow = Array.isArray(list) ? list : [];
     for (const d of diggers) {
       if (!d.perch || d.mode === 'held') continue;
@@ -347,6 +383,7 @@ export function createCrypt(ctx) {
     const was = d.mode;
     if (d.kind === 'ladybug' && !still) {
       if (d.perch) return perchNext(d);
+      if (ctx.dragon && Math.random() < 0.08 && mount(d)) return;
       if (windowsNow.length && Math.random() < 0.4 && climb(d)) return;
     }
 
@@ -808,6 +845,7 @@ export function createCrypt(ctx) {
 
   return {
     // For the page tests: a ladybug at once climbs onto a window, instead of when it next decides.
+    rideNow() { const d = diggers.find((x) => x.kind === 'ladybug' && x.mode !== 'held'); if (!d || d.perch || d.rider) return false; return mount(d); },
     perchNow() { const d = diggers.find((x) => x.kind === 'ladybug' && x.mode !== 'held'); return !!d && !d.perch && climb(d); },
     open(which) {
       if (which) tab = which;

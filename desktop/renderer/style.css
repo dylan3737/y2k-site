@@ -1215,3 +1215,7 @@ body[data-blade="wraithbane"] .scythe-swing { filter: brightness(0.5) contrast(1
 .arts-blade.is-gilded .arts-robe-swatch { background: #e6b84a; }
 .arts-blade.is-wraithbane .arts-robe-swatch { background: #1a0f24; box-shadow: 0 0 6px rgba(120, 255, 160, 0.9); }
 .arts-shrines { margin-top: 8px; }
+
+/* Peek-a-boo: over the top edge of a window, only its head shows; clicked, it ducks out of sight. */
+.dragon.is-peeking { clip-path: inset(0 0 45% 0); }
+.dragon.is-peeking.is-ducking { clip-path: inset(0 0 100% 0); }

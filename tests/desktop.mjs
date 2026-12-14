@@ -677,6 +677,36 @@ try {
   check('warm enough, it hatches', (await page.evaluate(() => window.__reaper.dragon.get().stage)) === 'hatchling' && !!(await page.$('.field .dragon.is-hatchling')),
     await page.evaluate(() => JSON.stringify(window.__reaper.dragon.get())));
   check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.png/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
+  // Peek-a-boo, a ladybug on its back, and crows that stop on a window: all need the windows.
+  await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 200, y: 300, w: 700, h: 400 }]));
+  await page.evaluate(() => window.__reaper.dragon.setFinding(false));
+  await page.waitForTimeout(100);
+  check('it peeks over the top edge of a window', await page.evaluate(() => window.__reaper.dragon.peekNow()));
+  await page.waitForTimeout(2300);
+  const peeked = await page.$eval('.field .dragon', (n) => ({ top: parseFloat(n.style.top), h: parseFloat(n.style.height), clipped: n.classList.contains('is-peeking') }));
+  check('only its head shows above that edge', peeked.clipped && peeked.top < 300 && peeked.top + peeked.h > 300, JSON.stringify(peeked));
+  check('the windows are watched closely while it peeks', await page.evaluate(() => window.__companion.windowsFast === true));
+  await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 260, y: 340, w: 700, h: 400 }]));
+  await page.waitForTimeout(400);
+  const moved = await page.$eval('.field .dragon', (n) => parseFloat(n.style.top));
+  check('it goes with the window when that is dragged', Math.abs(moved - (peeked.top + 40)) <= 2, String(moved));
+  await page.evaluate(() => { const n = document.querySelector('.field .dragon'); n.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 3, clientX: 400, clientY: 330, bubbles: true })); n.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 3, clientX: 400, clientY: 330, bubbles: true })); });
+  await page.waitForTimeout(150);
+  check('clicked, it ducks out of sight', await page.$eval('.field .dragon', (n) => n.classList.contains('is-ducking')));
+  await page.evaluate(() => window.__companion.emit('windows', []));
+  await page.waitForTimeout(1200);
+  check('and when the window is gone it comes down again', await page.$eval('.field .dragon', (n) => !n.classList.contains('is-peeking') && !n.classList.contains('is-ducking')));
+  await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 200, y: 300, w: 700, h: 400 }]));
+  if (await page.$('.field .digger.is-ladybug')) {
+    check('a ladybug climbs onto the dragon\'s back', await page.evaluate(() => window.__reaper.crypt.rideNow()));
+    await page.waitForTimeout(2200);
+    const rider = await page.evaluate(() => {
+      const l = document.querySelector('.field .digger.is-ladybug').getBoundingClientRect();
+      const d = document.querySelector('.field .dragon').getBoundingClientRect();
+      return { l: l.left + l.width / 2, bottom: l.bottom, dl: d.left, dr: d.right, dt: d.top, db: d.bottom };
+    });
+    check('it sits on the dragon', rider.l >= rider.dl && rider.l <= rider.dr && rider.bottom >= rider.dt && rider.bottom <= rider.db, JSON.stringify(rider));
+  }
   await page.evaluate(() => window.__reaper.dragon.open());
   await page.waitForTimeout(150);
   check('the card shows how hungry it is', /Hunger/.test(await page.textContent('#card')));

@@ -235,9 +235,34 @@ const cardApi = {
   refit: () => place()
 };
 
+// --- Where the windows are ---------------------------------------------------------------
+// One look at the windows, shared: the ladybugs, the crows and the dragon each say
+// whether they want it (and whether it should be quick), main looks while any does.
+const windowsFeed = (() => {
+  let list = [];
+  const subs = [];
+  const wants = new Map();
+  let asked = null;
+  const tell = () => subs.forEach((fn) => fn(list));
+  if (companion.onWindows) companion.onWindows((l) => { list = Array.isArray(l) ? l : []; tell(); });
+  return {
+    list: () => list,
+    onChange: (fn) => { subs.push(fn); },
+    want(who, on, fast) {
+      if (on) wants.set(who, fast === true); else wants.delete(who);
+      const any = wants.size > 0;
+      const quick = any && [...wants.values()].some(Boolean);
+      if (any === asked?.any && quick === asked?.quick) return;
+      asked = { any, quick };
+      if (!any && list.length) { list = []; tell(); }
+      if (companion.windowsWanted) companion.windowsWanted(any, quick);
+    }
+  };
+})();
+
 // --- Abilities and the ring -------------------------------------------------------------
 const ctx = {
-  say, soul, pop, center, cursor, field, card: cardApi, sound, companion, puff, swing,
+  say, soul, pop, center, cursor, field, card: cardApi, sound, companion, puff, swing, windows: windowsFeed,
   reducedMotion, minutesText,
   getMode: () => mode,
   vanish() {
