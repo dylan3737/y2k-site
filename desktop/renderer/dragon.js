@@ -1214,8 +1214,8 @@ export function createDragon(ctx) {
       until = performance.now() + 3000;
       return true;
     },
-    // How many ghosts it goes after in a hunt: a hunter's breaths, and one for any other that has hatched.
-    huntCatches: () => (now ? now.breaths || (now.stage !== 'egg' && !now.trip ? 1 : 0) : 0),
+    // How many ghosts it goes after in a hunt: every one still loose, once it has hatched.
+    huntCatches: () => (now && now.stage !== 'egg' && !now.trip ? Infinity : 0),
     // A ladybug on its back tickles: a sneeze of its element, sparks from its nose.
     sneeze() {
       if (!node || !now) return;
