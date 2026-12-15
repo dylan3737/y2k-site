@@ -33,34 +33,37 @@ export function createDragon(ctx) {
     return out;
   }
 
-  // An expedition ends by itself: when it is time (or already past, on a new
-  // start), ask the garden, which brings it home and banks what it found.
+  // A job (flight school, a forging) ends by itself: when it is time (or already
+  // past, on a new start), ask the garden, which finishes it.
   let homeTimer = 0;
   let homing = false;
-  function watchTrip() {
+  function watchJob() {
     clearTimeout(homeTimer);
-    if (!now || !now.trip) return;
-    const wait = now.trip.until - Date.now();
+    if (!now || !now.job) return;
+    const wait = now.job.until - Date.now();
     if (wait <= 0) {
       if (!homing) { homing = true; act({}).finally(() => { homing = false; }); }
       return;
     }
-    homeTimer = setTimeout(watchTrip, Math.min(wait + 500, 2 ** 31 - 1));
+    homeTimer = setTimeout(watchJob, Math.min(wait + 500, 2 ** 31 - 1));
   }
   function welcome() {
     const r = now && now.report;
     if (!r) return;
     sound.bell();
-    say('It is back from its ' + r.name.toLowerCase() + '.\n' + r.tale + '\n+' + r.souls + ' souls' + (r.relic ? ', and a ' + r.relic.toLowerCase() : '') + '.', 7000);
-    act({ trip: { seen: true } });
+    say(r.kind === 'forge'
+      ? 'The ' + r.name.toLowerCase() + ' is done: level ' + r.level + '.\n' + r.tale
+      : 'Flight school is over.\n' + r.tale + '\n+' + r.grew + ' growth, +' + r.bond + ' bond.', 7000);
+    act({ job: { seen: true } });
   }
   function update(view) {
     const before = now;
     now = view || null;
     draw();
     wantWindows();
-    watchTrip();
+    watchJob();
     welcome();
+    syncWork();
     if (card.isOpen(owner)) paint();
     if (!before || !now) return;
     if (before.stage === 'egg' && now.stage !== 'egg') {
@@ -136,8 +139,6 @@ export function createDragon(ctx) {
       }
       place(0);
     }
-    // Away on an expedition: gone from the screen.
-    node.style.display = now.trip ? 'none' : '';
     node.classList.toggle('is-cracking', now.stage === 'egg' && now.warmth >= 70);
     node.title = now.stage === 'egg'
       ? 'A ' + NAMES[now.element].toLowerCase() + ' egg, ' + now.warmth + '% warm. Click it to warm it; double-click for its card.'
@@ -241,7 +242,7 @@ export function createDragon(ctx) {
 
   function canFind() {
     const h = now && now.hoard;
-    return !!h && now.stage !== 'egg' && !now.trip && h.left > 0 && Date.now() >= h.findAt && !shiny && !document.hidden &&
+    return !!h && now.stage !== 'egg' && h.left > 0 && Date.now() >= h.findAt && !shiny && !document.hidden &&
       !['drill', 'held', 'treasure'].includes(mode);
   }
 
@@ -389,7 +390,7 @@ export function createDragon(ctx) {
   const FLIGHT_MS = 9000;
   function canCrow() {
     const h = now && now.hoard;
-    return !!h && now.stage !== 'egg' && !now.trip && h.crowsLeft > 0 && Date.now() >= h.crowAt && !crowNow && !document.hidden &&
+    return !!h && now.stage !== 'egg' && h.crowsLeft > 0 && Date.now() >= h.crowAt && !crowNow && !document.hidden &&
       !['drill', 'held'].includes(mode);
   }
   function spawnCrow() {
@@ -521,9 +522,11 @@ export function createDragon(ctx) {
   // Where it goes: after the reaper, a little behind him; now and then off to
   // nap by the garden or to perch at the top of the screen.
   function wander() {
-    if (!now || now.stage === 'egg' || now.trip || document.hidden || mode === 'drill' || mode === 'held' || mode === 'treasure') return;
+    if (!now || now.stage === 'egg' || document.hidden || mode === 'drill' || mode === 'held' || mode === 'treasure') return;
     const t = performance.now();
     const [w, h] = SIZE[now.stage];
+    if (now.job || now.sparring) return workWander(t, w, h);
+    if (['laps', 'forge', 'spar'].includes(mode)) { endWork(); until = 0; }
     if (t < until && mode !== 'follow') return;
     const roll = Math.random();
     // Now and then it goes and stares, hungrily, at a snail.
@@ -568,6 +571,94 @@ export function createDragon(ctx) {
     }
   }
   setInterval(wander, 900);
+
+  // --- At work -------------------------------------------------------------------------
+  // It stays on the screen for every job: flight school (laps round the edge),
+  // the forge (an anvil by the garden, hammer and sparks) and sparring (shadow
+  // ghosts to breathe on, until it is tired or told to stop).
+  let work = null; // { what: 'laps' | 'forge' | 'spar', stop: number, ghost: node, anvil: node }
+  let sparTick = 0;
+  function endWork() {
+    if (work) {
+      if (work.ghost) work.ghost.remove();
+      if (work.anvil) work.anvil.remove();
+    }
+    work = null;
+    if (node) node.classList.remove('is-hammering');
+    clearInterval(sparTick);
+  }
+  function syncWork() {
+    const want = !now ? null : now.job ? (now.job.kind === 'school' ? 'laps' : 'forge') : now.sparring ? 'spar' : null;
+    if (!want && work) { endWork(); mode = 'follow'; until = 0; }
+    if (want && (!work || work.what !== want)) {
+      endWork();
+      work = { what: want, stop: 0 };
+      mode = want;
+      until = 0;
+      if (want === 'spar') sparTick = setInterval(() => { act({ spar: { tick: true } }).then((o) => { if (o && o.stopped) say(o.stopped, 4000); }); }, 30000);
+    }
+  }
+  function workWander(t, w, h) {
+    if (!work || mode === 'held' || mode === 'drill' || mode === 'treasure') return;
+    if (t < until) return;
+    if (work.what === 'laps') {
+      // Round the screen's edge, one corner after another.
+      const pts = [[40, 30], [innerWidth - w - 40, 30], [innerWidth - w - 40, innerHeight - h - 10], [40, innerHeight - h - 10]];
+      const to = pts[work.stop++ % 4];
+      node.classList.toggle('is-right', to[0] > x);
+      x = to[0];
+      y = to[1];
+      until = t + 2400;
+      place(2.2);
+    } else if (work.what === 'forge') {
+      if (!work.anvil) {
+        work.anvil = el('div', 'anvil');
+        field.appendChild(work.anvil);
+      }
+      const c = ctx.center();
+      const ax = Math.max(60, Math.min(innerWidth - 80, c.x + (c.x > innerWidth / 2 ? -150 : 150)));
+      work.anvil.style.left = ax + 'px';
+      work.anvil.style.top = innerHeight - 30 + 'px';
+      x = ax - w + 24;
+      y = innerHeight - h;
+      node.classList.add('is-right');
+      place(1.2);
+      // A swing of the hammer: sparks off the anvil.
+      node.classList.add('is-hammering');
+      setTimeout(() => node && node.classList.remove('is-hammering'), 350);
+      for (let i = 0; i < 5; i++) {
+        const sp = el('div', 'dragon-spark is-ember');
+        sp.style.left = ax + rand(-14, 14) + 'px';
+        sp.style.top = innerHeight - 36 + 'px';
+        sp.style.setProperty('--dx', Math.round(rand(-30, 30)) + 'px');
+        field.appendChild(sp);
+        setTimeout(() => sp.remove(), 800);
+      }
+      until = t + 1500;
+    } else {
+      // Sparring: a shadow ghost drifts in, it breathes on it, the ghost goes.
+      if (!work.ghost) {
+        const g = el('div', 'spar-ghost');
+        g.style.left = rand(80, innerWidth - 120) + 'px';
+        g.style.top = rand(40, innerHeight * 0.45) + 'px';
+        field.appendChild(g);
+        work.ghost = g;
+        const gx = parseFloat(g.style.left), gy = parseFloat(g.style.top);
+        node.classList.toggle('is-right', gx > x);
+        x = Math.max(4, Math.min(innerWidth - w - 4, gx + (gx > innerWidth / 2 ? w * 0.8 : -w * 0.8)));
+        y = Math.max(4, Math.min(innerHeight - h, gy));
+        place(1.3);
+        until = t + 1800;
+      } else {
+        const g = work.ghost;
+        breathe(parseFloat(g.style.left) + 14, parseFloat(g.style.top) + 14);
+        g.classList.add('is-hit');
+        setTimeout(() => g.remove(), 500);
+        work.ghost = null;
+        until = t + 900;
+      }
+    }
+  }
 
   // --- Peek-a-boo --------------------------------------------------------------------
   // Now and then it flies to the top edge of one of your windows and peeks over
@@ -881,7 +972,7 @@ export function createDragon(ctx) {
   head.appendChild(close);
   let tab = 'care';
   const tabs = el('div', 'row crypt-tabs');
-  const tabChips = [['care', 'Care'], ['hoard', 'Hoard'], ['ascend', 'Ascend']].map(([id, label]) => {
+  const tabChips = [['care', 'Care'], ['work', 'Work'], ['hoard', 'Hoard'], ['ascend', 'Ascend']].map(([id, label]) => {
     const c = chip(label, () => { tab = id; paint(); });
     c.dataset.tab = id;
     tabs.appendChild(c);
@@ -957,28 +1048,45 @@ export function createDragon(ctx) {
       return c;
     }));
     page.append(feed, train, questRow(d));
-    if (d.trip || d.trips.length) page.appendChild(tripRow(d));
   }
 
-  // Expeditions: send a drake or older away for a while; it is gone from the screen, the app open or shut.
-  // (One line, like feeding and training, to keep the card small; a hatchling has none.)
-  function tripRow(d) {
+  // Work: spar (no timer), flight school (an hour, four, eight) or a job it is at.
+  function workRow(d) {
     const row = el('div', 'row dragon-row');
-    row.dataset.trip = d.trip ? 'away' : d.trips.length ? 'ready' : 'none';
-    row.appendChild(el('span', 'muted', 'Trip'));
-    if (d.trip) {
-      const left = Math.max(1, Math.ceil((d.trip.until - Date.now()) / 60000));
-      row.appendChild(el('span', 'muted', d.trip.name + ': back in ' + (left >= 60 ? Math.round(left / 6) / 10 + 'h' : left + ' min')));
-      const back = tipped(chip('Call back', () => act({ trip: { recall: true } }).then((o) => (o.ok ? say('It turns around, with nothing to show.', 3000) : say(o.error, 3000)))),
-        'It comes home at once, with nothing');
-      back.dataset.tripRecall = '1';
-      row.appendChild(back);
+    row.dataset.work = d.job ? 'job' : d.sparring ? 'spar' : 'ready';
+    row.appendChild(el('span', 'muted', 'Work'));
+    if (d.job) {
+      const left = Math.max(1, Math.ceil((d.job.until - Date.now()) / 60000));
+      row.appendChild(el('span', 'muted', d.job.name + ': ' + (left >= 60 ? Math.round(left / 6) / 10 + 'h' : left + ' min') + ' left'));
+      const stop = tipped(chip('Call off', () => act({ job: { cancel: true } }).then((o) => say(o.ok ? 'It stops, with nothing to show.' : o.error, 3000))), 'Nothing comes of it (a forging\'s souls are lost)');
+      stop.dataset.jobCancel = '1';
+      row.appendChild(stop);
       return row;
     }
-    for (const t of d.trips) {
-      const c = tipped(chip(t.name + ' · ' + t.hours + 'h', () => act({ trip: { send: t.id } }).then((o) => (o.ok ? say('It flies off. Back in ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + '.', 3000) : say(o.error, 3000)))),
-        'Gone ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + '; brings about ' + t.souls + ' souls, some growth, ' + t.relic + '% for a relic');
-      c.dataset.tripSend = t.id;
+    const spar = tipped(chip(d.sparring ? 'Stop' : 'Spar', () => act({ spar: d.sparring ? { stop: true } : { start: true } }).then((o) => { if (!o.ok) say(o.error, 3000); })),
+      d.sparring ? 'Call it off the shadows' : 'It fights shadow ghosts until it is tired or you stop it: ' + d.sparLeft + ' growth left to learn today');
+    spar.dataset.spar = d.sparring ? 'stop' : 'start';
+    row.appendChild(spar);
+    for (const t of d.schools) {
+      const c = tipped(chip(t.name + ' · ' + t.hours + 'h', () => act({ job: { school: t.id } }).then((o) => say(o.ok ? 'Flight school. It flies the screen for ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + '.' : o.error, 3000))),
+        'Flight school, ' + t.hours + ' hour' + (t.hours === 1 ? '' : 's') + ': about ' + t.grows + ' growth and ' + t.bond + ' bond');
+      c.dataset.schoolStart = t.id;
+      row.appendChild(c);
+    }
+    return row;
+  }
+
+  // The armory: a drake or older forges its pieces, level by level, for souls and hours.
+  function armoryRow(d) {
+    const row = el('div', 'row dragon-row');
+    row.dataset.armory = '1';
+    row.appendChild(el('span', 'muted', 'Forge'));
+    for (const x of d.armory) {
+      const label = x.name + ' ' + x.level + '/' + x.max;
+      const c = tipped(chip(label, () => act({ job: { forge: x.id } }).then((o) => say(o.ok ? 'To the forge: ' + x.name.toLowerCase() + '. ' + o.hours + ' hours.' : o.error, 3000)), x.level ? 'solid' : undefined),
+        x.blurb + ' Now: ' + x.now + (x.next ? '. Next level: ' + x.next.souls + ' souls, ' + x.next.hours + ' hours.' : '. As good as it gets.'));
+      c.dataset.forge = x.id;
+      c.disabled = !x.next || !!d.job;
       row.appendChild(c);
     }
     return row;
@@ -1014,6 +1122,12 @@ export function createDragon(ctx) {
     go.disabled = !t.ready;
     row.appendChild(go);
     return row;
+  }
+
+  function workPage(d) {
+    page.appendChild(workRow(d));
+    if (d.armory.length) page.appendChild(armoryRow(d));
+    else page.appendChild(el('p', 'muted', 'A drake or older can work the forge.'));
   }
 
   function hoardPage(d) {
@@ -1088,6 +1202,7 @@ export function createDragon(ctx) {
     if (d.branch && tab === 'care') page.lastChild.title = BRANCH[d.branch];
     if (tab === 'ascend') ascendPage(d);
     else if (tab === 'hoard') hoardPage(d);
+    else if (tab === 'work') workPage(d);
     else carePage(d);
     card.refit();
   }
@@ -1196,7 +1311,7 @@ export function createDragon(ctx) {
     // In a hunt it flies up to a ghost and breathes on it (`hit` runs as it lands),
     // and stays where it is, for the next one. False when it is busy and cannot.
     async snatch(tx, ty, hit) {
-      if (!now || !node || now.stage === 'egg' || now.trip || ['held', 'drill', 'treasure'].includes(mode)) return false;
+      if (!now || !node || now.stage === 'egg' || ['held', 'drill', 'treasure'].includes(mode)) return false;
       mode = 'treasure';
       node.classList.remove('is-napping');
       const [w, h] = SIZE[now.stage];
@@ -1215,7 +1330,7 @@ export function createDragon(ctx) {
       return true;
     },
     // How many ghosts it goes after in a hunt: every one still loose, once it has hatched.
-    huntCatches: () => (now && now.stage !== 'egg' && !now.trip ? Infinity : 0),
+    huntCatches: () => (now && now.stage !== 'egg' ? Infinity : 0),
     // A ladybug on its back tickles: a sneeze of its element, sparks from its nose.
     sneeze() {
       if (!node || !now) return;
@@ -1236,7 +1351,7 @@ export function createDragon(ctx) {
       say('Achoo!', 1500);
     },
     // It can carry a ladybug: hatched, at home and not in the hand.
-    rideable: () => !!now && !!node && now.stage !== 'egg' && !now.trip && mode !== 'held',
+    rideable: () => !!now && !!node && now.stage !== 'egg' && mode !== 'held',
     // Where it is, for a breath or a dive to start from.
     box: () => (node ? node.getBoundingClientRect() : null)
   };

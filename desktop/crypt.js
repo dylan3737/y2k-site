@@ -569,7 +569,6 @@ function rise(c, now) {
 export function callWraith(c, now = Date.now()) {
   if (!c.dragon || c.dragon.stage < 2) return { ok: false, error: 'Only a drake or older can call a wraith.' };
   const w = c.wraiths;
-  if (dragons.away(c.dragon, now)) return { ok: false, error: 'It is away on an expedition.' };
   if (w.open && now - w.open.at < WRAITH_OPEN_MS) return { ok: false, error: 'A wraith is already abroad.' };
   const wait = w.calledAt + WRAITH_CALL_MS - now;
   if (w.calledAt && wait > 0) return { ok: false, error: 'It called one not long ago. Again in ' + Math.ceil(wait / 60000) + ' minutes.' };
@@ -838,11 +837,22 @@ export function dragonAct(c, a, now = Date.now()) {
     out = dragons.ascend(d, now);
   } else if (typeof a.perk === 'string') {
     out = dragons.buyPerk(d, a.perk);
-  } else if (a.trip) {
-    // Expeditions: { send: id }, { recall: true } or { seen: true } (what it brought is banked when it is home).
-    if (typeof a.trip.send === 'string') out = dragons.sendTrip(d, a.trip.send, now);
-    else if (a.trip.recall) out = dragons.recallTrip(d, now);
-    else out = dragons.seenTrip(d);
+  } else if (a.job) {
+    // Jobs: { school: id }, { forge: piece } (its souls are paid now), { cancel: true } or { seen: true }.
+    // What it brings home is banked when it is done.
+    if (typeof a.job.school === 'string') out = dragons.startSchool(d, a.job.school, now);
+    else if (typeof a.job.forge === 'string') {
+      const cost = dragons.forgeCost(d, a.job.forge);
+      if (cost && c.souls < cost.souls) return { ok: false, error: 'Not enough souls: that forging costs ' + cost.souls + ' and the garden holds ' + Math.floor(c.souls) + '.' };
+      out = dragons.startForge(d, a.job.forge, now);
+      if (out.ok) c.souls -= out.souls;
+    } else if (a.job.cancel) out = dragons.cancelJob(d);
+    else out = dragons.seenJob(d);
+  } else if (a.spar) {
+    // Sparring, with no timer: { start: true }, { tick: true } (the page, every little while) or { stop: true }.
+    if (a.spar.start) out = dragons.startSpar(d, now);
+    else if (a.spar.stop) out = dragons.stopSpar(d);
+    else out = dragons.tickSpar(d, now);
   } else if (a.quest) {
     // A daily quest: { take: id } or { claim: true } (the souls it pays are banked here).
     if (typeof a.quest.take === 'string') out = dragons.takeQuest(d, a.quest.take, now);
@@ -873,9 +883,8 @@ export function act(c, action, now = Date.now()) {
   tally(c, now);
   // The dragon's time passes too: the egg warms, and may hatch.
   const aged = c.dragon ? dragons.age(c.dragon, now) : {};
-  // An expedition that has ended: it comes home, and what it brought is banked.
-  const home = c.dragon ? dragons.collectTrip(c.dragon, now) : { ok: false };
-  if (home.ok) bank(c, home.souls);
+  // A job that has ended: the dragon is done, and the garden tells of it.
+  const home = c.dragon ? dragons.collectJob(c.dragon, now) : { ok: false };
   const a = action && typeof action === 'object' ? action : {};
   const out = a.raise ? raise(c, a.raise, a.kind, now)
     : 'reap' in a ? reap(c, a.reap, now)

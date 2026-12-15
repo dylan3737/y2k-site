@@ -1188,3 +1188,10 @@ body[data-blade="wraithbane"] .scythe-swing { filter: brightness(0.5) contrast(1
 /* Peek-a-boo: over the top edge of a window, only its head shows; clicked, it ducks out of sight. */
 .dragon.is-peeking { clip-path: inset(0 0 45% 0); }
 .dragon.is-peeking.is-ducking { clip-path: inset(0 0 100% 0); }
+
+/* Dragon at work: the anvil, the shadow ghost it spars with, the hammer's swing. */
+.anvil { position: fixed; width: 34px; height: 20px; margin-left: -17px; background: #3a3a46; border: 2px solid #15151c; border-radius: 3px 3px 6px 6px; box-shadow: inset 0 3px 0 #6a6a7a; z-index: 4; pointer-events: none; }
+.spar-ghost { position: fixed; width: 28px; height: 34px; border-radius: 14px 14px 4px 4px; background: rgba(40, 20, 70, 0.75); box-shadow: 0 0 10px rgba(150, 90, 255, 0.7); z-index: 5; pointer-events: none; animation: spar-drift 1.4s ease-in-out infinite alternate; }
+.spar-ghost.is-hit { animation: none; opacity: 0; transform: scale(1.6); transition: opacity 0.4s, transform 0.4s; }
+@keyframes spar-drift { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
+.dragon.is-hammering { transform: translateY(-4px) rotate(-3deg); }

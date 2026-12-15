@@ -276,57 +276,80 @@ check('an egg does not eat snails, and the snail is spared', !crypt.act(eggy, { 
 }
 
 
-// Expeditions.
+// Jobs: flight school, the forge, sparring. It stays on the screen for all of them.
 {
   const E0 = T0 + 600 * 24 * HOUR;
-  const mk = (stage = 2) => { const x = crypt.fresh(E0); x.souls = 100; x.rank = 1; crypt.act(x, { dragon: { adopt: true } }, E0); x.dragon.stage = stage; x.dragon.xp = dragon.XP_AT[stage]; return x; };
+  const mk = (stage = 2, souls = 5000) => { const x = crypt.fresh(E0); x.souls = 100; x.rank = 1; crypt.act(x, { dragon: { adopt: true } }, E0); x.dragon.stage = stage; x.dragon.xp = dragon.XP_AT[stage]; x.souls = souls; return x; };
   const e = mk(1);
-  check('a hatchling cannot go exploring', !crypt.act(e, { dragon: { trip: { send: 'scout' } } }, E0).ok);
+  check('a hatchling cannot swing a hammer', !crypt.act(e, { dragon: { job: { forge: 'claws' } } }, E0).ok);
+  check('but it can go to flight school', crypt.act(e, { dragon: { job: { school: 'laps' } } }, E0).ok);
   const x = mk(2);
-  check('nonsense is refused', !crypt.act(x, { dragon: { trip: { send: 'moon' } } }, E0).ok);
-  out = crypt.act(x, { dragon: { trip: { send: 'roam' } } }, E0);
-  check('a drake can be sent away', out.ok && out.hours === 4 && dragon.away(x.dragon, E0 + HOUR));
-  check('away, it will not be petted, fed, trained, or call a wraith', !crypt.act(x, { dragon: { pet: true } }, E0 + HOUR).ok &&
-    !crypt.act(x, { dragon: { feed: 10 } }, E0 + HOUR).ok && !crypt.act(x, { dragon: { train: 'hunt' } }, E0 + HOUR).ok && !crypt.act(x, { wraithCall: true }, E0 + HOUR).ok);
-  check('nor can it find treasure or meet a crow', !dragon.treasureReady(x.dragon, E0 + HOUR).ok && !dragon.crowReady(x.dragon, E0 + HOUR).ok);
-  check('and not be sent twice', !crypt.act(x, { dragon: { trip: { send: 'scout' } } }, E0 + HOUR).ok);
-  check('the view says it is away', dragon.viewDragon(x.dragon, E0 + HOUR).trip.name === 'Roam' && !dragon.viewDragon(x.dragon, E0 + HOUR).trip.done);
-  const soulsAway = x.souls;
+  check('nonsense is refused', !crypt.act(x, { dragon: { job: { school: 'moon' } } }, E0).ok && !crypt.act(x, { dragon: { job: { forge: 'moon' } } }, E0).ok);
+  out = crypt.act(x, { dragon: { job: { school: 'circuits' } } }, E0);
+  check('flight school starts', out.ok && out.hours === 4 && dragon.working(x.dragon, E0 + HOUR));
+  check('at school it will not train, spar or be sent again', !crypt.act(x, { dragon: { train: 'hunt' } }, E0 + HOUR).ok &&
+    !crypt.act(x, { dragon: { spar: { start: true } } }, E0 + HOUR).ok && !crypt.act(x, { dragon: { job: { school: 'laps' } } }, E0 + HOUR).ok);
+  check('but it can still be petted and fed, and meet a crow', crypt.act(x, { dragon: { pet: true } }, E0 + HOUR).ok && dragon.crowReady(x.dragon, E0 + HOUR).ok);
+  check('the view shows the job', dragon.viewDragon(x.dragon, E0 + HOUR).job.name === 'Circuits' && !dragon.viewDragon(x.dragon, E0 + HOUR).job.done);
+  const xp0 = x.dragon.xp, bond0 = x.dragon.bond;
   crypt.act(x, {}, E0 + 2 * HOUR);
-  check('before its time, nothing comes home', x.souls === soulsAway && !!x.dragon.trip && !x.dragon.report);
+  check('before its time, nothing is paid', !!x.dragon.job && !x.dragon.report);
   out = crypt.act(x, {}, E0 + 4 * HOUR + 1000);
-  check('when it is time it comes home by itself, and the souls are banked', out.home && x.souls >= soulsAway + 4 * dragon.TRIP_SOULS * 2 && !x.dragon.trip, JSON.stringify(out.home));
-  check('what it found waits to be told', x.dragon.report && x.dragon.report.kind === 'roam' && dragon.viewDragon(x.dragon, E0 + 5 * HOUR).report.name === 'Roam');
-  const had = x.souls;
+  check('when it is time it is done, with growth and bond, and no souls', out.home && out.home.kind === 'school' && x.dragon.xp > xp0 && x.dragon.bond > bond0 && x.souls === 5000 && !x.dragon.job, JSON.stringify(out.home));
+  check('what it learned waits to be told', dragon.viewDragon(x.dragon, E0 + 5 * HOUR).report.name === 'Circuits');
+  const xpDone = x.dragon.xp;
   crypt.act(x, {}, E0 + 5 * HOUR);
-  check('it is paid only once', x.souls === had);
-  crypt.act(x, { dragon: { trip: { seen: true } } }, E0 + 5 * HOUR);
+  check('it is paid only once', x.dragon.xp === xpDone);
+  crypt.act(x, { dragon: { job: { seen: true } } }, E0 + 5 * HOUR);
   check('told, the report clears', x.dragon.report === null);
-  check('it can be petted again', crypt.act(x, { dragon: { pet: true } }, E0 + 5 * HOUR).ok);
-  // A relic comes when the dice are kind (a long trip always rolls 50%).
-  const y = mk(2).dragon;
-  dragon.sendTrip(y, 'voyage', E0);
-  const got = dragon.collectTrip(y, E0 + 8 * HOUR, () => 0.1);
-  check('a long trip can bring a relic', got.ok && y.report.relic && Object.keys(y.hoard.relics).length === 1, JSON.stringify(y.report));
-  // The same, closed and reopened: saved mid-trip, it is still away, and home when it is time.
-  const z = mk(3);
-  crypt.act(z, { dragon: { trip: { send: 'voyage' } } }, E0);
-  const back = crypt.clean(JSON.parse(JSON.stringify(z)), E0 + 2 * HOUR);
-  check('saved while away, it is still away', dragon.away(back.dragon, E0 + 2 * HOUR) && back.dragon.trip.kind === 'voyage');
-  const before = back.souls;
-  out = crypt.act(back, {}, E0 + 9 * HOUR);
-  check('opened after it is due, it is home with souls', out.home && back.souls >= before + 8 * dragon.TRIP_SOULS * 3 && back.dragon.trip === null);
-  // Called back early: nothing.
+  // The forge.
+  const f = mk(2);
+  check('the forge needs the souls', !crypt.act(mk(2, 10), { dragon: { job: { forge: 'claws' } } }, E0).ok);
+  out = crypt.act(f, { dragon: { job: { forge: 'claws' } } }, E0);
+  check('a forging takes its souls and hours', out.ok && out.souls === dragon.FORGE[0].souls && f.souls === 5000 - out.souls && out.hours === dragon.FORGE[0].hours);
+  crypt.act(f, {}, E0 + 3 * HOUR);
+  check('it comes out a level better', f.dragon.armory.claws === 1 && f.dragon.report.kind === 'forge' && f.dragon.report.level === 1);
+  check('the next level costs more', dragon.viewDragon(f.dragon, E0 + 3 * HOUR).armory.find((q) => q.id === 'claws').next.souls === dragon.FORGE[1].souls);
+  f.dragon.armory.claws = dragon.PIECE_MAX;
+  check('a finished piece cannot be forged again', !crypt.act(f, { dragon: { job: { forge: 'claws' } } }, E0 + 4 * HOUR).ok);
+  // The pieces help.
+  const g = mk(2).dragon;
+  const plain = dragon.trainCost(g);
+  g.armory.barding = 3;
+  check('barding makes training cost less', dragon.trainCost(g) < plain);
+  const h1 = mk(2).dragon, h2 = mk(2).dragon;
+  h2.armory.mail = 3;
+  check('hoard mail makes treasure pay more', dragon.treasure(h2, E0 + HOUR, () => 0.99).souls > dragon.treasure(h1, E0 + HOUR, () => 0.99).souls);
+  // Called off early: nothing, and a forging's souls are gone.
   const w = mk(2);
-  crypt.act(w, { dragon: { trip: { send: 'scout' } } }, E0);
+  crypt.act(w, { dragon: { job: { forge: 'mail' } } }, E0);
   const s0 = w.souls;
-  out = crypt.act(w, { dragon: { trip: { recall: true } } }, E0 + 600000);
-  check('called back early, it brings nothing', out.ok && !w.dragon.trip && !w.dragon.report && w.souls === s0);
-  // A damaged trip is made sane.
-  const bad = dragon.cleanDragon({ ...JSON.parse(JSON.stringify(mk(2).dragon)), trip: { kind: 'zzz', at: 1, until: 9e15 }, report: { kind: 'zzz' } }, E0);
-  check('a damaged trip is dropped', bad.trip === null && bad.report === null);
-  const long = dragon.cleanDragon({ ...JSON.parse(JSON.stringify(mk(2).dragon)), trip: { kind: 'scout', at: E0, until: 9e15 } }, E0);
-  check('a trip cannot be made to last for years', long.trip.until <= E0 + 9 * HOUR);
+  out = crypt.act(w, { dragon: { job: { cancel: true } } }, E0 + 600000);
+  check('called off early, nothing is made and nothing refunded', out.ok && !w.dragon.job && !w.dragon.report && w.souls === s0 && w.dragon.armory.mail === 0);
+  // Saved mid-job, it carries on; opened after it is due, it is done.
+  const z = mk(3);
+  crypt.act(z, { dragon: { job: { school: 'marathon' } } }, E0);
+  const back = crypt.clean(JSON.parse(JSON.stringify(z)), E0 + 2 * HOUR);
+  check('saved at school, it is still at school', dragon.working(back.dragon, E0 + 2 * HOUR) && back.dragon.job.id === 'marathon');
+  out = crypt.act(back, {}, E0 + 9 * HOUR);
+  check('opened after it is due, it is done', out.home && back.dragon.job === null);
+  // Sparring.
+  const sp = mk(2);
+  check('sparring starts', crypt.act(sp, { dragon: { spar: { start: true } } }, E0).ok && dragon.viewDragon(sp.dragon, E0).sparring);
+  const en = sp.dragon.energy, sx = sp.dragon.xp;
+  out = crypt.act(sp, { dragon: { spar: { tick: true } } }, E0 + 60000);
+  check('a minute of sparring costs energy and teaches', sp.dragon.energy < en && out.gained > 0 && sp.dragon.xp > sx);
+  check('and it can be stopped', crypt.act(sp, { dragon: { spar: { stop: true } } }, E0 + 61000).ok && !sp.dragon.spar);
+  crypt.act(sp, { dragon: { spar: { start: true } } }, E0 + 62000);
+  let t = E0 + 62000;
+  for (let i = 0; i < 60 && sp.dragon.spar; i++) { t += 2 * 60000; crypt.act(sp, { dragon: { spar: { tick: true } } }, t); }
+  check('it stops by itself when it is tired or has had its fill', !sp.dragon.spar && (sp.dragon.energy < dragon.SPAR_MIN_ENERGY || dragon.viewDragon(sp.dragon, t).sparLeft === 0));
+  check('its day of sparring is capped', sp.dragon.today.sparred <= dragon.SPAR_XP_A_DAY);
+  // Damaged saves are made sane, and an old expedition is dropped.
+  const bad = dragon.cleanDragon({ ...JSON.parse(JSON.stringify(mk(2).dragon)), job: { kind: 'zzz', id: 'x', at: 1, until: 9e15 }, report: { kind: 'zzz' }, trip: { kind: 'roam', at: 1, until: 9e15 } }, E0);
+  check('a damaged job and an old expedition are dropped', bad.job === null && bad.report === null && !('trip' in bad));
+  const long = dragon.cleanDragon({ ...JSON.parse(JSON.stringify(mk(2).dragon)), job: { kind: 'school', id: 'laps', at: E0, until: 9e15 } }, E0);
+  check('a job cannot be made to last for years', long.job.until <= E0 + 9 * HOUR);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll dragon checks passed');

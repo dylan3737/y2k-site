@@ -19,9 +19,11 @@
 // treasure...); the user takes one, and when the day's work is done it pays
 // souls, and for a hard one a Dragon Scale. One quest a day, taken or not.
 //
-// Expeditions: a drake or older can be sent away for an hour, four or eight.
-// It is gone from the screen meanwhile, the app open or shut, and comes home
-// with souls, a little growth and now and then a relic. The longer, the more.
+// Jobs: it stays on the screen while it works. Flight school (an hour, four or
+// eight) trains its wings: growth and bond. A forging (a few hours, and souls)
+// adds a level to a piece of its armory, which helps it for good. Both finish
+// by themselves, the app open or shut. Sparring has no timer: it fights shadow
+// ghosts until it is tired or told to stop, and learns a little each minute.
 //
 // Prestige: an elder with a strong bond can ascend. It leaves Dragon Scales,
 // which are kept for good, and returns as an egg of a new element, one
@@ -108,26 +110,41 @@ export const QUESTS = [
   { id: 'hour', name: 'Company', ask: 'Finish an hourglass with it', event: 'focus', n: 1, souls: 30, scales: 0 },
   { id: 'ghosts', name: 'Hunting party', ask: 'Catch 25 ghosts in hunts', event: 'hunt', n: 25, souls: 40, scales: 1 },
   { id: 'loot', name: 'Magpie', ask: 'It finds 3 treasures', event: 'treasure', n: 3, souls: 40, scales: 1 },
-  { id: 'trip', name: 'Explorer', ask: 'Send it on an expedition', event: 'trip', n: 1, souls: 30, scales: 0 },
+  { id: 'job', name: 'Apprentice', ask: 'Put it to work: school, forge or a spar', event: 'job', n: 1, souls: 30, scales: 0 },
   { id: 'crows', name: 'Scarecrow', ask: 'It stops 2 crows', event: 'crow', n: 2, souls: 40, scales: 1 }
 ];
-// Expeditions: how long, and what each hour brings (souls times its stage, growth,
-// and a chance of a relic).
-export const TRIPS = [
-  { id: 'scout', name: 'Scout', hours: 1 },
-  { id: 'roam', name: 'Roam', hours: 4 },
-  { id: 'voyage', name: 'Voyage', hours: 8 }
+// Flight school: how long, and what each hour brings (growth and bond).
+export const SCHOOLS = [
+  { id: 'laps', name: 'Laps', hours: 1 },
+  { id: 'circuits', name: 'Circuits', hours: 4 },
+  { id: 'marathon', name: 'Marathon', hours: 8 }
 ];
-const TRIP_BY_ID = new Map(TRIPS.map((t) => [t.id, t]));
-export const TRIP_SOULS = 8;      // an hour's souls, times its stage
-export const TRIP_XP = 5;         // an hour's growth
-export const TRIP_RELIC = 0.08;   // an hour's chance of a relic (at most 50%)
-const TRIP_TALES = {
-  ember: ['It singed a mountain and came home pleased.', 'It napped in a volcano.'],
-  frost: ['It chased the snow to a far peak.', 'It froze a lake just to skate on it.'],
-  shadow: ['It slipped through a night that was not ours.', 'It came back smelling of old crypts.'],
-  storm: ['It rode a thundercloud halfway round the world.', 'It came back crackling.']
+const SCHOOL_BY_ID = new Map(SCHOOLS.map((t) => [t.id, t]));
+export const SCHOOL_XP = 6;       // an hour's growth
+export const SCHOOL_BOND = 1.5;   // an hour's bond
+const SCHOOL_TALES = {
+  ember: ['It looped the screen until its tail smoked.', 'It flew so fast it left embers.'],
+  frost: ['It carved frosty lines through the sky.', 'It came down with ice on its wings.'],
+  shadow: ['It flew in figures only it could see.', 'It was hard to spot against the dark.'],
+  storm: ['It flew through its own thunder.', 'It came down crackling.']
 };
+// The armory it forges, a piece at a time: levels, what each gives, and what a
+// level costs (souls, and hours at the anvil).
+export const PIECES = [
+  { id: 'barding', name: 'Barding', blurb: 'Training and sparring cost it less energy.', per: 0.1, effect: (l) => '-' + 10 * l + '% energy' },
+  { id: 'claws', name: 'Claw caps', blurb: 'Sparring teaches it more.', per: 0.2, effect: (l) => '+' + 20 * l + '% sparring growth' },
+  { id: 'gorget', name: 'Gorget', blurb: 'Its energy comes back faster.', per: 0.1, effect: (l) => '+' + 10 * l + '% energy back' },
+  { id: 'mail', name: 'Hoard mail', blurb: 'Treasure and crows pay more souls.', per: 0.15, effect: (l) => '+' + 15 * l + '% souls' }
+];
+const PIECE_BY_ID = new Map(PIECES.map((x) => [x.id, x]));
+export const FORGE = [{ hours: 2, souls: 150 }, { hours: 4, souls: 400 }, { hours: 8, souls: 900 }];
+export const PIECE_MAX = FORGE.length;
+// Sparring: energy it spends a minute, growth it learns a minute, the most it
+// learns in a day, and the energy under which it is too tired to go on.
+export const SPAR_ENERGY_PER_MIN = 4;
+export const SPAR_XP_PER_MIN = 1.5;
+export const SPAR_XP_A_DAY = 60;
+export const SPAR_MIN_ENERGY = 8;
 const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
 export const QUEST_OFFERS = 3;
 // The three offered on a day: the same for everyone that day, a different
@@ -150,8 +167,9 @@ export function freshDragon(now = Date.now(), rand = Math.random, lineage = 0) {
     train: { hunt: 0, garden: 0, tricks: 0 }, branch: null,
     lineage, scales: 0, perks: { power: 0, garden: 0, looks: 0, tricks: 0 }, heirloom: 0,
     petAt: 0, caredAt: now, at: now,
-    // Away on an expedition ({ kind, at, until }), and what it brought back, not yet seen.
-    trip: null, report: null,
+    // A job it is at ({ kind: 'school' | 'forge', id, at, until }), what it came home with, not yet seen,
+    // whether it is sparring (when it last learned), and its armory's levels.
+    job: null, report: null, spar: null, armory: { barding: 0, claws: 0, gorget: 0, mail: 0 },
     // Its hoard: treasures caught, ever; relics by level; when it last found one.
     hoard: { treasures: 0, relics: {}, foundAt: 0, lastRelic: null },
     // Crows: when the last came, and how many it has stopped, ever.
@@ -159,7 +177,7 @@ export function freshDragon(now = Date.now(), rand = Math.random, lineage = 0) {
     // When its breath burst was last spent (it charges from then).
     burstAt: now,
     // What it has had today (a UTC day): growth from meals, snails, warmth from rubbing.
-    today: { day: Math.floor(now / DAY), ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0 },
+    today: { day: Math.floor(now / DAY), ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0, sparred: 0 },
     // Today's quest: which was taken (null if none yet), how far along, and whether it was paid.
     quest: { day: Math.floor(now / DAY), taken: null, n: 0, paid: false, done: 0 }
   };
@@ -196,18 +214,22 @@ export function cleanDragon(raw, now = Date.now()) {
   out.at = clamp(num(d.at, now), 0, now);
   const t = d.today && typeof d.today === 'object' ? d.today : {};
   if (num(t.day, -1) === Math.floor(now / DAY)) {
-    out.today = { day: t.day, ate: clamp(num(t.ate), 0, 1e6), snails: Math.floor(clamp(num(t.snails), 0, 99)), warmth: clamp(num(t.warmth), 0, 100), petted: clamp(num(t.petted), 0, 1e6), treasures: Math.floor(clamp(num(t.treasures), 0, 99)), crows: Math.floor(clamp(num(t.crows), 0, 99)) };
+    out.today = { day: t.day, ate: clamp(num(t.ate), 0, 1e6), snails: Math.floor(clamp(num(t.snails), 0, 99)), warmth: clamp(num(t.warmth), 0, 100), petted: clamp(num(t.petted), 0, 1e6), treasures: Math.floor(clamp(num(t.treasures), 0, 99)), crows: Math.floor(clamp(num(t.crows), 0, 99)), sparred: clamp(num(t.sparred), 0, 1e4) };
   }
-  const tr = d.trip && typeof d.trip === 'object' ? d.trip : null;
-  if (tr && TRIP_BY_ID.has(tr.kind) && out.stage >= 2) {
-    const at = clamp(num(tr.at), 0, now);
-    out.trip = { kind: tr.kind, at, until: clamp(num(tr.until, at), at, at + 9 * HOUR) };
+  // (An expedition from an older save is dropped: the dragon is home.)
+  const jb = d.job && typeof d.job === 'object' ? d.job : null;
+  if (jb && out.stage >= 1 && ((jb.kind === 'school' && SCHOOL_BY_ID.has(jb.id)) || (jb.kind === 'forge' && PIECE_BY_ID.has(jb.id) && out.stage >= 2))) {
+    const at = clamp(num(jb.at), 0, now);
+    out.job = { kind: jb.kind, id: jb.id, at, until: clamp(num(jb.until, at), at, at + 9 * HOUR) };
   }
   const rp = d.report && typeof d.report === 'object' ? d.report : null;
-  if (rp && TRIP_BY_ID.has(rp.kind)) {
-    out.report = { kind: rp.kind, souls: Math.floor(clamp(num(rp.souls), 0, 1e6)), grew: Math.floor(clamp(num(rp.grew), 0, 1e6)),
-      relic: typeof rp.relic === 'string' ? rp.relic.slice(0, 40) : null, tale: typeof rp.tale === 'string' ? rp.tale.slice(0, 120) : '' };
+  if (rp && (rp.kind === 'school' || rp.kind === 'forge')) {
+    out.report = { kind: rp.kind, id: typeof rp.id === 'string' ? rp.id.slice(0, 20) : '', grew: Math.floor(clamp(num(rp.grew), 0, 1e6)),
+      bond: Math.floor(clamp(num(rp.bond), 0, 100)), level: Math.floor(clamp(num(rp.level), 0, PIECE_MAX)), tale: typeof rp.tale === 'string' ? rp.tale.slice(0, 120) : '' };
   }
+  const sp = d.spar && typeof d.spar === 'object' ? d.spar : null;
+  if (sp && out.stage >= 1 && !out.job) out.spar = { at: clamp(num(sp.at, now), 0, now) };
+  for (const piece of PIECES) out.armory[piece.id] = Math.floor(clamp(num(d.armory && d.armory[piece.id]), 0, PIECE_MAX));
   const q = d.quest && typeof d.quest === 'object' ? d.quest : {};
   out.quest.done = Math.floor(clamp(num(q.done), 0, 1e7));
   if (num(q.day, -1) === Math.floor(now / DAY)) {
@@ -238,7 +260,7 @@ const topStage = (d) => (d.lineage >= 2 ? 5 : 4);
 export function age(d, now = Date.now()) {
   const hours = Math.max(0, (now - d.at) / HOUR);
   if (d.stage === 0) d.warmth = clamp(d.warmth + hours * WARM_PER_HOUR, 0, 100);
-  d.energy = clamp(d.energy + hours * ENERGY_PER_HOUR, 0, 100);
+  d.energy = clamp(d.energy + hours * ENERGY_PER_HOUR * (1 + armor(d, 'gorget')), 0, 100);
   // Fading starts a day after it was last cared for: of the time since the
   // last count, only the part past that day counts.
   const lonely = Math.max(0, now - Math.max(d.at, d.caredAt + DAY));
@@ -281,48 +303,112 @@ export function branchOf(d) {
 // Today's tally, started afresh on a new day.
 const todayOf = (d, now) => {
   const day = Math.floor(now / DAY);
-  if (!d.today || d.today.day !== day) d.today = { day, ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0 };
+  if (!d.today || d.today.day !== day) d.today = { day, ate: 0, snails: 0, warmth: 0, petted: 0, treasures: 0, crows: 0, sparred: 0 };
   return d.today;
 };
-// Is it away on an expedition now?
-export const away = (d, now = Date.now()) => !!(d && d.trip && now < d.trip.until);
-const AWAY = 'It is away on an expedition.';
+// What a piece of its armory gives: its level times what a level is worth.
+export const armoryLevel = (d, id) => (d && d.armory && d.armory[id]) || 0;
+const armor = (d, id) => armoryLevel(d, id) * PIECE_BY_ID.get(id).per;
+// What training costs it (the barding saves energy).
+export const trainCost = (d) => Math.max(5, Math.round(TRAIN_COST * (1 - armor(d, 'barding'))));
+// Its job, if it has one that is not over yet.
+export const working = (d, now = Date.now()) => !!(d && d.job && now < d.job.until);
+const BUSY = 'It is busy: let it finish, or call it off.';
 
-export function sendTrip(d, kind, now = Date.now()) {
-  const t = TRIP_BY_ID.get(kind);
-  if (!t) return { ok: false, error: 'Expeditions are: ' + TRIPS.map((x) => x.id + ' (' + x.hours + 'h)').join(', ') + '.' };
-  if (d.stage < 2) return { ok: false, error: 'Only a drake or older can go exploring.' };
-  if (d.trip) return { ok: false, error: d.trip.until > now ? AWAY : 'It is back: let it tell you first.' };
-  d.trip = { kind, at: now, until: now + t.hours * HOUR };
+export function startSchool(d, id, now = Date.now()) {
+  const t = SCHOOL_BY_ID.get(id);
+  if (!t) return { ok: false, error: 'Flight school is: ' + SCHOOLS.map((x) => x.id + ' (' + x.hours + 'h)').join(', ') + '.' };
+  if (d.stage < 1) return { ok: false, error: 'An egg cannot fly yet.' };
+  if (d.job) return { ok: false, error: d.job.until > now ? BUSY : 'It is done: let it tell you first.' };
+  d.spar = null;
+  d.job = { kind: 'school', id, at: now, until: now + t.hours * HOUR };
   d.report = null;
   care(d, now, 2);
-  note(d, 'trip', 1, now);
-  return { ok: true, trip: kind, hours: t.hours, until: d.trip.until };
+  note(d, 'job', 1, now);
+  return { ok: true, school: id, hours: t.hours, until: d.job.until };
 }
-// Called early: it comes back at once, with nothing.
-export function recallTrip(d, now = Date.now()) {
-  if (!d.trip || d.trip.until <= now) return { ok: false, error: 'It is not away.' };
-  d.trip = null;
+// What forging a piece's next level takes, or null if it is as good as it gets.
+export function forgeCost(d, id) {
+  const lvl = armoryLevel(d, id);
+  return PIECE_BY_ID.has(id) && lvl < PIECE_MAX ? FORGE[lvl] : null;
+}
+// Start a forging. The caller takes the souls (`souls`) from the garden, having checked it has them.
+export function startForge(d, id, now = Date.now()) {
+  if (!PIECE_BY_ID.has(id)) return { ok: false, error: 'The armory has: ' + PIECES.map((x) => x.id).join(', ') + '.' };
+  if (d.stage < 2) return { ok: false, error: 'Only a drake or older can swing a hammer.' };
+  if (d.job) return { ok: false, error: d.job.until > now ? BUSY : 'It is done: let it tell you first.' };
+  const cost = forgeCost(d, id);
+  if (!cost) return { ok: false, error: PIECE_BY_ID.get(id).name + ' cannot be made any better.' };
+  d.spar = null;
+  d.job = { kind: 'forge', id, at: now, until: now + cost.hours * HOUR };
+  d.report = null;
+  care(d, now, 2);
+  note(d, 'job', 1, now);
+  return { ok: true, forge: id, hours: cost.hours, souls: cost.souls, until: d.job.until };
+}
+// Called off early: nothing comes of it (a forging's souls are lost).
+export function cancelJob(d) {
+  if (!d.job) return { ok: false, error: 'It has no job.' };
+  d.job = null;
   return { ok: true };
 }
-// A finished expedition: it comes home. The souls are for the caller to bank.
-export function collectTrip(d, now = Date.now(), rand = Math.random) {
-  if (!d.trip || d.trip.until > now) return { ok: false };
-  const t = TRIP_BY_ID.get(d.trip.kind);
-  const souls = t.hours * TRIP_SOULS * d.stage;
-  const grown = gain(d, t.hours * TRIP_XP);
-  let relic = null;
-  if (rand() < Math.min(0.5, TRIP_RELIC * t.hours)) relic = giveRelic(d, rand);
-  const tales = TRIP_TALES[d.element];
-  const tale = tales[Math.floor(rand() * tales.length) % tales.length];
-  d.report = { kind: t.id, souls, grew: grown.gained, relic: relic ? relic.name : null, tale };
-  d.trip = null;
+// A finished job: the growth or the new level, and a note for it to tell.
+export function collectJob(d, now = Date.now(), rand = Math.random) {
+  if (!d.job || d.job.until > now) return { ok: false };
+  const j = d.job;
+  d.job = null;
   care(d, now, 3);
-  return { ok: true, souls, grew: grown.grew, report: d.report };
+  if (j.kind === 'school') {
+    const t = SCHOOL_BY_ID.get(j.id);
+    const grown = gain(d, t.hours * SCHOOL_XP);
+    const bond = Math.round(t.hours * SCHOOL_BOND);
+    d.bond = clamp(d.bond + bond, 0, 100);
+    const tales = SCHOOL_TALES[d.element];
+    d.report = { kind: 'school', id: j.id, grew: grown.gained, bond, level: 0, tale: tales[Math.floor(rand() * tales.length) % tales.length] };
+    return { ok: true, grew: grown.grew, report: d.report };
+  }
+  d.armory[j.id] = Math.min(PIECE_MAX, armoryLevel(d, j.id) + 1);
+  d.report = { kind: 'forge', id: j.id, grew: 0, bond: 0, level: d.armory[j.id], tale: 'It finished the ' + PIECE_BY_ID.get(j.id).name.toLowerCase() + ' and hung it up, pleased.' };
+  return { ok: true, grew: [], report: d.report };
 }
-export function seenTrip(d) {
+export function seenJob(d) {
   d.report = null;
   return { ok: true };
+}
+
+// Sparring: it fights shadow ghosts until it is tired, or told to stop.
+export function startSpar(d, now = Date.now()) {
+  if (d.stage < 1) return { ok: false, error: 'An egg cannot spar.' };
+  if (d.job) return { ok: false, error: BUSY };
+  if (d.spar) return { ok: false, error: 'It is sparring already.' };
+  if (d.energy < SPAR_MIN_ENERGY + SPAR_ENERGY_PER_MIN) return { ok: false, error: 'It is tired. Let it rest a while.' };
+  if (todayOf(d, now).sparred >= SPAR_XP_A_DAY) return { ok: false, error: 'It has learned all it will from sparring today.' };
+  d.spar = { at: now };
+  care(d, now, 1);
+  note(d, 'job', 1, now);
+  return { ok: true, sparring: true };
+}
+export function stopSpar(d) {
+  d.spar = null;
+  return { ok: true, sparring: false };
+}
+// A bout goes on: the time since it last learned (at most two minutes) spends
+// energy and teaches it. It stops by itself when it is tired, or has had its day's worth.
+export function tickSpar(d, now = Date.now()) {
+  if (!d.spar) return { ok: false, error: 'It is not sparring.' };
+  const mins = clamp((now - d.spar.at) / 60000, 0, 2);
+  d.spar.at = now;
+  const t = todayOf(d, now);
+  const cost = SPAR_ENERGY_PER_MIN * (1 - armor(d, 'barding')) * mins;
+  d.energy = Math.max(0, d.energy - cost);
+  const xp = Math.max(0, Math.min(SPAR_XP_A_DAY - t.sparred, SPAR_XP_PER_MIN * (1 + armor(d, 'claws')) * mins));
+  t.sparred += xp;
+  const got = gain(d, xp);
+  let why = null;
+  if (d.energy < SPAR_MIN_ENERGY) why = 'It is worn out.';
+  else if (t.sparred >= SPAR_XP_A_DAY) why = 'It has learned all it will from sparring today.';
+  if (why) d.spar = null;
+  return { ok: true, sparring: !why, ...(why ? { stopped: why } : {}), ...got };
 }
 
 // Today's quest record, started afresh on a new day (the count of quests paid is kept).
@@ -369,7 +455,6 @@ const care = (d, now, bond) => {
 };
 
 export function pet(d, now = Date.now()) {
-  if (away(d, now)) return { ok: false, error: AWAY };
   if (now - d.petAt < PET_GAP_MS) return { ok: false, error: 'It has had enough fuss for a moment.' };
   d.petAt = now;
   care(d, now, 2);
@@ -403,7 +488,6 @@ export function focus(d, minutes, now = Date.now()) {
 // how many souls it ate (`ate`): the caller takes those from the garden.
 export function feed(d, souls, now = Date.now()) {
   if (d.stage === 0) return { ok: false, error: 'An egg does not eat. Keep it warm.' };
-  if (away(d, now)) return { ok: false, error: AWAY };
   const left = appetiteLeft(d, now);
   if (left <= 0) return { ok: false, error: 'It is full. It will be hungry again tomorrow.' };
   const per = MEAL_SOULS[d.stage];
@@ -420,7 +504,6 @@ export function feed(d, souls, now = Date.now()) {
 export const SNAIL_XP = 80;
 export function snack(d, now = Date.now()) {
   if (d.stage === 0) return { ok: false, error: 'An egg does not eat. Keep it warm.' };
-  if (away(d, now)) return { ok: false, error: AWAY };
   const t = todayOf(d, now);
   if (t.snails >= SNAILS_A_DAY) return { ok: false, error: 'It has had its snail today. Tomorrow.' };
   t.snails += 1;
@@ -435,10 +518,11 @@ export function snack(d, now = Date.now()) {
 export function train(d, kind, now = Date.now(), quality = 0.5) {
   if (!(kind in d.train)) return { ok: false, error: 'Train it to hunt, to tend the garden, or in tricks.' };
   if (d.stage === 0) return { ok: false, error: 'It has not hatched yet.' };
-  if (away(d, now)) return { ok: false, error: AWAY };
-  if (d.energy < TRAIN_COST) return { ok: false, error: 'It is tired. Let it rest a while.' };
+  if (d.energy < trainCost(d)) return { ok: false, error: 'It is tired. Let it rest a while.' };
+  if (d.job) return { ok: false, error: BUSY };
   const q = clamp(num(quality, 0.5), 0, 1);
-  d.energy -= TRAIN_COST;
+  d.spar = null;
+  d.energy -= trainCost(d);
   d.train[kind] += 1;
   care(d, now, 2 + Math.round(q * 3));
   note(d, 'train', 1, now);
@@ -528,7 +612,6 @@ export function giveRelic(d, rand = Math.random) {
 // Can it find a treasure now? (A hatched dragon, past the gap, under the day's count.)
 export function treasureReady(d, now = Date.now()) {
   if (!d || d.stage === 0) return { ok: false, why: 'An egg finds nothing.' };
-  if (away(d, now)) return { ok: false, why: AWAY };
   if (todayOf(d, now).treasures >= TREASURES_A_DAY) return { ok: false, why: 'It has found all it will today.' };
   const wait = d.hoard.foundAt + TREASURE_GAP_MS - now;
   if (wait > 0) return { ok: false, why: 'Nothing shiny yet.', wait };
@@ -539,7 +622,6 @@ export function treasureReady(d, now = Date.now()) {
 export const burstCharge = (d, now = Date.now()) => (!d || d.stage < 2 ? 0 : clamp((now - d.burstAt) / BURST_MS, 0, 1));
 export function burst(d, now = Date.now()) {
   if (!d || d.stage < 2) return { ok: false, error: 'Only a drake or older has the breath for it.' };
-  if (away(d, now)) return { ok: false, error: AWAY };
   if (burstCharge(d, now) < 1) return { ok: false, error: 'Its breath is still building.' };
   d.burstAt = now;
   return { ok: true, element: d.element };
@@ -548,7 +630,6 @@ export function burst(d, now = Date.now()) {
 // Can a crow come now? (A hatched dragon to guard, past the gap, under the day's count.)
 export function crowReady(d, now = Date.now()) {
   if (!d || d.stage === 0) return { ok: false, why: 'Nothing guards the garden yet.' };
-  if (away(d, now)) return { ok: false, why: AWAY };
   if (todayOf(d, now).crows >= CROWS_A_DAY) return { ok: false, why: 'No more crows today.' };
   if (d.guard.crowAt + CROW_GAP_MS > now) return { ok: false, why: 'No crow about.' };
   return { ok: true };
@@ -568,7 +649,7 @@ export function crow(d, stopped, now = Date.now()) {
   d.guard.stopped += 1;
   care(d, now, 1);
   note(d, 'crow', 1, now);
-  return { ok: true, stopped: true, souls: CROW_SOULS * d.stage };
+  return { ok: true, stopped: true, souls: Math.round(CROW_SOULS * d.stage * (1 + armor(d, 'mail'))) };
 }
 
 // It caught a treasure and brought it home: souls for the garden (the caller
@@ -581,7 +662,7 @@ export function treasure(d, now = Date.now(), rand = Math.random) {
   d.hoard.foundAt = now;
   care(d, now, 1);
   note(d, 'treasure', 1, now);
-  const souls = TREASURE_SOULS * d.stage;
+  const souls = Math.round(TREASURE_SOULS * d.stage * (1 + armor(d, 'mail')));
   const open = RELICS.filter((r) => relicLevel(d, r.id) < r.max);
   if (open.length && rand() < RELIC_CHANCE) {
     const r = open[Math.floor(rand() * open.length) % open.length];
@@ -616,7 +697,7 @@ export function viewDragon(d, now = Date.now()) {
     element: d.element, stage: STAGES[d.stage], stageIndex: d.stage, warmth: Math.round(d.warmth),
     xp: Math.round(d.xp), nextAt: next, bond: Math.round(d.bond), energy: Math.round(d.energy),
     train: { ...d.train }, branch: d.branch, lineage: d.lineage, scales: d.scales,
-    canTrain: d.stage > 0 && d.energy >= TRAIN_COST,
+    canTrain: d.stage > 0 && !d.job && d.energy >= trainCost(d),
     // Today: growth it can still take from meals, souls per mouthful, a snail still to come.
     appetite: d.stage ? { left: appetiteLeft(d, now), of: APPETITE[d.stage], souls: MEAL_SOULS[d.stage] } : null,
     snailToday: d.stage > 0 && todayOf(d, now).snails < SNAILS_A_DAY,
@@ -624,10 +705,16 @@ export function viewDragon(d, now = Date.now()) {
     perks: PERKS.map((p) => ({ id: p.id, name: p.name, blurb: p.blurb, level: d.perks[p.id], max: p.costs.length,
       cost: d.perks[p.id] < p.costs.length ? p.costs[d.perks[p.id]] : null, now: p.effect(d.perks[p.id]) })),
     quest: questView(d, now),
-    // Away on an expedition (until when), the ones it can go on, what it brought home last.
-    trip: d.trip ? { kind: d.trip.kind, name: TRIP_BY_ID.get(d.trip.kind).name, until: d.trip.until, done: d.trip.until <= now } : null,
-    trips: d.stage >= 2 ? TRIPS.map((t) => ({ id: t.id, name: t.name, hours: t.hours, souls: t.hours * TRIP_SOULS * d.stage, relic: Math.round(Math.min(0.5, TRIP_RELIC * t.hours) * 100) })) : [],
-    report: d.report ? { ...d.report, name: TRIP_BY_ID.get(d.report.kind).name } : null,
+    // Its job (until when), flight school and the forge it can start, its armory, whether it is sparring, what it came home with.
+    job: d.job ? { kind: d.job.kind, id: d.job.id, name: d.job.kind === 'school' ? SCHOOL_BY_ID.get(d.job.id).name : PIECE_BY_ID.get(d.job.id).name, until: d.job.until, done: d.job.until <= now } : null,
+    schools: SCHOOLS.map((t) => ({ id: t.id, name: t.name, hours: t.hours, grows: t.hours * SCHOOL_XP, bond: Math.round(t.hours * SCHOOL_BOND) })),
+    armory: d.stage >= 2 ? PIECES.map((x) => {
+      const lvl = armoryLevel(d, x.id);
+      const next = forgeCost(d, x.id);
+      return { id: x.id, name: x.name, blurb: x.blurb, level: lvl, max: PIECE_MAX, now: x.effect(lvl), next: next ? { hours: next.hours, souls: next.souls } : null };
+    }) : [],
+    sparring: !!d.spar, sparLeft: Math.max(0, Math.round(SPAR_XP_A_DAY - todayOf(d, now).sparred)),
+    report: d.report ? { ...d.report, name: d.report.kind === 'school' ? SCHOOL_BY_ID.has(d.report.id) ? SCHOOL_BY_ID.get(d.report.id).name : 'Flight school' : PIECE_BY_ID.has(d.report.id) ? PIECE_BY_ID.get(d.report.id).name : 'Forge' } : null,
     breaths: breaths(d), aura: d.perks.looks,
     heirloom: { level: d.heirloom || 0, max: HEIRLOOM_COSTS.length, cost: (d.heirloom || 0) < HEIRLOOM_COSTS.length ? HEIRLOOM_COSTS[d.heirloom || 0] : null },
     hoard: { treasures: d.hoard.treasures, findable: treasureReady(d, now).ok,
