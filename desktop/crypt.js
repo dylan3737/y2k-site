@@ -28,6 +28,8 @@ export const BASE_COST = 25;      // the first skeleton
 export const GROWTH = 1.25;      // each one costs this much more than the last
 // These numbers were tuned with tools/pacing.mjs; run it after changing any.
 export const MAX_SKELETONS = 200;
+// How many workers the garden holds at a rank (a reaped worker's seed counts: it is still there).
+export const roomAt = (c) => Math.min(MAX_SKELETONS, 8 + 5 * (c.rank || 0));
 // How many workers the garden draws on screen (the oldest first, of the
 // kinds the user has not hidden).
 export const SHOWN = 16;
@@ -363,7 +365,9 @@ export function earn(c, deed, n, now = Date.now()) {
 }
 
 // What the next one of a kind costs.
-export const kindCost = (c, id = 'digger') => Math.ceil(cost(c.skeletons) * (KIND_BY_ID.get(id) || KINDS[0]).price);
+// (Only the workers that are up count: one reaped rests as a seed, and does not make the next dearer.)
+export const priced = (c, now = Date.now()) => (c.born ? c.born.slice(0, c.skeletons).filter((t) => t === undefined || t <= now + 1000).length : c.skeletons);
+export const kindCost = (c, id = 'digger', now = Date.now()) => Math.ceil(cost(priced(c, now)) * (KIND_BY_ID.get(id) || KINDS[0]).price);
 
 // Raise up to `count` skeletons of a kind, as many as the souls allow.
 export function raise(c, count = 1, kind = 'digger', now = Date.now()) {
@@ -372,16 +376,16 @@ export function raise(c, count = 1, kind = 'digger', now = Date.now()) {
   if ((c.rank || 0) < k.rank) return { ok: false, raised: 0, error: k.name + 's answer only a ' + RANKS[k.rank].name + '. Reach that rank first.' };
   const wanted = Math.max(1, Math.min(50, Math.floor(Number(count)) || 1));
   let raised = 0;
-  while (raised < wanted && c.skeletons < MAX_SKELETONS && counted(c, k.id) < k.most && c.souls >= kindCost(c, k.id)) {
-    c.souls -= kindCost(c, k.id);
+  while (raised < wanted && c.skeletons < roomAt(c) && counted(c, k.id) < k.most && c.souls >= kindCost(c, k.id, now)) {
+    c.souls -= kindCost(c, k.id, now);
     c.skeletons += 1;
     if (c.born) birth(c, now, k.id);
     raised += 1;
   }
   if (raised) return { ok: true, raised, kind: k.id };
-  if (c.skeletons >= MAX_SKELETONS) return { ok: false, raised: 0, error: 'The garden is full.' };
+  if (c.skeletons >= roomAt(c)) return { ok: false, raised: 0, error: 'The garden is full for a ' + RANKS[c.rank || 0].name + ': ' + roomAt(c) + ' workers. A higher rank makes room.' };
   if (counted(c, k.id) >= k.most) return { ok: false, raised: 0, error: 'No more than ' + k.most + ' ' + k.name.toLowerCase() + 's.' };
-  return { ok: false, raised: 0, error: 'Not enough souls: the next ' + k.name.toLowerCase() + ' costs ' + kindCost(c, k.id) + ' and the garden holds ' + Math.floor(c.souls) + '.' };
+  return { ok: false, raised: 0, error: 'Not enough souls: the next ' + k.name.toLowerCase() + ' costs ' + kindCost(c, k.id, now) + ' and the garden holds ' + Math.floor(c.souls) + '.' };
 }
 
 // How many ghosts a skeleton that began digging at `born` holds by `now`.
@@ -911,7 +915,7 @@ export function view(c, now = Date.now()) {
   return {
     souls: Math.floor(c.souls),
     skeletons: c.skeletons,
-    nextCost: cost(c.skeletons),
+    nextCost: cost(priced(c, now)),
     perHour: Math.round(perHour(c, now) * 10) / 10,
     total: Math.floor(c.total),
     awayCapHours: capHours(c),
@@ -923,7 +927,7 @@ export function view(c, now = Date.now()) {
       ...(t > now + 1000 ? { rest: Math.max(1, Math.round((t - now) / 60000)) } : {}) })),
     kinds: KINDS.map((k) => ({
       id: k.id, name: k.name, blurb: k.blurb, count: c.kinds ? counted(c, k.id) : 0, most: Number.isFinite(k.most) ? k.most : null,
-      cost: kindCost(c, k.id), open: (c.rank || 0) >= k.rank, rank: RANKS[k.rank].name
+      cost: kindCost(c, k.id, now), open: (c.rank || 0) >= k.rank, rank: RANKS[k.rank].name
     })),
     loose: c.loose,
     dragon: dragons.viewDragon(c.dragon, now),

@@ -525,5 +525,14 @@ out = crypt.act(hr, { dragon: { ascend: true } }, T0);
 check('ascended, the egg keeps its heirlooms and three fifths of its relics', out.ok && hr.dragon.heirloom === 3 && hr.dragon.hoard.relics.star === 3 && hr.dragon.hoard.relics.coin === 1,
   JSON.stringify(hr.dragon.hoard.relics));
 
+// Reaped workers rest as seeds and do not make the next one dearer; a rank sets how many the garden holds.
+{
+  const k = crypt.clean({ souls: 0, skeletons: 4, kinds: ['digger', 'digger', 'digger', 'digger'], born: [T0 - 1000, T0 - 1000, T0 + 600000, T0 + 600000], rank: 1, at: T0 }, T0);
+  check('resting seeds do not raise the price', crypt.priced(k, T0) === 2 && crypt.kindCost(k, 'digger', T0) === crypt.cost(2));
+  check('a rank sets the room', crypt.roomAt({ rank: 0 }) === 8 && crypt.roomAt({ rank: 3 }) === 23);
+  const full = crypt.clean({ souls: 1e9, skeletons: 8, kinds: Array(8).fill('digger'), born: Array(8).fill(T0 - 1000), rank: 0, at: T0 }, T0);
+  check('a full garden refuses another, and says why', !crypt.raise(full, 1, 'digger', T0).ok && /rank/i.test(crypt.raise(full, 1, 'digger', T0).error));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll crypt checks passed');
 process.exit(failures ? 1 : 0);
