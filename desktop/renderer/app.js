@@ -235,9 +235,34 @@ const cardApi = {
   refit: () => place()
 };
 
+// --- Where the windows are ---------------------------------------------------------------
+// One look at the windows, shared: the ladybugs, the crows and the dragon each say
+// whether they want it (and whether it should be quick), main looks while any does.
+const windowsFeed = (() => {
+  let list = [];
+  const subs = [];
+  const wants = new Map();
+  let asked = null;
+  const tell = () => subs.forEach((fn) => fn(list));
+  if (companion.onWindows) companion.onWindows((l) => { list = Array.isArray(l) ? l : []; tell(); });
+  return {
+    list: () => list,
+    onChange: (fn) => { subs.push(fn); },
+    want(who, on, fast) {
+      if (on) wants.set(who, fast === true); else wants.delete(who);
+      const any = wants.size > 0;
+      const quick = any && [...wants.values()].some(Boolean);
+      if (any === asked?.any && quick === asked?.quick) return;
+      asked = { any, quick };
+      if (!any && list.length) { list = []; tell(); }
+      if (companion.windowsWanted) companion.windowsWanted(any, quick);
+    }
+  };
+})();
+
 // --- Abilities and the ring -------------------------------------------------------------
 const ctx = {
-  say, soul, pop, center, cursor, field, card: cardApi, sound, companion, puff, swing,
+  say, soul, pop, center, cursor, field, card: cardApi, sound, companion, puff, swing, windows: windowsFeed,
   reducedMotion, minutesText,
   getMode: () => mode,
   vanish() {
@@ -439,17 +464,15 @@ body.addEventListener('pointermove', (e) => {
   keepOnScreen();
   place();
   // Light up the skeleton he would reap if let go here.
-  crypt.aim(feet(), figure());
+  crypt.aim(feet());
 });
 
 // Where his feet are: what touches a skeleton when he is dropped on one.
 const feet = () => ({ x: pos.x + W / 2, y: pos.y + H });
-// All of him: what a moth up high touches when he is dropped on it.
-const figure = () => ({ left: pos.x, top: pos.y, right: pos.x + W, bottom: pos.y + H });
 
 // Dropped on a skeleton: he reaps it, and its ghosts burst out to be hunted.
 function reapHere() {
-  const index = crypt.diggerAt(feet(), figure());
+  const index = crypt.diggerAt(feet());
   crypt.aim(null);
   if (index < 0 || abilities.hunting) return false;
   setMode('wander');

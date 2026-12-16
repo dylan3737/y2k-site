@@ -628,13 +628,15 @@ function wireIpc() {
       if (key !== windowsSeen) { windowsSeen = key; send('windows', list); }
     } finally { windowsBusy = false; }
   };
-  ipcMain.on('windows-want', (_e, on) => {
+  ipcMain.on('windows-want', (_e, on, fast) => {
     clearInterval(windowsTimer);
     windowsTimer = null;
     if (on !== true || (process.platform !== 'darwin' && process.platform !== 'win32')) { windowsSeen = ''; return; }
     lookAtWindows();
-    // PowerShell is slower to ask than osascript.
-    windowsTimer = setInterval(lookAtWindows, process.platform === 'win32' ? 4000 : 1500);
+    // PowerShell is slower to ask than osascript. A ladybug sitting on a window
+    // needs it often, so that it can keep up when the window is dragged.
+    const every = process.platform === 'win32' ? (fast === true ? 1200 : 4000) : (fast === true ? 400 : 1500);
+    windowsTimer = setInterval(lookAtWindows, every);
     windowsTimer.unref();
   });
   ipcMain.on('notify', (_e, { title, body } = {}) => {

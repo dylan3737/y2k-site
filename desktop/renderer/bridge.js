@@ -191,7 +191,7 @@ function browserStandIn() {
     onOverseer: listen('overseer'),
     onDoors: listen('doors'),
     onWindows: listen('windows'),
-    windowsWanted: (on) => { window.__companion.windowsWanted = on === true; },
+    windowsWanted: (on, fast) => { window.__companion.windowsWanted = on === true; window.__companion.windowsFast = fast === true; },
     onFreeProgress: listen('free-progress'),
     onSpeech: listen('speech'),
     onToolCall: listen('tool-call'),

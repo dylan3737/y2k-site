@@ -1,6 +1,7 @@
 // The Crypt's rules: earning, raising, digging, upgrades, milestones and the
 // cap on time uncounted. Plain Node, no clock: every time is passed in.
 import * as crypt from '../crypt.js';
+import * as dragon from '../dragon.js';
 import { parseCommand } from '../offline.js';
 
 let failures = 0;
@@ -298,16 +299,9 @@ check('a Gathering takes the sprites and the toadstools, and each comes back as 
 const ts = blank(T0);
 ts.souls = 1e4; ts.rank = 2;
 crypt.act(ts, { raise: 1, kind: 'snail' }, T0);
-crypt.act(ts, { raise: 1, kind: 'moth' }, T0);
 out = crypt.act(ts, { reap: ts.kinds.indexOf('snail') }, T0 + 9 * HOUR);
 check('a toadstool can be reaped: three ghosts at most, however long it grew', out.ok && out.ghosts === 3 && out.kind === 'snail', JSON.stringify(out));
 check('and it comes back a toadstool, after resting', ts.kinds[ts.born.indexOf(T0 + 9 * HOUR + crypt.REST_MS)] === 'snail', JSON.stringify([ts.born, ts.kinds]));
-crypt.act(ts, { hunt: { caught: 0 } }, T0 + 9 * HOUR);
-const mothAt = ts.kinds.indexOf('moth');
-out = crypt.act(ts, { reap: mothAt }, T0 + 9 * HOUR);
-check('a moth can be reaped: two spirit-lights', out.ok && out.ghosts === 2 && out.lights === 2 && ts.loose === 2, JSON.stringify(out));
-check('and rests as a cocoon, then comes back a moth', ts.kinds.filter((x) => x === 'moth').length === 1 &&
-  /cocoon/.test(crypt.act(ts, { reap: ts.kinds.indexOf('moth') }, T0 + 9 * HOUR).error || ''));
 const toadOnly = blank(T0);
 toadOnly.souls = 1e4; toadOnly.rank = 1;
 crypt.act(toadOnly, { raise: 1, kind: 'snail' }, T0);
@@ -324,14 +318,15 @@ check('a frog gathers half as much again', crypt.perHour(fr) === 1.5 * crypt.RAT
 out = crypt.act(fr, { reap: 0 }, T0 + 3.1 * HOUR);
 check('and grows a ghost every hour and a half', out.ok && out.ghosts === 3 && out.kind === 'frog', JSON.stringify(out));
 
-// The caterpillar: a moth starts as one, and only a turned moth can be reaped.
-const cat = blank(T0);
-cat.souls = 1e4; cat.rank = 2;
-crypt.act(cat, { raise: 1, kind: 'moth' }, T0);
-check('a moth starts as a caterpillar (resting three hours, the last half a cocoon)', cat.born[0] === T0 + crypt.METAMORPHOSIS_MS &&
-  /cocoon/.test(crypt.act(cat, { reap: 0 }, T0 + HOUR).error || ''));
-out = crypt.act(cat, { reap: 0 }, T0 + crypt.METAMORPHOSIS_MS + 1000);
-check('once turned, a moth can be reaped for two spirit-lights', out.ok && out.lights === 2);
+// The lantern child (half as much again, a ghost every hour and a quarter, six at most).
+const kd = blank(T0);
+kd.souls = 1e5; kd.rank = 3;
+crypt.act(kd, { raise: 1, kind: 'child' }, T0);
+check('a lantern child gathers half as much again', crypt.perHour(kd) === 1.5 * crypt.RATE_PER_HOUR);
+out = crypt.act(kd, { reap: 0 }, T0 + 3 * HOUR);
+check('and its lantern takes in a ghost every hour and a quarter', out.ok && out.ghosts === 3 && out.kind === 'child', JSON.stringify(out));
+for (let i = 0; i < 3; i++) crypt.act(kd, { raise: 1, kind: 'child' }, T0);
+check('three lantern children at most', kd.kinds.filter((k) => k === 'child').length === 3);
 
 // The bee: pollen gives a worker a ghost at once; a worker once an hour, the bees once every 20 minutes.
 const hive = blank(T0);
@@ -369,16 +364,19 @@ check('kinds survive a save', crypt.clean(JSON.parse(JSON.stringify(k)), twoHour
 const batty = blank(T0);
 batty.souls = 1e5;
 crypt.act(batty, { raise: 1 }, T0);
-check('a bat waits for Soul warden', /Soul warden/.test(crypt.act(batty, { raise: 1, kind: 'moth' }, T0).error || ''));
+check('a bee waits for Soul warden', /Soul warden/.test(crypt.act(batty, { raise: 1, kind: 'bee' }, T0).error || ''));
 batty.rank = 2;
-out = crypt.act(batty, { raise: 3, kind: 'moth' }, T0);
-check('bats dig nothing, and three at most', out.raised === 3 && crypt.perHour(batty) === crypt.RATE_PER_HOUR && !crypt.act(batty, { raise: 1, kind: 'moth' }, T0).ok &&
-  crypt.view(batty).kinds.find((x) => x.id === 'moth').count === 3 && crypt.MOTH_CATCHES === 2);
+out = crypt.act(batty, { raise: 3, kind: 'bee' }, T0);
+check('bees dig nothing, and three at most', out.raised === 3 && crypt.perHour(batty) === crypt.RATE_PER_HOUR && !crypt.act(batty, { raise: 1, kind: 'bee' }, T0).ok &&
+  crypt.view(batty).kinds.find((x) => x.id === 'bee').count === 3);
 check('a wisp waits for Shade hunter', /Shade hunter/.test(crypt.act(batty, { raise: 1, kind: 'wisp' }, T0).error || ''));
 const oldSave = crypt.clean({ skeletons: 2, born: [T0, T0 + 1], kinds: ['digger', 'lantern'], at: T0 }, T0 + 5);
 check('a lantern bearer from an old save becomes a wisp', oldSave.kinds.join() === 'digger,wisp' && crypt.ripenSpeed(oldSave) === 1.25);
 const older = crypt.clean({ skeletons: 4, born: [T0, T0 + 1, T0 + 2, T0 + 3], kinds: ['ghoul', 'bat', 'digger', 'toadstool'], at: T0 }, T0 + 5);
-check('a ghoul, a bat and a toadstool from an old save become a snail, a moth and a snail', older.kinds.join() === 'snail,moth,digger,snail', older.kinds.join());
+check('a ghoul, a bat and a toadstool from an old save become a snail, a moss sprite and a snail', older.kinds.join() === 'snail,digger,digger,snail', older.kinds.join());
+const gone = crypt.clean({ skeletons: 3, born: [T0, T0 + 1, T0 + 2], kinds: ['moth', 'toad', 'digger'], at: T0 }, T0 + 5);
+check('a moth or a tomb toad from an older save comes back a moss sprite', gone.kinds.join() === 'digger,digger,digger', gone.kinds.join());
+check('and neither can be raised any more', !crypt.act(batty, { raise: 1, kind: 'moth' }, T0).ok && !crypt.act(batty, { raise: 1, kind: 'toad' }, T0).ok);
 check('an unknown kind is refused', !crypt.act(k, { raise: 1, kind: 'dragon' }).ok);
 
 // Sweeping their dirt.
@@ -527,6 +525,27 @@ hr.dragon.hoard.relics = { star: 5, coin: 2 };
 out = crypt.act(hr, { dragon: { ascend: true } }, T0);
 check('ascended, the egg keeps its heirlooms and three fifths of its relics', out.ok && hr.dragon.heirloom === 3 && hr.dragon.hoard.relics.star === 3 && hr.dragon.hoard.relics.coin === 1,
   JSON.stringify(hr.dragon.hoard.relics));
+
+// Reaped workers rest as seeds and do not make the next one dearer; a rank sets how many the garden holds.
+{
+  const k = crypt.clean({ souls: 0, skeletons: 4, kinds: ['digger', 'digger', 'digger', 'digger'], born: [T0 - 1000, T0 - 1000, T0 + 600000, T0 + 600000], rank: 1, at: T0 }, T0);
+  check('resting seeds do not raise the price', crypt.priced(k, T0) === 2 && crypt.kindCost(k, 'digger', T0) === crypt.cost(2));
+  check('a rank sets the room', crypt.roomAt({ rank: 0 }) === 8 && crypt.roomAt({ rank: 3 }) === 23);
+  const full = crypt.clean({ souls: 1e9, skeletons: 8, kinds: Array(8).fill('digger'), born: Array(8).fill(T0 - 1000), rank: 0, at: T0 }, T0);
+  check('a full garden refuses another, and says why', !crypt.raise(full, 1, 'digger', T0).ok && /rank/i.test(crypt.raise(full, 1, 'digger', T0).error));
+}
+
+// The egg tender: it needs a dragon, and an egg warms three times as fast with one.
+{
+  const x = crypt.clean({ souls: 1e6, skeletons: 0, kinds: [], born: [], rank: 2, at: T0 }, T0);
+  check('an egg tender needs a dragon to tend', !crypt.raise(x, 1, 'tender', T0).ok && /dragon/i.test(crypt.raise(x, 1, 'tender', T0).error));
+  const plain = crypt.clean({ souls: 1e6, skeletons: 0, kinds: [], born: [], rank: 2, at: T0, dragon: dragon.freshDragon(T0, () => 0) }, T0);
+  const tended = crypt.clean(JSON.parse(JSON.stringify(plain)), T0);
+  check('with a dragon it can be raised, once', crypt.raise(tended, 1, 'tender', T0).ok && !crypt.raise(tended, 1, 'tender', T0).ok);
+  crypt.act(plain, {}, T0 + 3600000);
+  crypt.act(tended, {}, T0 + 3600000);
+  check('an egg warms three times as fast beside its tender', tended.dragon.warmth > plain.dragon.warmth * 2.9 && plain.dragon.warmth > 0, plain.dragon.warmth + ' vs ' + tended.dragon.warmth);
+}
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll crypt checks passed');
 process.exit(failures ? 1 : 0);

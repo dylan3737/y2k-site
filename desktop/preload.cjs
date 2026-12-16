@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('companion', {
   onOverseer: listen('overseer'),
   onDoors: listen('doors'),
   onWindows: listen('windows'),
-  windowsWanted: (on) => ipcRenderer.send('windows-want', on === true),
+  windowsWanted: (on, fast) => ipcRenderer.send('windows-want', on === true, fast === true),
   onFreeProgress: listen('free-progress'),
   onSpeech: listen('speech'),
   onToolCall: listen('tool-call'),

@@ -51,7 +51,7 @@ export function createCrypt(ctx) {
       const item = el('div', 'crypt-item' + (k.open ? '' : ' is-locked'));
       const text = el('div');
       text.append(el('b', null, k.name + (k.count ? ' · ' + k.count : '')),
-        el('span', 'muted', k.open ? k.blurb : k.blurb + ' Opens at ' + k.rank + '.'));
+        el('span', 'muted', k.open ? k.blurb : k.needsDragon ? k.blurb : k.blurb + ' Opens at ' + k.rank + '.'));
       const full = k.most !== null && k.count >= k.most;
       const get = chip(!k.open ? '🔒' : full ? 'Full' : String(k.cost), () => raise(1, k.id), 'solid');
       get.dataset.kind = k.id;
@@ -131,13 +131,13 @@ export function createCrypt(ctx) {
   const W_BONE = 36;
   // How each walks: its pace (pixels a second), and whether it is drawn
   // facing left (so it is flipped to go right).
-  const PACE = { digger: 24, snail: 6, frog: 70, caterpillar: 8, robin: 60, ladybug: 10 };
+  const PACE = { digger: 24, snail: 6, frog: 70, robin: 60, ladybug: 10, child: 20, tender: 22 };
   const FACES_LEFT = new Set(['snail', 'robin', 'ladybug']);
   // Those that crawl keep moving their legs (frames) as they go; frogs and
   // robins hop; sprites bob.
-  const CRAWLS = new Set(['snail', 'caterpillar', 'ladybug']);
+  const CRAWLS = new Set(['snail', 'ladybug']);
   // Which can be reaped: the ones that grow ghosts.
-  const REAPABLE = new Set(['digger', 'snail', 'frog']);
+  const REAPABLE = new Set(['digger', 'snail', 'frog', 'child']);
   const SPOTS = [6, 43, 80, 25, 62, 15, 52, 90, 34, 71, 11, 57, 86, 20, 47, 75];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fallen = [];
@@ -167,6 +167,9 @@ export function createCrypt(ctx) {
   // Somewhere to go: not too near the others, nor where they are headed.
   function destination(d) {
     for (let tries = 0; tries < 12; tries++) {
+      // A tender stays close to the egg it warms.
+      const egg = d.kind === 'tender' && ctx.dragon && ctx.dragon.eggBox();
+      if (egg) return Math.max(8, Math.min(span(), egg.left + egg.width / 2 + (Math.random() < 0.5 ? -1 : 1) * rand(34, 70)));
       const x = Math.max(8, Math.min(span(), d.x + (Math.random() < 0.5 ? -1 : 1) * rand(80, 380)));
       if (diggers.every((o) => o === d || Math.abs((o.to ?? o.x) - x) > 46)) return x;
     }
@@ -192,6 +195,7 @@ export function createCrypt(ctx) {
     if (d.mode !== 'held') {
       setMode(d, 'held', Infinity);
       d.perch = null;
+      d.rider = null;
       d.node.classList.add('is-held');
       d.node.classList.remove('is-faded');
       d.to = null;
@@ -212,6 +216,8 @@ export function createCrypt(ctx) {
       d.node.classList.add('is-startled');
       return;
     }
+    // A ladybug let go at the top edge of a window settles on it.
+    if (d.kind === 'ladybug' && !still && settleOnWindow(d)) return;
     // Down it falls, lands with a bump, and digs where it landed.
     d.node.style.bottom = '0px';
     setTimeout(() => {
@@ -230,13 +236,18 @@ export function createCrypt(ctx) {
   // part under reduced motion.
   let windowsNow = [];
   let askedWindows = false;
+  let askedFast = false;
   const WIDTH = 24;
+  // Asks main to look at the windows while a ladybug shows, and to look fast
+  // while one sits on a window (so it keeps up when the window is dragged).
   function wantWindows() {
     const want = !still && !document.hidden && diggers.some((x) => x.kind === 'ladybug');
-    if (want !== askedWindows) {
+    const fast = want && diggers.some((x) => x.perch);
+    if (want !== askedWindows || fast !== askedFast) {
       askedWindows = want;
+      askedFast = fast;
       if (!want) windowsNow = [];
-      if (companion.windowsWanted) companion.windowsWanted(want);
+      ctx.windows.want('ladybugs', want, fast);
     }
   }
   setInterval(wantWindows, 4000);
@@ -249,6 +260,7 @@ export function createCrypt(ctx) {
   }
   function leavePerch(d) {
     d.perch = null;
+    wantWindows();
     d.to = null;
     d.node.style.transitionDuration = '0s, 0.2s, 0.6s';
     d.node.style.bottom = '0px';
@@ -278,25 +290,109 @@ export function createCrypt(ctx) {
     const edge = open[Math.floor(Math.random() * open.length)];
     const to = rand(edge.x0, edge.x1 - WIDTH);
     const seconds = Math.max(1.5, Math.hypot(to - d.x, innerHeight - edge.y) / 160);
-    d.perch = { id: edge.id };
+    const win = windowsNow.find((w) => w.id === edge.id);
+    d.perch = { id: edge.id, wx: win ? win.x : 0 };
+    wantWindows();
     d.to = to;
     face(d, to < d.x);
     setMode(d, 'walk', seconds * 1000);
     perchTo(d, to, edge.y, seconds);
     return true;
   }
-  // The windows moved, closed or were covered: those on them go with them, or drop.
-  companion.onWindows && companion.onWindows((list) => {
+  // A ladybug put down near the top edge of a window (its feet within reach of
+  // the stretch nothing covers) stays on it, as if it had flown there.
+  const SETTLE_REACH = 40;
+  function settleOnWindow(d) {
+    const r = d.node.getBoundingClientRect();
+    const mid = r.left + r.width / 2;
+    let best = null;
+    for (const e of edges(windowsNow)) {
+      const off = Math.abs(r.bottom - e.y);
+      if (off > SETTLE_REACH || mid < e.x0 - WIDTH / 2 || mid > e.x1 + WIDTH / 2) continue;
+      if (!best || off < best.off) best = { e, off };
+    }
+    if (!best) return false;
+    const { e } = best;
+    const win = windowsNow.find((w) => w.id === e.id);
+    d.perch = { id: e.id, wx: win ? win.x : 0 };
+    d.to = null;
+    d.node.classList.remove('is-held');
+    perchTo(d, Math.max(e.x0, Math.min(e.x1 - WIDTH, mid - WIDTH / 2)), e.y, 0.25);
+    setMode(d, 'look', 1800);
+    wantWindows();
+    return true;
+  }
+  // --- A ladybug on the dragon -------------------------------------------------
+  // Now and then one climbs up and sits on the dragon's back, going where it
+  // goes. After a while it tickles, and the dragon sneezes it off.
+  function rideSync(d, seconds) {
+    const box = ctx.dragon && ctx.dragon.rideable() ? ctx.dragon.box() : null;
+    if (!box) return false;
+    perchTo(d, box.left + box.width * d.rider.at - WIDTH / 2, box.top + box.height * 0.22, seconds);
+    return true;
+  }
+  function mount(d) {
+    if (still || !ctx.dragon.rideable() || diggers.some((o) => o.rider)) return false;
+    const box = ctx.dragon.box();
+    const climb = Math.max(1.5, Math.hypot(box.left - d.x, innerHeight - box.top) / 160);
+    // (Once it is up it is kept on the dragon every frame: a dragon in flight moves faster than a glide can follow.)
+    d.rider = { at: rand(0.35, 0.65), until: performance.now() + rand(7000, 14000), up: performance.now() + climb * 1000 };
+    d.to = null;
+    setMode(d, 'look', 600000);
+    rideSync(d, climb);
+    ridePump();
+    return true;
+  }
+  function dismount(d, sneezed) {
+    d.rider = null;
+    leavePerch(d);
+    if (!sneezed) return;
+    d.node.classList.remove('is-startled');
+    void d.node.offsetWidth;
+    d.node.classList.add('is-startled');
+  }
+  let pumping = false;
+  function ridePump() {
+    if (pumping) return;
+    pumping = true;
+    const frame = () => {
+      const riders = diggers.filter((d) => d.rider && d.mode !== 'held');
+      for (const d of riders) if (performance.now() >= d.rider.up) rideSync(d, 0);
+      if (riders.length) requestAnimationFrame(frame); else pumping = false;
+    };
+    requestAnimationFrame(frame);
+  }
+  setInterval(() => {
+    for (const d of diggers) {
+      if (!d.rider) continue;
+      if (d.mode === 'held') { d.rider = null; continue; }
+      if (performance.now() < d.rider.up) { if (!rideSync(d, Math.max(0.45, (d.rider.up - performance.now()) / 1000))) dismount(d, false); continue; }
+      if (!rideSync(d, 0)) { dismount(d, false); continue; }
+      if (performance.now() >= d.rider.until) { ctx.dragon.sneeze(); dismount(d, true); }
+    }
+  }, 400);
+
+  // The windows moved, closed or were covered: those on them go with them
+  // (the ladybug keeps its place on the window as it is dragged), or drop.
+  ctx.windows.onChange((list) => {
     windowsNow = Array.isArray(list) ? list : [];
     for (const d of diggers) {
       if (!d.perch || d.mode === 'held') continue;
+      const win = windowsNow.find((w) => w.id === d.perch.id);
       const here = edges(windowsNow).filter((e) => e.id === d.perch.id);
-      // The nearest stretch of its window's edge, if any is left.
-      const edge = here.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - d.x) - Math.abs((b.x0 + b.x1) / 2 - d.x))[0];
-      if (!edge) { leavePerch(d); continue; }
-      const x = Math.max(edge.x0, Math.min(edge.x1 - WIDTH, d.x));
+      if (!win || !here.length) { leavePerch(d); continue; }
+      // How far the window itself moved sideways since it was last seen.
+      const dx = win.x - d.perch.wx;
+      d.perch.wx = win.x;
+      const want = d.x + dx;
+      // The stretch of its window's edge it is on now, or the nearest one left.
+      const edge = here.find((e) => want >= e.x0 - 2 && want + WIDTH <= e.x1 + 2) ||
+        here.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - want) - Math.abs((b.x0 + b.x1) / 2 - want))[0];
+      const x = Math.max(edge.x0, Math.min(edge.x1 - WIDTH, want));
       if (Math.abs(x - d.x) < 1 && d.node.style.bottom === Math.round(innerHeight - edge.y) + 'px') continue;
-      perchTo(d, x, edge.y, 1.3);
+      // Quick, so it keeps up with a window being dragged.
+      if (d.to !== null && d.to !== undefined) d.to += dx;
+      perchTo(d, x, edge.y, 0.3);
     }
   });
 
@@ -305,6 +401,7 @@ export function createCrypt(ctx) {
     const was = d.mode;
     if (d.kind === 'ladybug' && !still) {
       if (d.perch) return perchNext(d);
+      if (ctx.dragon && Math.random() < 0.08 && mount(d)) return;
       if (windowsNow.length && Math.random() < 0.4 && climb(d)) return;
     }
 
@@ -374,47 +471,45 @@ export function createCrypt(ctx) {
     }
   }
 
-  // --- Seeds, moths and wisps --------------------------------------------------
+  // --- Seeds, bees and wisps ---------------------------------------------------
   // A reaped sprite leaves a seed where it was, until it sprouts back there.
-  // Moths flutter about the top of the screen and rest against it;
-  // will-o'-wisps drift above the sprites. Neither takes clicks.
+  // Bees buzz from worker to worker and will-o'-wisps drift above the sprites.
+  // Neither takes clicks.
   const graves = new Map();    // bone id -> { node, x }: its seed
   const flyers = [];           // { id, kind, node, mode, until }
 
   function grave(bone, x) {
     let g = graves.get(bone.id);
-    const moth = bone.kind === 'moth';
     if (!g) {
-      // A moth rests as a cocoon hanging from the top; the others as a seed.
-      const node = el('div', moth ? 'cocoon' : 'seed');
-      node.style.left = Math.round(Math.max(8, Math.min(innerWidth - 40, x)) + (moth ? 0 : W_BONE / 2 - 9)) + 'px';
+      const node = el('div', 'seed');
+      node.style.left = Math.round(Math.max(8, Math.min(innerWidth - 40, x)) + W_BONE / 2 - 9) + 'px';
       field.appendChild(node);
-      g = { node, x };
+      g = { node, x, swept: false };
       graves.set(bone.id, g);
+      // A seed can be swept off the screen with a click; it still sprouts when its time comes.
+      node.classList.add('hit');
+      node.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || g.swept) return;
+        e.stopPropagation();
+        g.swept = true;
+        node.classList.add('is-swept');
+        setTimeout(() => node.remove(), 420);
+      });
     }
-    g.node.title = (moth ? 'A cocoon. It opens in ' : 'A seed. It sprouts in ') + bone.rest + (bone.rest === 1 ? ' minute.' : ' minutes.');
+    g.node.title = 'A seed. It sprouts in ' + bone.rest + (bone.rest === 1 ? ' minute' : ' minutes') + '. Click to sweep it away.';
     return g;
   }
 
   function flyer(bone) {
     let f = flyers.find((x) => x.id === bone.id);
     if (f) return f;
-    const node = el('div', bone.kind === 'moth' ? 'moth hit' : bone.kind === 'bee' ? 'bee' : 'wisp-worker');
+    const node = el('div', bone.kind === 'bee' ? 'bee' : 'wisp-worker');
     node.style.animationDelay = (-Math.random()).toFixed(2) + 's';
     field.appendChild(node);
     f = { id: bone.id, kind: bone.kind, node, mode: '', until: 0, x: rand(40, innerWidth - 80), y: 0 };
     flyers.push(f);
-    if (bone.kind === 'moth') {
-      // Picked up, it flutters in the hand; let go, it flies on from there.
-      const me = f;
-      node.addEventListener('pointerdown', (e) => grabMoth(me, e));
-      node.addEventListener('pointermove', (e) => carryMoth(me, e));
-      node.addEventListener('pointerup', (e) => dropMoth(me, e));
-      node.addEventListener('pointercancel', (e) => dropMoth(me, e));
-    }
-    node.title = { moth: 'A moth: in a hunt, it catches ghosts that would get away', bee: 'A bee: it pollinates, and a worker grows a ghost' }[bone.kind] ||
-      "A will-o'-wisp: the sprouts grow faster";
-    place(f, f.x, bone.kind === 'moth' ? 0 : innerHeight - 140, 0);
+    node.title = bone.kind === 'bee' ? 'A bee: it pollinates, and a worker grows a ghost' : "A will-o'-wisp: the sprouts grow faster";
+    place(f, f.x, innerHeight - 140, 0);
     nextFlight(f);
     return f;
   }
@@ -427,27 +522,9 @@ export function createCrypt(ctx) {
     f.node.style.top = Math.round(f.y) + 'px';
   }
 
-  // What a moth or a wisp does next.
+  // What a bee or a wisp does next.
   function nextFlight(f) {
     const t = performance.now();
-    if (f.kind === 'moth') {
-      if (f.mode !== 'fly' && !still) {
-        // Off it flits, somewhere in the top of the screen.
-        const seconds = rand(2.5, 5);
-        f.node.classList.add('is-flying');
-        f.node.classList.toggle('is-left', Math.random() < 0.5);
-        place(f, rand(20, innerWidth - 90), rand(10, innerHeight * 0.35), seconds);
-        f.mode = 'fly';
-        f.until = t + seconds * 1000;
-      } else {
-        // Up to the top edge, to rest there a while, wings open.
-        f.node.classList.remove('is-flying');
-        place(f, f.x, 0, still ? 0 : 0.8);
-        f.mode = 'hang';
-        f.until = t + rand(15000, 45000);
-      }
-      return;
-    }
     if (f.kind === 'bee') return beeFlight(f, t);
     // A wisp drifts over to hover above one of the sprites.
     const ground = diggers.filter((d) => d.kind === 'digger' && d.mode !== 'held');
@@ -458,40 +535,8 @@ export function createCrypt(ctx) {
     f.until = t + rand(12000, 28000);
   }
 
-  // A moth in the hand: it follows the cursor, wings going; let go, it flies on.
-  let heldMoth = null;
-  function grabMoth(f, e) {
-    if (e.button !== 0 || heldMoth || held) return;
-    e.stopPropagation();
-    e.preventDefault();
-    const r = f.node.getBoundingClientRect();
-    heldMoth = { f, offX: e.clientX - r.left, offY: e.clientY - r.top, moved: 0, x0: e.clientX, y0: e.clientY };
-    try { f.node.setPointerCapture(e.pointerId); } catch {}
-  }
-  function carryMoth(f, e) {
-    if (!heldMoth || heldMoth.f !== f) return;
-    heldMoth.moved = Math.max(heldMoth.moved, Math.hypot(e.clientX - heldMoth.x0, e.clientY - heldMoth.y0));
-    if (heldMoth.moved < 5) return;
-    f.mode = 'held';
-    f.until = Infinity;
-    f.node.classList.add('is-flying', 'is-held');
-    if (e.movementX) f.node.classList.toggle('is-left', e.movementX < 0);
-    place(f, e.clientX - heldMoth.offX, e.clientY - heldMoth.offY, 0);
-  }
-  function dropMoth(f, e) {
-    if (!heldMoth || heldMoth.f !== f) return;
-    heldMoth = null;
-    try { f.node.releasePointerCapture(e.pointerId); } catch {}
-    f.node.classList.remove('is-held');
-    // Off it goes again, from where it was let go.
-    f.mode = 'hang';
-    nextFlight(f);
-  }
-
-  // How a worker shows: on the ground (its kind, or a caterpillar for a moth
-  // still turning), resting (a seed, or a moth's cocoon), or in the air.
+  // How a worker shows: on the ground (its kind), resting (a seed), or in the air.
   function shape(bone) {
-    if (bone.kind === 'moth') return bone.rest ? (bone.rest > 30 ? 'caterpillar' : 'rest') : 'air';
     if (bone.rest) return 'rest';
     return bone.kind === 'wisp' || bone.kind === 'bee' ? 'air' : bone.kind;
   }
@@ -536,16 +581,13 @@ export function createCrypt(ctx) {
       if (as.get(id) !== 'rest') {
         g.node.remove();
         graves.delete(id);
-        // Back: it comes up where its seed (or cocoon) was.
+        // Back: it comes up where its seed was.
         if (as.has(id)) fallen.unshift(g.x);
       }
     }
     for (let i = flyers.length - 1; i >= 0; i--) {
       if (as.get(flyers[i].id) !== 'air') {
         const [f] = flyers.splice(i, 1);
-        if (heldMoth && heldMoth.f === f) heldMoth = null;
-        // A reaped moth's cocoon hangs where it was.
-        if (f.kind === 'moth') fallen.push(f.x);
         f.node.remove();
       }
     }
@@ -561,6 +603,8 @@ export function createCrypt(ctx) {
         // snail's shell or a frog's lily pad.
         if (look === 'digger') node.appendChild(el('div', 'sprout'));
         if (look === 'snail' || look === 'frog') node.appendChild(el('div', 'bloom'));
+        // The lantern child's lantern.
+        if (look === 'child') node.appendChild(el('div', 'lantern'));
         field.appendChild(node);
         d = { id: bone.id, node, x: 0, to: null, mode: 'dig', until: 0, left: false, kind: look };
         const me = d;
@@ -587,9 +631,10 @@ export function createCrypt(ctx) {
       d.node.title = {
         snail: 'A snail: gathers twice as much; ' + bone.ripe + ' of 3 ghosts',
         frog: 'A frog: gathers half as much again; ' + bone.ripe + ' of 4 ghosts',
-        caterpillar: 'A caterpillar: a moth in ' + Math.max(0, bone.rest - 30) + ' minutes, after a cocoon',
+        child: 'A lantern child: gathers half as much again; ' + bone.ripe + ' of 6 ghosts',
         robin: 'A robin: reaped workers come back sooner',
-        ladybug: 'A ladybug: more spirit-lights in hunts'
+        ladybug: 'A ladybug: more spirit-lights in hunts',
+        tender: 'An egg tender: a dragon egg warms three times as fast'
       }[look] || (bone.ripe >= 6 ? 'In full bloom: 6 ghosts' : bone.ripe === 1 ? 'A seedling: 1 ghost' : 'Growing: ' + bone.ripe + ' ghosts');
     }
     fallen.length = 0;
@@ -603,52 +648,18 @@ export function createCrypt(ctx) {
     if (out && out.crypt) update(out.crypt);
   }, 60000);
 
-  // A moth flutters from wherever it is to a point (a ghost getting away) and
-  // back. Resolves when it gets there. One flies in from the top if none is drawn.
-  function swoop(x, y) {
-    return new Promise((resolve) => {
-      const moths = flyers.filter((f) => f.kind === 'moth');
-      const from = moths.length ? moths[Math.floor(Math.random() * moths.length)] : null;
-      const node = el('div', 'moth is-flying is-swooping');
-      const start = from ? { x: from.x, y: from.y } : { x: x < innerWidth / 2 ? -60 : innerWidth, y: 0 };
-      if (from) from.node.style.visibility = 'hidden';
-      node.style.left = Math.round(start.x) + 'px';
-      node.style.top = Math.round(start.y) + 'px';
-      node.classList.toggle('is-left', x < start.x);
-      field.appendChild(node);
-      requestAnimationFrame(() => {
-        node.style.transitionDuration = '0.42s';
-        node.style.left = Math.round(x - 32) + 'px';
-        node.style.top = Math.round(y - 20) + 'px';
-      });
-      setTimeout(() => {
-        resolve();
-        node.style.transitionDuration = '0.5s';
-        node.style.left = Math.round(start.x) + 'px';
-        node.style.top = Math.round(start.y) + 'px';
-        setTimeout(() => { node.remove(); if (from) from.node.style.visibility = ''; }, 520);
-      }, 440);
-    });
-  }
-
-
   // Which drawn sprite is under a point (the reaper's feet), as its place
   // among the garden's sprites, or -1.
-  // What he would reap: a worker on the ground under his feet `p`, or a moth
-  // anywhere he touches (`box`, his whole figure: moths keep to the top of the
-  // screen, out of reach of his feet). As its place among the garden's, or -1.
-  function diggerAt(p, box) {
+  // What he would reap: a worker on the ground under his feet `p`. As its
+  // place among the garden's, or -1.
+  function diggerAt(p) {
     if (!p) return -1;
     const PAD = 18;
     const hit = diggers.find(({ node, mode, kind }) => {
       if (mode === 'held' || !REAPABLE.has(kind)) return false;
       const r = node.getBoundingClientRect();
       return p.x >= r.left - PAD && p.x <= r.right + PAD && p.y >= r.top - PAD && p.y <= r.bottom + PAD;
-    }) || (box && flyers.find(({ node, kind, mode }) => {
-      if (kind !== 'moth' || mode === 'held') return false;
-      const r = node.getBoundingClientRect();
-      return box.left < r.right - 8 && box.right > r.left + 8 && box.top < r.bottom - 6 && box.bottom > r.top + 6;
-    }));
+    });
     return hit ? (now.bones || []).findIndex((b) => b.id === hit.id) : -1;
   }
 
@@ -665,8 +676,8 @@ export function createCrypt(ctx) {
   }
 
   // Light up the sprite under a point; null puts the light out.
-  function aim(p, box) {
-    const i = diggerAt(p, box);
+  function aim(p) {
+    const i = diggerAt(p);
     const id = i >= 0 ? now.bones[i].id : null;
     for (const d of diggers) d.node.classList.toggle('is-aimed', d.id === id);
     for (const f of flyers) f.node.classList.toggle('is-aimed', f.id === id);
@@ -703,8 +714,8 @@ export function createCrypt(ctx) {
     if (out.ok) {
       sound.chime();
       const what = { snail: 'A snail. Take your time.', frog: 'A frog. It approves of nothing.', bee: 'Busy, busy.',
-        moth: 'A caterpillar. Give it a few hours.', robin: 'A robin. It sings at dawn. And noon.', wisp: 'A light that is not yours to follow.',
-        ladybug: 'A ladybug. For luck.' }[out.kind];
+        child: 'A small light. Be kind to it.', robin: 'A robin. It sings at dawn. And noon.', wisp: 'A light that is not yours to follow.',
+        ladybug: 'A ladybug. For luck.', tender: 'It goes straight to the egg.' }[out.kind];
       say(what && out.raised === 1 ? what : out.raised === 1 ? 'Grow.' : out.raised + ' sprout.', 2500);
     } else if (card.isOpen(owner)) {
       say(out.error, 4000);
@@ -766,6 +777,7 @@ export function createCrypt(ctx) {
 
   return {
     // For the page tests: a ladybug at once climbs onto a window, instead of when it next decides.
+    rideNow() { const d = diggers.find((x) => x.kind === 'ladybug' && x.mode !== 'held'); if (!d || d.perch || d.rider) return false; return mount(d); },
     perchNow() { const d = diggers.find((x) => x.kind === 'ladybug' && x.mode !== 'held'); return !!d && !d.perch && climb(d); },
     open(which) {
       if (which) tab = which;
@@ -812,11 +824,8 @@ export function createCrypt(ctx) {
     // Where a worker of a kind is (the dragon likes to watch the snails).
     workerBox: (kind) => { const d = diggers.find((x) => x.kind === kind); return d ? d.node.getBoundingClientRect() : null; },
     near,
-    swoop,
-    // How many moths are about, not cocoons (each saves two ghosts a hunt).
-    moths: () => now.moths || 0,
     // One is in the hand: the window keeps taking the mouse until it is let go.
-    holding: () => !!held || !!heldMoth,
+    holding: () => !!held,
     // Every sprite moves on to whatever it does next (for the tests).
     stir() { for (const d of diggers) { d.until = 0; next(d); } },
     get: () => now,
