@@ -1,6 +1,7 @@
 // The Crypt's rules: earning, raising, digging, upgrades, milestones and the
 // cap on time uncounted. Plain Node, no clock: every time is passed in.
 import * as crypt from '../crypt.js';
+import * as dragon from '../dragon.js';
 import { parseCommand } from '../offline.js';
 
 let failures = 0;
@@ -532,6 +533,18 @@ check('ascended, the egg keeps its heirlooms and three fifths of its relics', ou
   check('a rank sets the room', crypt.roomAt({ rank: 0 }) === 8 && crypt.roomAt({ rank: 3 }) === 23);
   const full = crypt.clean({ souls: 1e9, skeletons: 8, kinds: Array(8).fill('digger'), born: Array(8).fill(T0 - 1000), rank: 0, at: T0 }, T0);
   check('a full garden refuses another, and says why', !crypt.raise(full, 1, 'digger', T0).ok && /rank/i.test(crypt.raise(full, 1, 'digger', T0).error));
+}
+
+// The egg tender: it needs a dragon, and an egg warms three times as fast with one.
+{
+  const x = crypt.clean({ souls: 1e6, skeletons: 0, kinds: [], born: [], rank: 2, at: T0 }, T0);
+  check('an egg tender needs a dragon to tend', !crypt.raise(x, 1, 'tender', T0).ok && /dragon/i.test(crypt.raise(x, 1, 'tender', T0).error));
+  const plain = crypt.clean({ souls: 1e6, skeletons: 0, kinds: [], born: [], rank: 2, at: T0, dragon: dragon.freshDragon(T0, () => 0) }, T0);
+  const tended = crypt.clean(JSON.parse(JSON.stringify(plain)), T0);
+  check('with a dragon it can be raised, once', crypt.raise(tended, 1, 'tender', T0).ok && !crypt.raise(tended, 1, 'tender', T0).ok);
+  crypt.act(plain, {}, T0 + 3600000);
+  crypt.act(tended, {}, T0 + 3600000);
+  check('an egg warms three times as fast beside its tender', tended.dragon.warmth > plain.dragon.warmth * 2.9 && plain.dragon.warmth > 0, plain.dragon.warmth + ' vs ' + tended.dragon.warmth);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll crypt checks passed');

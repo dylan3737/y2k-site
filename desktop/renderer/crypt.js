@@ -51,7 +51,7 @@ export function createCrypt(ctx) {
       const item = el('div', 'crypt-item' + (k.open ? '' : ' is-locked'));
       const text = el('div');
       text.append(el('b', null, k.name + (k.count ? ' · ' + k.count : '')),
-        el('span', 'muted', k.open ? k.blurb : k.blurb + ' Opens at ' + k.rank + '.'));
+        el('span', 'muted', k.open ? k.blurb : k.needsDragon ? k.blurb : k.blurb + ' Opens at ' + k.rank + '.'));
       const full = k.most !== null && k.count >= k.most;
       const get = chip(!k.open ? '🔒' : full ? 'Full' : String(k.cost), () => raise(1, k.id), 'solid');
       get.dataset.kind = k.id;
@@ -131,7 +131,7 @@ export function createCrypt(ctx) {
   const W_BONE = 36;
   // How each walks: its pace (pixels a second), and whether it is drawn
   // facing left (so it is flipped to go right).
-  const PACE = { digger: 24, snail: 6, frog: 70, robin: 60, ladybug: 10, child: 20 };
+  const PACE = { digger: 24, snail: 6, frog: 70, robin: 60, ladybug: 10, child: 20, tender: 22 };
   const FACES_LEFT = new Set(['snail', 'robin', 'ladybug']);
   // Those that crawl keep moving their legs (frames) as they go; frogs and
   // robins hop; sprites bob.
@@ -167,6 +167,9 @@ export function createCrypt(ctx) {
   // Somewhere to go: not too near the others, nor where they are headed.
   function destination(d) {
     for (let tries = 0; tries < 12; tries++) {
+      // A tender stays close to the egg it warms.
+      const egg = d.kind === 'tender' && ctx.dragon && ctx.dragon.eggBox();
+      if (egg) return Math.max(8, Math.min(span(), egg.left + egg.width / 2 + (Math.random() < 0.5 ? -1 : 1) * rand(34, 70)));
       const x = Math.max(8, Math.min(span(), d.x + (Math.random() < 0.5 ? -1 : 1) * rand(80, 380)));
       if (diggers.every((o) => o === d || Math.abs((o.to ?? o.x) - x) > 46)) return x;
     }
@@ -331,10 +334,13 @@ export function createCrypt(ctx) {
   function mount(d) {
     if (still || !ctx.dragon.rideable() || diggers.some((o) => o.rider)) return false;
     const box = ctx.dragon.box();
-    d.rider = { at: rand(0.35, 0.65), until: performance.now() + rand(7000, 14000) };
+    const climb = Math.max(1.5, Math.hypot(box.left - d.x, innerHeight - box.top) / 160);
+    // (Once it is up it is kept on the dragon every frame: a dragon in flight moves faster than a glide can follow.)
+    d.rider = { at: rand(0.35, 0.65), until: performance.now() + rand(7000, 14000), up: performance.now() + climb * 1000 };
     d.to = null;
     setMode(d, 'look', 600000);
-    rideSync(d, Math.max(1.5, Math.hypot(box.left - d.x, innerHeight - box.top) / 160));
+    rideSync(d, climb);
+    ridePump();
     return true;
   }
   function dismount(d, sneezed) {
@@ -345,11 +351,23 @@ export function createCrypt(ctx) {
     void d.node.offsetWidth;
     d.node.classList.add('is-startled');
   }
+  let pumping = false;
+  function ridePump() {
+    if (pumping) return;
+    pumping = true;
+    const frame = () => {
+      const riders = diggers.filter((d) => d.rider && d.mode !== 'held');
+      for (const d of riders) if (performance.now() >= d.rider.up) rideSync(d, 0);
+      if (riders.length) requestAnimationFrame(frame); else pumping = false;
+    };
+    requestAnimationFrame(frame);
+  }
   setInterval(() => {
     for (const d of diggers) {
       if (!d.rider) continue;
       if (d.mode === 'held') { d.rider = null; continue; }
-      if (!rideSync(d, 0.45)) { dismount(d, false); continue; }
+      if (performance.now() < d.rider.up) { if (!rideSync(d, Math.max(0.45, (d.rider.up - performance.now()) / 1000))) dismount(d, false); continue; }
+      if (!rideSync(d, 0)) { dismount(d, false); continue; }
       if (performance.now() >= d.rider.until) { ctx.dragon.sneeze(); dismount(d, true); }
     }
   }, 400);
@@ -615,7 +633,8 @@ export function createCrypt(ctx) {
         frog: 'A frog: gathers half as much again; ' + bone.ripe + ' of 4 ghosts',
         child: 'A lantern child: gathers half as much again; ' + bone.ripe + ' of 6 ghosts',
         robin: 'A robin: reaped workers come back sooner',
-        ladybug: 'A ladybug: more spirit-lights in hunts'
+        ladybug: 'A ladybug: more spirit-lights in hunts',
+        tender: 'An egg tender: a dragon egg warms three times as fast'
       }[look] || (bone.ripe >= 6 ? 'In full bloom: 6 ghosts' : bone.ripe === 1 ? 'A seedling: 1 ghost' : 'Growing: ' + bone.ripe + ' ghosts');
     }
     fallen.length = 0;
@@ -696,7 +715,7 @@ export function createCrypt(ctx) {
       sound.chime();
       const what = { snail: 'A snail. Take your time.', frog: 'A frog. It approves of nothing.', bee: 'Busy, busy.',
         child: 'A small light. Be kind to it.', robin: 'A robin. It sings at dawn. And noon.', wisp: 'A light that is not yours to follow.',
-        ladybug: 'A ladybug. For luck.' }[out.kind];
+        ladybug: 'A ladybug. For luck.', tender: 'It goes straight to the egg.' }[out.kind];
       say(what && out.raised === 1 ? what : out.raised === 1 ? 'Grow.' : out.raised + ' sprout.', 2500);
     } else if (card.isOpen(owner)) {
       say(out.error, 4000);

@@ -769,6 +769,9 @@ try {
   await page.waitForTimeout(300);
   check('stopped, it is not sparring', !(await page.evaluate(() => window.__reaper.dragon.get().sparring)));
   await page.evaluate(() => window.__reaper.dragon.close());
+  await setDragon({ armory: { barding: 1, claws: 0, gorget: 3, mail: 0 } });
+  await reopen();
+  check('what it has forged hangs on a rack: one piece each, none for those not made', (await page.locator('.armory-rack .armory-piece').count()) === 2);
   await setDragon(JSON.parse(keptDragon));
   await reopen();
 

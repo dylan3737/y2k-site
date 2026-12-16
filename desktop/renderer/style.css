@@ -285,9 +285,10 @@ body.is-capturing * { visibility: hidden !important; }
 .digger.is-frog { --sheet-w: 224px; width: 56px; height: 44px; background-image: url('../assets/frog.png'); background-size: 224px 44px; }
 .digger.is-child { --sheet-w: 160px; width: 40px; height: 48px; background-image: url('../assets/child.png'); background-size: 160px 48px; }
 .digger.is-robin { --sheet-w: 160px; width: 40px; height: 40px; background-image: url('../assets/robin.png'); background-size: 160px 40px; }
+.digger.is-tender { --sheet-w: 160px; width: 40px; height: 48px; background-image: url('../assets/tender.png'); background-size: 160px 48px; }
 .digger.is-ladybug { --sheet-w: 48px; --frames: 2; width: 24px; height: 20px; background-image: url('../assets/ladybug.png'); background-size: 48px 20px; }
 /* Crawlers keep their legs going as they go; frogs and robins hop along. */
-.digger.is-snail.is-walking, .digger.is-ladybug.is-walking, .digger.is-child.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
+.digger.is-snail.is-walking, .digger.is-ladybug.is-walking, .digger.is-child.is-walking, .digger.is-tender.is-walking { animation: dig 1s steps(var(--frames)) infinite; }
 .digger.is-frog.is-walking, .digger.is-robin.is-walking { animation: dig 1.2s steps(var(--frames)) infinite paused, hop 0.45s ease-out infinite; }
 /* A frog sits and blinks; a robin pecks: their work runs slower. */
 .digger.is-frog, .digger.is-robin { animation-duration: 2.4s; }
@@ -387,6 +388,9 @@ body.is-capturing * { visibility: hidden !important; }
 .dragon { filter: drop-shadow(0 0 4px var(--glow)); }
 /* Its art faces left; going right, it turns. */
 .dragon.is-right { scale: -1 1; }
+/* What it has forged, on a rack at the bottom corner: bronze, silver, gold by level. */
+.armory-rack { position: fixed; right: 10px; bottom: 6px; display: flex; gap: 2px; padding: 2px 4px; background: rgba(40, 28, 24, 0.55); border: 2px solid #2a1d17; border-radius: 4px; z-index: 3; }
+.armory-piece { width: 32px; height: 32px; background: url('../assets/armory.png') 0 0 / 384px 32px; image-rendering: pixelated; }
 .dragon.is-napping { animation-duration: 4s; filter: brightness(0.85) drop-shadow(0 0 3px var(--glow)); }
 /* The egg: it rocks gently, and shows its cracks when it is nearly ready. */
 .dragon.is-egg { animation: egg-rock 3s ease-in-out infinite; transform-origin: 50% 100%; background-position: 0 0; }

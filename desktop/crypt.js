@@ -102,8 +102,11 @@ export const KINDS = [
   { id: 'robin', name: 'Robin', blurb: 'Hops about and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two.', dig: 0, ghosts: false, price: 3, rank: 3, most: 2 },
   { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 2.5, rank: 3, most: 3 },
   { id: 'wisp', name: "Will-o'-wisp", blurb: 'A drifting flame. Gathers nothing, but every sprout grows a quarter faster for each.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
-  { id: 'ladybug', name: 'Ladybug', blurb: 'Brings luck: each one makes spirit-lights more likely in a hunt.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 }
+  { id: 'ladybug', name: 'Ladybug', blurb: 'Brings luck: each one makes spirit-lights more likely in a hunt.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
+  { id: 'tender', name: 'Egg tender', blurb: 'Sits by a dragon egg with a warm brick and keeps it snug: the egg warms three times as fast. Needs a dragon.', dig: 0, ghosts: false, price: 2, rank: 2, most: 1, dragon: true }
 ];
+// What an egg tender adds to a dragon egg's warmth an hour (it warms by WARM_PER_HOUR alone).
+export const TENDER_WARM = 8;
 // The furthest ahead a saved worker may be due to come back (older saves had moths, which turned in a few hours).
 const MAX_WAIT_MS = 3 * 60 * 60000;
 // A bee pollinates once in this long (shared among the bees), and a worker
@@ -364,6 +367,9 @@ export function earn(c, deed, n, now = Date.now()) {
   return gained;
 }
 
+// The warmth an egg gets from its tenders, an hour.
+const warmerOf = (c) => (c.kinds ? counted(c, 'tender') : 0) * TENDER_WARM;
+
 // What the next one of a kind costs.
 // (Only the workers that are up count: one reaped rests as a seed, and does not make the next dearer.)
 export const priced = (c, now = Date.now()) => (c.born ? c.born.slice(0, c.skeletons).filter((t) => t === undefined || t <= now + 1000).length : c.skeletons);
@@ -373,6 +379,7 @@ export const kindCost = (c, id = 'digger', now = Date.now()) => Math.ceil(cost(p
 export function raise(c, count = 1, kind = 'digger', now = Date.now()) {
   const k = KIND_BY_ID.get(kind || 'digger');
   if (!k) return { ok: false, raised: 0, error: 'No such kind. There are: ' + KINDS.map((x) => x.id).join(', ') + '.' };
+  if (k.dragon && !c.dragon) return { ok: false, raised: 0, error: 'An egg tender needs a dragon to tend. Take the egg first.' };
   if ((c.rank || 0) < k.rank) return { ok: false, raised: 0, error: k.name + 's answer only a ' + RANKS[k.rank].name + '. Reach that rank first.' };
   const wanted = Math.max(1, Math.min(50, Math.floor(Number(count)) || 1));
   let raised = 0;
@@ -770,7 +777,7 @@ export function dragonAct(c, a, now = Date.now()) {
   }
   const d = c.dragon;
   if (!d) return { ok: false, error: 'There is no dragon yet. Take the egg first.' };
-  const aged = dragons.age(d, now);
+  const aged = dragons.age(d, now, warmerOf(c));
   let out;
   if (a.pet) {
     out = dragons.pet(d, now);
@@ -886,7 +893,7 @@ export function act(c, action, now = Date.now()) {
   settle(c, now);
   tally(c, now);
   // The dragon's time passes too: the egg warms, and may hatch.
-  const aged = c.dragon ? dragons.age(c.dragon, now) : {};
+  const aged = c.dragon ? dragons.age(c.dragon, now, warmerOf(c)) : {};
   // A job that has ended: the dragon is done, and the garden tells of it.
   const home = c.dragon ? dragons.collectJob(c.dragon, now) : { ok: false };
   const a = action && typeof action === 'object' ? action : {};
@@ -927,7 +934,7 @@ export function view(c, now = Date.now()) {
       ...(t > now + 1000 ? { rest: Math.max(1, Math.round((t - now) / 60000)) } : {}) })),
     kinds: KINDS.map((k) => ({
       id: k.id, name: k.name, blurb: k.blurb, count: c.kinds ? counted(c, k.id) : 0, most: Number.isFinite(k.most) ? k.most : null,
-      cost: kindCost(c, k.id, now), open: (c.rank || 0) >= k.rank, rank: RANKS[k.rank].name
+      cost: kindCost(c, k.id, now), open: (c.rank || 0) >= k.rank && (!k.dragon || !!c.dragon), rank: RANKS[k.rank].name, needsDragon: !!k.dragon && !c.dragon
     })),
     loose: c.loose,
     dragon: dragons.viewDragon(c.dragon, now),

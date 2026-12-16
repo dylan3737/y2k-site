@@ -257,9 +257,9 @@ export function buyHeirloom(d) {
 const topStage = (d) => (d.lineage >= 2 ? 5 : 4);
 
 // Time passing: the egg warms, energy returns, bond fades if it is neglected.
-export function age(d, now = Date.now()) {
+export function age(d, now = Date.now(), warmer = 0) {
   const hours = Math.max(0, (now - d.at) / HOUR);
-  if (d.stage === 0) d.warmth = clamp(d.warmth + hours * WARM_PER_HOUR, 0, 100);
+  if (d.stage === 0) d.warmth = clamp(d.warmth + hours * (WARM_PER_HOUR + Math.max(0, warmer)), 0, 100);
   d.energy = clamp(d.energy + hours * ENERGY_PER_HOUR * (1 + armor(d, 'gorget')), 0, 100);
   // Fading starts a day after it was last cared for: of the time since the
   // last count, only the part past that day counts.
