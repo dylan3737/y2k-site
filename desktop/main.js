@@ -52,10 +52,9 @@ const state = {
   // Whose mind Speak borrows: 'free' (built in, on this computer), 'claude' (an
   // API key), 'ollama' (the user's own Ollama) or 'offline' (plain commands only).
   brain: 'free', localModel: null,
-  // Which Claude Code model big self-work jobs use: haiku, sonnet or opus.
+  // Which Claude Code model self-work jobs use: haiku, sonnet or opus. (Claude
+  // Code does all his coding: an older save's selfEngine is no longer read.)
   bigJobModel: 'haiku',
-  // Which coding agent works on him: 'local' (free, on this computer) or 'claude'.
-  selfEngine: 'local',
   // The idle game: banked souls and the skeletons that dig for more.
   crypt: crypt.fresh(), minions: true,
   // Kinds of worker kept off the screen.
@@ -102,7 +101,6 @@ const tilde = (p) => (p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().le
 // The free mind is put to sleep for a job that needs the memory, but not while it is still
 // writing the reply that follows the tool call that started it ("fetch failed"). The job's own
 // script puts it to sleep as well.
-const unloadSoon = () => setTimeout(() => freeMind.unload(), 20000).unref();
 
 // What the skeletons dug while the app was shut, told to the page once.
 let dugWhileShut = 0;
@@ -563,7 +561,6 @@ function wireIpc() {
     today: today(),
     hasKey: hasKey(),
     brain: getBrain().kind,
-    selfEngine: state.selfEngine === 'claude' ? 'claude' : 'local',
     minions: state.minions,
     hiddenKinds: state.hiddenKinds,
     roam: state.roam,
@@ -736,8 +733,7 @@ function wireIpc() {
     if (action === 'cancel') return projectwork.cancelJob(dataDir);
     if (action === 'undo') return projectwork.undoJob(dataDir);
     if (!there) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
-    const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here });
-    const have = { local: !!server && fs.existsSync(server), claude: await claudeInstalled() };
+    const have = { claude: await claudeInstalled() };
     // A fix for failing checks: what failed and its log come from GitHub, for the pull request named.
     let fix = null;
     if (i.ci && (action === 'plan' || action === 'start')) {
@@ -745,31 +741,24 @@ function wireIpc() {
       if (!fix.ok) return fix;
     }
     const request = fix ? fix.request : i.request;
-    const picked = projectwork.plan(request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { engine: i.engine, model: i.model } });
+    const picked = projectwork.plan(request, { folder: there.folder, history: state.projectOutcomes || [], have, ask: { model: i.model } });
     if (action === 'plan') return picked.ok ? { ok: true, result: { project: there.name, where: tilde(there.folder), ...picked, ...(fix ? { ci: fix.info } : {}) } } : picked;
     if (action === 'start') {
       if (!picked.ok) return picked;
       // The page asked about this pick; it is the one used.
-      if (picked.engine === 'local') unloadSoon();
-      return projectwork.start({ request, folder: there.folder, engine: picked.engine, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir, server,
+      return projectwork.start({ request, folder: there.folder, model: picked.model, kind: picked.kind, rung: picked.rung, dataDir,
         otherRunning: () => selfwork.isRunning(dataDir), from: fix ? fix.from : undefined });
     }
     return { ok: false, error: 'action must be plan, start, status, cancel or undo' };
   });
-  // Working on himself: a script in Terminal the user watches (selfwork.js).
-  // Asked in the page first. The local coding mind needs the memory, so the
-  // free mind is put to sleep first.
+  // Working on himself: Claude Code, in a script in Terminal the user watches
+  // (selfwork.js). Asked in the page first.
   const jobOptions = (input = {}) => {
-    // Free, on this computer, unless Claude Code is asked for by name.
-    const engine = input.engine === 'claude' || input.model ? 'claude' : 'local';
-    if (engine === 'local') unloadSoon();
     return {
-      engine,
-      // Named for this job.
+      // Named for this job, or the saved one (Haiku).
       claudeModel: selfwork.pickClaudeModel(input.model || state.bigJobModel),
       info: selfwork.readBuildInfo(path.join(app.getAppPath(), 'build-info.json')),
       dataDir: app.getPath('userData'),
-      server: process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here }),
       // The .app this is, to put the rebuilt one in its place.
       appPath: app.isPackaged ? path.resolve(process.execPath, '..', '..', '..') : '/Applications/Reaper.app'
     };

@@ -371,7 +371,7 @@ try {
       if (input.name === 'locked') return { ok: false, error: 'The user said no.' };
       return { ok: true, result: { project: input.name, repo: 'me/' + input.name } };
     }
-    if (name === 'project_work') return { ok: true, result: { engine: 'the free local mind', project: 'still', branch: 'reaper/add-1' } };
+    if (name === 'project_work') return { ok: true, result: { engine: 'Claude Code on Claude Haiku 5.5', project: 'still', branch: 'reaper/add-1' } };
     return { ok: true, result: {} };
   } });
   const askRepo = (text) => new Promise((resolve) => { const ev = []; repoOracle.ask(text, (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
@@ -401,7 +401,7 @@ try {
     projectCalls.push(name + (input.action ? ':' + input.action : ''));
     if (name === 'project' && input.action === 'choose') { chosen.yes = true; return { ok: true, result: { project: 'shop' } }; }
     if (name === 'project_work') {
-      return chosen.yes ? { ok: true, result: { engine: 'the free local mind', project: 'shop', branch: 'reaper/add-1' } }
+      return chosen.yes ? { ok: true, result: { engine: 'Claude Code on Claude Haiku 5.5', project: 'shop', branch: 'reaper/add-1' } }
         : { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
     }
     return { ok: true, result: {} };

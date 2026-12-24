@@ -185,7 +185,7 @@ try {
   script = [toolTurn('project_work', '{"action":"plan","request":"rename the label on the button","engine":"local"}'), TEXT_TURN];
   toolCalls.length = 0;
   await ask('rename the label on the button in my project, free mind please');
-  check('and so is the free mind when they say so', toolCalls[0] && toolCalls[0].input.engine === 'local', JSON.stringify(toolCalls[0]));
+  check('there is one coding engine now: even a free mind they ask for is not passed on as one', toolCalls[0] && !('engine' in toolCalls[0].input), JSON.stringify(toolCalls[0]));
 
   // Secrets are not kept, and one kept before this check is never shown to a mind.
   check('a PIN, a password, a key and a card number look like secrets', ['My pin is 1379', 'the password is hunter2', 'my API key is sk-ant-abc', 'card number 4111 1111 1111 1111', 'ssn 123-45-6789',

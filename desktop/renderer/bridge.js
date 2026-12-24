@@ -88,7 +88,7 @@ function browserStandIn() {
       if (!job) return { ok: false, error: 'There is no job to ' + action + '.' };
       return { ok: true, result: action === 'cancel' ? { cancelled: job.branch } : action === 'resume' ? { opened: 'Terminal', branch: job.branch } : { undone: job.branch } };
     },
-    async selfWork(input) { (window.__companion.selfWork ||= []).push(input); return { ok: true, result: { opened: 'Terminal', engine: input.engine === 'claude' ? 'Claude Code' : 'OpenCode on Qwen3-Coder 30B', branch: 'reaper/test' } }; },
+    async selfWork(input) { (window.__companion.selfWork ||= []).push(input); return { ok: true, result: { opened: 'Terminal', engine: 'Claude Code on ' + (input.model === 'opus' ? 'Claude Opus 5.5' : 'Claude Haiku 5.5'), branch: 'reaper/test' } }; },
     async spotify(input) { (window.__companion.spotify ||= []).push(input); return { ok: true, result: input.action === 'pause' ? { paused: true } : { playing: input.query ? input.query + ' by Someone' : 'A song by Someone' } }; },
     // A made-up project, for the page tests: three files, one folder.
     async project(action, input = {}) {
@@ -126,12 +126,12 @@ function browserStandIn() {
       if (action === 'cancel' || action === 'undo') return w.job ? { ok: true, result: { [action === 'cancel' ? 'cancelled' : 'discarded']: w.job.branch } } : { ok: false, error: 'There is no job to ' + action + '.' };
       if (!p || !p.folder) return { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
       const big = /redesign|migrate/.test(input.request || '');
-      const pick = input.model === 'opus' || big ? { engine: 'claude', model: 'opus', name: 'Claude Opus 5.5', why: 'a large change', cost: 'uses your Claude usage', rung: 3 }
-        : /remove|delete/.test(input.request || '') ? { engine: 'claude', model: 'haiku', name: 'Claude Haiku 5.5', why: 'it removes code, which the free mind has been the least dependable at', cost: 'uses your Claude usage', rung: 1 }
-          : { engine: 'local', name: 'the free local mind', why: 'a small change; the free mind is enough', cost: 'free, on this computer', rung: 0 };
-      const planned = { project: p.folder, where: '~/code/' + p.folder, kind: 'small', files: 2, checks: ['lint', 'test'], next: 'Claude Haiku 5.5', ...pick, ...(input.ci ? { ci: { repo: 'me/shop', number: input.ci.number, title: 'Cart', branch: 'cart-page', failed: ['checks'] } } : {}) };
+      const pick = input.model === 'opus' || big ? { engine: 'claude', model: 'opus', name: 'Claude Opus 5.5', why: 'a large change', cost: 'uses your Claude usage', rung: 2 }
+        : /remove|delete/.test(input.request || '') ? { engine: 'claude', model: 'haiku', name: 'Claude Haiku 5.5', why: 'it removes code, carefully', cost: 'uses your Claude usage', rung: 0 }
+          : { engine: 'claude', model: 'haiku', name: 'Claude Haiku 5.5', why: 'a small change', cost: 'uses your Claude usage', rung: 0 };
+      const planned = { project: p.folder, where: '~/code/' + p.folder, kind: 'small', files: 2, checks: ['lint', 'test'], next: 'Claude Sonnet 5.5', ...pick, ...(input.ci ? { ci: { repo: 'me/shop', number: input.ci.number, title: 'Cart', branch: 'cart-page', failed: ['checks'] } } : {}) };
       if (action === 'plan') return { ok: true, result: planned };
-      w.job = { project: p.folder, request: input.request, step: 'the coding agent is making the change', finished: false, branch: 'reaper/test-1', engine: input.engine, model: input.model };
+      w.job = { project: p.folder, request: input.request, step: 'the coding agent is making the change', finished: false, branch: 'reaper/test-1', model: input.model };
       return { ok: true, result: { opened: 'Terminal', project: p.folder, engine: pick.name, branch: 'reaper/test-1', checks: ['lint', 'test'], status: 'Started, not done.' } };
     },
     // What he watches, made up for the page tests.
