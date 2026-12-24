@@ -964,6 +964,18 @@ export function createAbilities(ctx) {
   // Speak's tools. Inputs are checked here: they arrive as streamed JSON.
   const CASTABLE = ['slash', 'shatter', 'glitch', 'vortex', 'burn', 'melt', 'soulrip', 'summon', 'dragonbreath', 'hum', 'vanish'];
 
+  // What the Gathering would take for good, in words ("2 moss sprites and 1 snail"),
+  // or '' when it would take nothing: no sprites yet, or it cannot start now.
+  async function wouldReap() {
+    if (byId.summon.ready() || soul.get() < priceOf(byId.summon)) return '';
+    const { crypt } = await companion.crypt();
+    ctx.crypt.update(crypt);
+    const growers = new Set(crypt.bones.filter((b) => b.most > 0).map((b) => b.kind));
+    const taken = crypt.kinds.filter((k) => k.count > 0 && growers.has(k.id))
+      .map((k) => k.count + ' ' + (k.count === 1 ? k.name : k.id === 'child' ? 'Lantern children' : k.name + 's').toLowerCase());
+    return taken.length > 1 ? taken.slice(0, -1).join(', ') + ' and ' + taken.at(-1) : taken[0] || '';
+  }
+
   async function runTool(name, input) {
     switch (name) {
       case 'set_hourglass': {
@@ -993,6 +1005,12 @@ export function createAbilities(ctx) {
       }
       case 'cast': {
         if (!CASTABLE.includes(input.ability)) return { ok: false, error: 'ability must be one of ' + CASTABLE.join(', ') };
+        if (input.ability === 'summon') {
+          const lost = await wouldReap();
+          if (lost && !(await ctx.speak.ask('Start the Gathering? ' + lost + ' will burst into ghosts and be gone for good.'))) {
+            return { ok: false, error: 'The user said no. Nothing was reaped.' };
+          }
+        }
         return cast(input.ability);
       }
       case 'get_harvest':

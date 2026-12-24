@@ -1601,6 +1601,32 @@ try {
   check('a finished Hourglass leaves an open Speak card alone', await visible(page, '#card textarea'));
   check('no errors in the fixes', page.errors.length === 0, page.errors.join('; '));
 
+  // Asked of him in words, the Gathering says what it takes for good, and waits for a yes.
+  page = await open({ wander: false, muted: true, soul: 100, greeted: new Date().toDateString(),
+    crypt: { souls: 0, skeletons: 4, born: [ripeFor(2.5), ripeFor(2.4), ripeFor(2.3), ripeFor(1)], kinds: ['digger', 'digger', 'snail', 'robin'], rank: 3, score: 5000, total: 0, at: Date.now() } });
+  await page.evaluate(() => { Math.random = () => 0.9; });
+  await toolCall('cast', { ability: 'summon' });
+  await page.waitForTimeout(200);
+  check('the Gathering asks first, naming what is gone for good and nothing else',
+    (await page.textContent('.ask:not(.is-answered)')).includes('2 moss sprites and 1 snail will burst into ghosts and be gone for good'), await page.textContent('.ask'));
+  check('until then nothing is reaped', (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 4 && !(await page.$('.ghost')));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  await page.waitForTimeout(300);
+  check('told not now, every sprite stays, and it costs no soul', outcome && !outcome.ok && /Nothing was reaped/.test(outcome.error) && !(await page.$('.ghost')) &&
+    (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 4 && (await soul(page)) === 100, JSON.stringify(outcome));
+  await toolCall('cast', { ability: 'summon' });
+  await page.waitForTimeout(200);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  await page.waitForTimeout(400);
+  check('allowed, the hunt begins, and the robin is left', outcome && outcome.ok && !!(await page.$('.ghost')) &&
+    (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 1, JSON.stringify(outcome));
+  page = await open({ wander: false, muted: true, soul: 100, greeted: new Date().toDateString() });
+  await toolCall('cast', { ability: 'summon' });
+  outcome = await toolOut();
+  check('with nothing to lose, it does not ask', outcome && outcome.ok && !(await page.$('.ask')), JSON.stringify(outcome));
+
   // Shatter and Glitch, over a small stand-in picture of the "screen".
   page = await open({ wander: false, greeted: new Date().toDateString() });
   await page.evaluate(() => {
