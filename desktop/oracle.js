@@ -8,9 +8,9 @@
 // still follows the plain commands in offline.js. Those commands are also what
 // he falls back on when the chosen mind can't be reached.
 import Anthropic from '@anthropic-ai/sdk';
-import { parseCommand, keepNote } from './offline.js';
+import { parseCommand, keepNote, clockTime } from './offline.js';
 import { vague } from './projectwork.js';
-import { pickGroups, toolsFor, FREE_GROUPS } from './freetools.js';
+import { pickGroups, toolsFor, routeFor, groupOf, clockHint, FREE_GROUPS } from './freetools.js';
 import { chat, listModels, capabilities, OllamaError, SUGGESTED_MODEL } from './ollama.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -757,14 +757,20 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
     }
     let acted = false;
     let kept = false;
-    const said = freeBegun ? '[' + stamp() + '] ' + text : opening(text);
-    // Only the abilities this question is about, and those of the one before it.
-    const groups = pickGroups(text, freeGroups);
+    // A clock time is worked out here, so the small model never does the sum.
+    const said = (freeBegun ? '[' + stamp() + '] ' + text : opening(text)) + clockHint(text, new Date(), clockTime);
+    // Only the abilities this question is about, and those of the one before it;
+    // where the words leave no doubt which tool is meant, its first step calls it.
+    const force = routeFor(text);
+    const groups = pickGroups(text, [...freeGroups, ...(force && groupOf(force) ? [groupOf(force)] : [])]);
     const usedGroups = [];
     try {
       const { full, text: reply } = await freeMind.ask(said, {
         signal,
         tools: toolsFor(groups),
+        force,
+        // A call it wrote out as text is made after all: take back the text shown.
+        onRetract: () => emit({ type: 'reset' }),
         onText: (piece) => emit({ type: 'delta', text: piece }),
         use: (name, input) => {
           acted = true;

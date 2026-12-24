@@ -171,6 +171,24 @@ try {
   check('a question given no list gets every tool, in their order', JSON.stringify(requests()[1].tools.map((t) => t.function.name)) === '["send_raven","set_hourglass"]');
   out = await ask(picky, 'nudge me about the oven', { tools: ['set_hourglass'] });
   check('a call to one of its tools that this question was not sent still runs', out.used.length === 1 && out.used[0].name === 'send_raven', JSON.stringify(out.used));
+  // Where the words leave no doubt, the first step must call the tool named; the steps after are free.
+  script([{ call: { name: 'send_raven', args: ['{"text":"Oven","minutes":5}'] } }, { say: ['Sent.'] }]);
+  out = await ask(picky, 'nudge me about the oven', { tools: ['set_hourglass'], force: 'send_raven' });
+  check('a forced first step is sent only that tool, and must call it', JSON.stringify(requests()[0].tools.map((t) => t.function.name)) === '["send_raven"]' && requests()[0].tool_choice === 'required', JSON.stringify(requests()[0].tool_choice));
+  check('and the step after it gets the question\'s tools, free to answer', JSON.stringify(requests()[1].tools.map((t) => t.function.name)) === '["set_hourglass"]' && !('tool_choice' in requests()[1]) && out.said === 'Sent.');
+  // A call written out as text is made after all, and the words shown are taken back.
+  let retracted = 0;
+  script([{ say: ['set_hourglass', '{"minutes": 25}'] }, { say: ['Turned.'] }]);
+  out = await ask(picky, 'a pomodoro please', { tools: ['set_hourglass'], onRetract: () => { retracted++; } });
+  check('a call written as text is made', out.used.length === 1 && out.used[0].name === 'set_hourglass' && out.used[0].input.minutes === 25, JSON.stringify(out.used));
+  check('and the text is taken back, so only the answer is said', retracted === 1 && out.text === 'Turned.', out.text);
+  check('the model hears it as a call it made', requests()[1].messages.at(-2).tool_calls && requests()[1].messages.at(-2).content === '' && requests()[1].messages.at(-1).role === 'tool');
+  script([{ say: ['set_hourglass'] }]);
+  out = await ask(picky, 'what is the name of your timer tool?', { tools: ['send_raven'] });
+  check('the name of a tool it was not given is just words', out.used.length === 0 && out.said === 'set_hourglass');
+  script([{ say: ['set_hourglass'] }]);
+  out = await ask(picky, 'old way', { tools: ['set_hourglass'], recover: false });
+  check('with recovery off, it stays words', out.used.length === 0);
   picky.unload();
 
   m.unload();

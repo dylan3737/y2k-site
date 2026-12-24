@@ -57,7 +57,7 @@ function duration(text) {
 }
 
 // "at 3pm", "at 15:30", "tomorrow at 9", "tomorrow" -> minutes from now.
-function clockTime(text, now) {
+export function clockTime(text, now) {
   const m = /\b(tomorrow\s+)?at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(\s+tomorrow)?\b/i.exec(text) ||
     /\b(tomorrow)()()()()\b/i.exec(text);
   if (!m) return null;
@@ -144,7 +144,7 @@ function reminders(text) {
 
 function timer(text) {
   const names = '(timer|hourglass|pomodoro|focus)';
-  if (new RegExp('^(stop|cancel|end|clear)\\b.*\\b' + names + '\\b').test(text)) {
+  if (new RegExp('^(stop|cancel|end|clear|kill|abort|turn off|switch off)\\b.*\\b' + names + '\\b').test(text)) {
     return async ({ tool }) => {
       const out = await tool('stop_hourglass', {});
       if (!out.ok) return failed(out);

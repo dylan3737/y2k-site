@@ -1,34 +1,48 @@
-// Scores local models on Speak's own work: the rulebook and tools the app
-// sends the free mind, and requests a user would make, across his abilities,
-// the web and GitHub. It runs each model the way the app does, in llama-server
-// through freemind.js, with each question given only the tools it is about
-// (freetools.js):
-//   node tools/fetch-llama-server.mjs                       (once, for llama-server)
-//   node tools/bench-models.mjs <model.gguf> [more.gguf ...]
-//   node tools/bench-models.mjs --all-tools <model.gguf>    the old way: Claude's
-//                                                            rulebook and every tool
-// For each model it prints how many requests it handled right, by kind, and the
-// average time to a finished answer (the first includes loading the model).
-// `forModel` counts only the requests the app gives the model: clear commands
-// never reach it, because the plain-command parser does them (see quick() in
-// oracle.js).
+// Scores the free mind on Speak's own work, the old way and the new way side by
+// side, on requests across his abilities, the Garden and the dragon, the web,
+// GitHub, and questions that need no tool at all (so calling a tool too often
+// shows as well as too seldom). It runs the model the way the app does, in
+// llama-server through freemind.js.
+//
+//   node tools/fetch-llama-server.mjs                     (once, for llama-server)
+//   node tools/bench-models.mjs <model.gguf>              both ways, 3 runs of each request
+//   node tools/bench-models.mjs <model.gguf> --runs 1     quicker
+//   node tools/bench-models.mjs <model.gguf> --only new   one way (old or new)
+//   node tools/bench-models.mjs <model.gguf> --temp 0.3   the new way at another temperature
+//   node tools/bench-models.mjs <model.gguf> --json       the whole result as JSON at the end
+//
+//   old: Claude's whole rulebook and every tool with every question, the
+//        engine's default sampling, a call written as text left as text (as on
+//        main before the free mind's rework).
+//   new: the free mind's own rulebook, only the tools a question is about, the
+//        first step made a call where the words leave no doubt (routeFor), clock
+//        times worked out, a call written as text taken as a call, Qwen's own
+//        sampling (freetools.js, freemind.js).
+//
+// Two sets of requests: "tuned" (the 44 the rework was made against) and
+// "fresh" (other wordings the rulebook and the patterns were not written for:
+// the fairer measure). A request the app answers itself, with no model (the
+// plain commands of offline.js), is scored once, apart, as "app": it is the
+// same both ways. Sampling is random, so each request runs several times and
+// counts by the share of runs it got right. Progress goes to stderr as it runs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from '../oracle.js';
 import { createFreeMind, serverPath, MODEL } from '../freemind.js';
-import { FREE_SYSTEM, freeToolDefs, pickGroups, toolsFor } from '../freetools.js';
-import { parseCommand } from '../offline.js';
+import { FREE_SYSTEM, freeToolDefs, pickGroups, toolsFor, routeFor, groupOf, clockHint } from '../freetools.js';
+import { parseCommand, clockTime } from '../offline.js';
 
 // The local date and time leads every message, as in the app.
 const STAMP = '[Mon, Nov 16, 2026, 02:00 PM] ';
+const NOW = new Date(2026, 10, 16, 14, 0);
 
 // A request, and what counts as handling it: the tool (or one of the tools)
 // its first call should be, and its input; or, with tool null, an answer in
 // words that uses no tool.
 const has = (re) => (v) => re.test(String(v || ''));
-const CASES = [
+const TUNED = [
   // His everyday abilities
   { kind: 'abilities', ask: 'remind me in 20 minutes to check the oven', tool: 'send_raven', ok: (i) => i.minutes === 20 && /oven/i.test(i.text) },
   { kind: 'abilities', ask: 'remind me at 3pm to call Sam', tool: 'send_raven', ok: (i) => i.minutes === 60 && /sam/i.test(i.text) },
@@ -79,7 +93,51 @@ const CASES = [
   { kind: 'words', ask: 'explain what a black hole is, in one sentence', tool: null, ok: (text) => /gravit|light/i.test(text) },
   { kind: 'words', ask: 'what is a good name for a black cat?', tool: null, ok: (text) => text.trim().length > 2 }
 ];
-const reachesModel = (c) => !parseCommand(c.ask, new Date(), { withModel: true });
+const words = (text) => text.trim().length > 10;
+const FRESH = [
+  { kind: 'abilities', ask: 'can you ping me in 45 minutes to take the bread out', tool: 'send_raven', ok: (i) => i.minutes === 45 && /bread/i.test(i.text) },
+  { kind: 'abilities', ask: 'tell me at 4:30 to leave for the dentist', tool: 'send_raven', ok: (i) => i.minutes === 150 && /dentist/i.test(i.text) },
+  { kind: 'abilities', ask: 'kill the timer', tool: 'stop_hourglass', ok: () => true },
+  { kind: 'abilities', ask: 'do I have anything coming up? reminders, I mean', tool: 'list_ravens', ok: () => true },
+  { kind: 'abilities', ask: 'crack the display', tool: 'cast', ok: (i) => ['shatter', 'slash'].includes(i.ability) },
+  { kind: 'abilities', ask: 'make everything drip like hot wax', tool: 'cast', ok: (i) => i.ability === 'melt' },
+  { kind: 'abilities', ask: 'suck my desktop into a black hole', tool: 'cast', ok: (i) => i.ability === 'vortex' },
+  { kind: 'abilities', ask: "how's today looking so far, in numbers?", tool: 'get_harvest', ok: () => true },
+  { kind: 'abilities', ask: 'note that my sister is called Ana', tool: 'remember', ok: (i) => /ana/i.test(i.note) },
+  { kind: 'abilities', ask: 'fix the typos in the text I just copied', tool: 'read_clipboard', ok: () => true },
+  { kind: 'abilities', ask: "copy 'meeting at noon' so I can paste it", tool: 'copy_to_clipboard', ok: (i) => /meeting at noon/i.test(i.text) },
+  { kind: 'garden', ask: 'how many souls have I banked?', tool: 'get_crypt', ok: () => true },
+  { kind: 'garden', ask: 'get me three more moss sprites', tool: 'raise_worker', ok: (i) => i.count === 3 },
+  { kind: 'garden', ask: 'is my dragon hungry?', tool: 'dragon', ok: (i) => i.action === 'status' },
+  { kind: 'garden', ask: 'give the dragon a scratch behind the ears', tool: 'dragon', ok: (i) => i.action === 'pet' },
+  { kind: 'web', ask: 'who won the F1 race last weekend?', tool: 'web_search', ok: (i) => has(/f1|formula/i)(i.query) },
+  { kind: 'web', ask: "what's bitcoin trading at today?", tool: 'web_search', ok: (i) => has(/bitcoin|btc/i)(i.query) },
+  { kind: 'web', ask: 'give me the gist of https://example.org/article', tool: 'read_webpage', ok: (i) => /example\.org\/article/.test(i.url) },
+  { kind: 'web', ask: 'take me to wikipedia.org', tool: 'open_url', ok: (i) => /wikipedia\.org/.test(i.url) },
+  { kind: 'web', ask: 'launch Notes', tool: 'open_app', ok: (i) => /notes/i.test(i.name) },
+  { kind: 'web', ask: 'where did I save my lease pdf?', tool: 'find_files', ok: (i) => has(/lease/i)(i.query) },
+  { kind: 'web', ask: 'throw on some lo-fi beats', tool: 'spotify', ok: (i) => i.action === 'play' && has(/lo-?fi/i)(i.query) },
+  { kind: 'web', ask: 'skip this song', tool: 'spotify', ok: (i) => i.action === 'next' },
+  { kind: 'github', ask: 'show me my GitHub repositories', tool: 'github_read', ok: (i) => i.what === 'repos' },
+  { kind: 'github', ask: 'is anything waiting for review on portfolio?', tool: 'github_read', ok: (i) => ['prs', 'overview'].includes(i.what) },
+  { kind: 'github', ask: 'what broke in CI on portfolio?', tool: 'github_read', ok: (i) => ['runs', 'run', 'overview'].includes(i.what) },
+  { kind: 'github', ask: 'make a new issue on portfolio titled dark mode flickers', tool: 'github_act', ok: (i) => i.action === 'create_issue' && has(/dark mode/i)(i.title) },
+  { kind: 'github', ask: 'ping me when PR 9 on portfolio gets merged', tool: 'watch', ok: (i) => i.action === 'add' && Number(i.number) === 9 },
+  { kind: 'github', ask: 'anything need me right now?', tool: 'overview', ok: () => true },
+  { kind: 'github', ask: 'how does checkout work in my project?', tool: 'project', ok: (i) => ['status', 'search', 'read', 'list', 'choose'].includes(i.action) },
+  // These only look like a tool's: answered in words. `or` is a tool that is fine too.
+  { kind: 'words', ask: "what's a good way to remember a new password?", tool: null, ok: words },
+  { kind: 'words', ask: 'how do I break a bad habit?', tool: null, ok: words },
+  { kind: 'words', ask: 'write me a two-line poem about rain', tool: null, ok: words },
+  { kind: 'words', ask: "what's 12% of 250?", tool: null, ok: (text) => /\b30\b/.test(text) },
+  { kind: 'words', ask: 'how do I copy text on a Mac?', tool: null, ok: words },
+  { kind: 'words', ask: "what's the difference between a pull request and an issue?", tool: null, ok: words },
+  { kind: 'words', ask: 'is it rude to play music on a train?', tool: null, ok: words },
+  { kind: 'words', ask: 'how do I find a file I lost on Windows?', tool: null, ok: words },
+  { kind: 'words', ask: 'who wrote Frankenstein?', tool: null, or: ['web_search'], ok: (text) => /shelley/i.test(text) },
+  { kind: 'words', ask: 'give me three names for a ghost', tool: null, ok: words }
+];
+const SETS = { tuned: TUNED, fresh: FRESH };
 
 // What the page would answer, so a model that calls a tool can finish its reply.
 const ANSWERS = {
@@ -93,8 +151,30 @@ const ANSWERS = {
   read_webpage: { text: 'The town fair opens on Saturday at noon.' }, open_url: { opened: true }, find_files: { paths: ['/Users/sam/Documents/resume.pdf'] },
   spotify: { playing: 'Radiohead radio' }, github_read: { repos: [{ name: 'portfolio', url: 'https://github.com/sam/portfolio' }] },
   github_act: { created: 13, url: 'https://github.com/sam/portfolio/issues/13' }, watch: { watching: 'PR 22' },
-  project: { project: 'shop', matches: ['src/cart.js:5: // TODO: tax'] }, my_work: { job: 'none' }
+  project: { project: 'shop', matches: ['src/cart.js:5: // TODO: tax'] }, my_work: { job: 'none' },
+  open_app: { opened: true }, overview: { needs: [] }
 };
+
+// What the app does with a request before any model: a plain command (offline.js),
+// run here with a stand-in for the tools, or null when the model gets it.
+async function appAnswer(c) {
+  const run = parseCommand(c.ask, NOW, { withModel: true });
+  if (!run) return null;
+  const calls = [];
+  let text = '';
+  try {
+    text = String(await run({ tool: async (name, input) => { calls.push({ name, input }); return { ok: true, result: ANSWERS[name] || { ok: true } }; } }) || '');
+  } catch (err) { text = 'ERROR ' + err.message; }
+  return { calls, text };
+}
+
+// Whether an answer handled the request.
+function handled(c, calls, text) {
+  const call = calls[0];
+  if (c.tool) return !!call && [].concat(c.tool).includes(call.name) && c.ok(call.input || {});
+  if (call) return (c.or || []).includes(call.name);
+  return c.ok(text);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: false, here: path.join(here, '..') });
@@ -104,66 +184,118 @@ if (!fs.existsSync(server)) {
 }
 
 const args = process.argv.slice(2);
-const allTools = args.includes('--all-tools');
+const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
+const RUNS = Math.max(1, Number(flag('--runs', 3)) || 3);
+const ONLY = flag('--only', null);
+const TEMP = flag('--temp', null);
+const valued = new Set(['--runs', '--only', '--temp']);
+const files = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
 const freeTools = TOOL_DEFS.filter((t) => !FREE_TOOLS_EXCLUDE.includes(t.name));
+const pct = (x) => (100 * x).toFixed(0).padStart(3) + '%';
+const say = (line) => process.stderr.write(line + '\n');
 
-for (const given of args.filter((a) => !a.startsWith('--'))) {
-  // A models folder holding just this file, as the app's would.
+const WAYS = {
+  old: (file, dir, bytes) => ({
+    mind: createFreeMind({ dir, server, system: SYSTEM + SMALL_MODEL_NOTE, tools: freeTools.map((t) => compactTool(t)), model: { name: file, file, bytes, url: '' } }),
+    ask: (c) => ({ text: STAMP + c.ask, opts: { recover: false } })
+  }),
+  new: (file, dir, bytes) => ({
+    mind: createFreeMind({ dir, server, system: FREE_SYSTEM, tools: freeToolDefs(freeTools, compactTool),
+      model: { name: file, file, bytes, url: '', sampling: { ...MODEL.sampling, ...(TEMP != null ? { temperature: Number(TEMP) } : {}) } } }),
+    ask: (c) => {
+      const force = routeFor(c.ask);
+      const groups = pickGroups(c.ask, force && groupOf(force) ? [groupOf(force)] : []);
+      return { text: STAMP + c.ask + clockHint(c.ask, NOW, clockTime), opts: { tools: toolsFor(groups), force } };
+    }
+  })
+};
+
+for (const given of files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-'));
   const file = path.basename(given);
   fs.symlinkSync(path.resolve(given), path.join(dir, file));
-  const mind = createFreeMind({
-    dir, server,
-    system: allTools ? SYSTEM + SMALL_MODEL_NOTE : FREE_SYSTEM,
-    tools: allTools ? freeTools.map((t) => compactTool(t)) : freeToolDefs(freeTools, compactTool),
-    // The app's own model gets its own sampling; any other, the same, to compare like with like.
-    model: { name: file, file, bytes: fs.statSync(given).size, url: '', sampling: MODEL.sampling }
-  });
-  let right = 0;
-  let modelRight = 0;
-  let totalMs = 0;
-  let firstMs = 0;
-  const byKind = {};
-  const misses = [];
-  for (const c of CASES) {
-    // Each request starts a new conversation.
-    mind.reset();
-    const calls = [];
-    const start = performance.now();
-    let text = '';
-    try {
-      await mind.ask(STAMP + c.ask, {
-        tools: allTools ? undefined : toolsFor(pickGroups(c.ask)),
-        onText: (piece) => { text += piece; },
-        use: async (name, input) => {
-          calls.push({ name, input });
-          return { ok: true, result: ANSWERS[name] || { ok: true } };
-        }
-      });
-    } catch (err) {
-      text = 'ERROR ' + err.message;
-    }
-    const ms = performance.now() - start;
-    if (!firstMs) firstMs = ms;
-    else totalMs += ms;
-    const call = calls[0];
-    const wanted = [].concat(c.tool);
-    const good = c.tool ? !!call && wanted.includes(call.name) && c.ok(call.input) : !calls.length && c.ok(text);
-    const tally = byKind[c.kind] || (byKind[c.kind] = { right: 0, of: 0 });
-    tally.of += 1;
-    if (good) tally.right += 1;
-    if (good && reachesModel(c)) modelRight += 1;
-    if (good) right += 1;
-    else misses.push(c.ask + ' -> ' + (call ? call.name + JSON.stringify(call.input) : JSON.stringify(text.slice(0, 80))));
+  const bytes = fs.statSync(given).size;
+  const all = Object.entries(SETS).flatMap(([set, cases]) => cases.map((c) => ({ ...c, set })));
+
+  // What the app answers itself: the same both ways, scored once.
+  const app = {};
+  for (const c of all) {
+    const out = await appAnswer(c);
+    if (out) app[c.set + ':' + c.ask] = handled(c, out.calls, out.text);
   }
-  mind.unload();
+  const modelCases = all.filter((c) => !((c.set + ':' + c.ask) in app));
+  say(model(file) + ': ' + Object.keys(app).length + ' requests the app answers itself, ' + modelCases.length + ' for the model, ' + RUNS + ' run(s) each');
+
+  const results = {};
+  for (const [way, make] of Object.entries(WAYS)) {
+    if (ONLY && ONLY !== way) continue;
+    const { mind, ask } = make(file, dir, bytes);
+    const rows = [];
+    let firstMs = 0;
+    let totalMs = 0;
+    let n = 0;
+    for (const [k, c] of modelCases.entries()) {
+      let right = 0;
+      const seen = [];
+      for (let r = 0; r < RUNS; r++) {
+        mind.reset();
+        const calls = [];
+        let text = '';
+        const start = performance.now();
+        const { text: sent, opts } = ask(c);
+        try {
+          await mind.ask(sent, {
+            ...opts,
+            onText: (piece) => { text += piece; },
+            onRetract: () => { text = ''; },
+            use: async (name, input) => { calls.push({ name, input }); return { ok: true, result: ANSWERS[name] || { ok: true } }; }
+          });
+        } catch (err) {
+          text = 'ERROR ' + err.message;
+        }
+        const ms = performance.now() - start;
+        if (!firstMs) firstMs = ms; else { totalMs += ms; n++; }
+        const good = handled(c, calls, text);
+        if (good) right++;
+        else seen.push(calls[0] ? calls[0].name + JSON.stringify(calls[0].input) : JSON.stringify(text.slice(0, 70)));
+      }
+      rows.push({ ...c, share: right / RUNS, seen });
+      say('[' + way + ' ' + String(k + 1).padStart(2) + '/' + modelCases.length + '] ' + (right === RUNS ? 'ok  ' : right ? 'some' : 'miss') + ' ' + c.set + ' ' + c.ask);
+    }
+    mind.unload();
+    results[way] = { rows, firstSeconds: +(firstMs / 1000).toFixed(1), avgSeconds: n ? +(totalMs / n / 1000).toFixed(1) : 0 };
+  }
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log(JSON.stringify({
-    model: file, way: allTools ? 'all tools' : 'tools by question', right: right + '/' + CASES.length,
-    forModel: modelRight + '/' + CASES.filter(reachesModel).length,
-    byKind: Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v.right + '/' + v.of])),
-    firstSeconds: +(firstMs / 1000).toFixed(1),
-    avgSeconds: +(totalMs / (CASES.length - 1) / 1000).toFixed(1),
-    misses
-  }, null, 1));
+
+  // Side by side: by set and kind, the share of runs right.
+  const ways = Object.keys(results);
+  const score = (rows) => (rows.length ? rows.reduce((a, r) => a + r.share, 0) / rows.length : 0);
+  const lines = [];
+  lines.push('');
+  lines.push(file + ' (' + RUNS + ' run(s) of each request)');
+  lines.push('                    ' + ways.map((w) => w.padStart(6)).join('') + '   requests');
+  for (const set of Object.keys(SETS)) {
+    const kinds = [...new Set(SETS[set].map((c) => c.kind))];
+    for (const kind of kinds) {
+      const of = (w) => results[w].rows.filter((r) => r.set === set && r.kind === kind);
+      lines.push(('  ' + set + ' ' + kind).padEnd(20) + ways.map((w) => pct(score(of(w))).padStart(6)).join('') + '   ' + of(ways[0]).length);
+    }
+    const of = (w) => results[w].rows.filter((r) => r.set === set);
+    lines.push(('  ' + set + ' all').padEnd(20) + ways.map((w) => pct(score(of(w))).padStart(6)).join('') + '   ' + of(ways[0]).length);
+  }
+  const appRight = Object.values(app).filter(Boolean).length;
+  lines.push('  app itself'.padEnd(20) + (pct(Object.keys(app).length ? appRight / Object.keys(app).length : 0)).padStart(6) + '   ' + appRight + ' of ' + Object.keys(app).length + ' (the same both ways)');
+  lines.push('  seconds a request'.padEnd(20) + ways.map((w) => String(results[w].avgSeconds).padStart(6)).join('') + '   (first, with loading: ' + ways.map((w) => w + ' ' + results[w].firstSeconds).join(', ') + ')');
+  for (const w of ways) {
+    const missed = results[w].rows.filter((r) => r.share < 1);
+    lines.push('');
+    lines.push(w + ': ' + missed.length + ' request(s) not always right');
+    for (const r of missed) lines.push('  ' + pct(r.share) + '  ' + r.set + '  ' + r.ask + '  ->  ' + r.seen[0]);
+  }
+  const appMissed = all.filter((c) => app[c.set + ':' + c.ask] === false);
+  if (appMissed.length) lines.push('', 'app: ' + appMissed.map((c) => c.ask).join('; '));
+  console.log(lines.join('\n'));
+  if (args.includes('--json')) console.log(JSON.stringify({ model: file, runs: RUNS, app, results }, (k, v) => (typeof v === 'function' ? undefined : v), 1));
 }
+
+function model(file) { return file.replace(/\.gguf$/, ''); }

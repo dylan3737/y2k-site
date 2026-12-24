@@ -13,6 +13,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
+import { textCall } from './freetools.js';
 
 // The model, picked with tools/bench-models.mjs (the desktop README has the
 // numbers). Qwen3 4B Instruct was the quickest to a finished answer and the
@@ -225,12 +226,13 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
 
   // One request, streamed. Calls onText with his words as they come; resolves
   // to { content, calls: [{ id, name, args }] }.
-  async function complete(signal, onText, toolList) {
+  async function complete(signal, onText, toolList, choice) {
     const res = await fetch('http://127.0.0.1:' + port + '/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         messages, tools: toolList, stream: true, max_tokens: MAX_ANSWER,
+        ...(choice ? { tool_choice: choice } : {}),
         ...(model.sampling || {}),
         stream_options: { include_usage: true }
       }),
@@ -284,10 +286,14 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
   // One question. onText gets his words as they come; use runs his tools and
   // resolves to their outcome ({ ok, result } or { ok: false, error }). tools
   // names the tools this question gets (freetools.js picks them); left out, it
-  // gets every one.
+  // gets every one. force names a tool the first step must call (where the
+  // words leave no doubt, freetools.js routeFor): that step is sent only it,
+  // and must call it. A reply that is only a call written out as text, to one
+  // of its tools, is taken as that call (recover: false turns this off); then
+  // onRetract is told, so the words already shown can be taken back.
   // Resolves to { text, full } where full means the conversation had grown too
   // long for the model and was started afresh first.
-  async function ask(text, { onText, use, signal, tools: names }) {
+  async function ask(text, { onText, use, signal, tools: names, force = null, recover = true, onRetract = () => {} }) {
     clearTimeout(idleTimer);
     await start();
     let full = false;
@@ -302,11 +308,23 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
     }
     const before = messages.slice();
     const toolList = toolsFor(names);
+    const forced = force && byName.get(force);
     messages.push({ role: 'user', content: text });
     let said = '';
     try {
       for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
-        const { content, calls } = await complete(signal, (piece) => { said += piece; onText(piece); }, toolList);
+        const first = turn === 0 && forced;
+        const before = said;
+        let { content, calls } = await complete(signal, (piece) => { said += piece; onText(piece); }, first ? [forced] : toolList, first ? 'required' : undefined);
+        if (!calls.length && recover) {
+          const written = textCall(content, toolList.map((t) => t.function.name).concat(first ? [force] : []));
+          if (written) {
+            calls = [{ id: 'call_text_' + turn, name: written.name, args: written.args }];
+            content = '';
+            said = before;
+            onRetract();
+          }
+        }
         const reply = { role: 'assistant', content };
         if (calls.length) reply.tool_calls = calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args || '{}' } }));
         messages.push(reply);

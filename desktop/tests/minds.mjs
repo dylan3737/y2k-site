@@ -220,12 +220,13 @@ try {
   // --- The free mind, built in ----------------------------------------------------------
   // A stand-in for freemind.js: scripted answers, and a record of what it was asked.
   const free = {
-    installed: false, downloading: null, asked: [], given: [], resets: 0, script: [],
+    installed: false, downloading: null, asked: [], given: [], forced: [], resets: 0, script: [],
     status() { return { name: 'Test 2B', bytes: 100, installed: this.installed, downloading: this.downloading, loaded: false }; },
     reset() { this.resets += 1; },
-    async ask(text, { onText, use, signal, tools }) {
+    async ask(text, { onText, use, signal, tools, force }) {
       this.asked.push(text);
       this.given.push(tools);
+      this.forced.push(force || null);
       const step = this.script.shift() || { say: 'Hm.' };
       if (step.hang) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
@@ -303,6 +304,19 @@ try {
   freeOracle.forget();
   await askFree('and now?');
   check('↺ lets go of the groups too', !free.given.at(-1).includes('github_read'));
+  // Where the words leave no doubt, its first step must call the tool, and the tool is given.
+  free.script = [{ say: 'Cloudy.' }];
+  await askFree("what's the weather in Boston?");
+  check('weather makes its first step a web search', free.forced.at(-1) === 'web_search' && free.given.at(-1).includes('web_search'), String(free.forced.at(-1)));
+  free.script = [{ say: 'Playing.' }];
+  await askFree('play some Radiohead');
+  check('a routed tool in a group is given with its group', free.forced.at(-1) === 'spotify' && free.given.at(-1).includes('spotify'));
+  free.script = [{ say: 'Paris.' }];
+  await askFree('what is the capital of France?');
+  check('a plain question forces nothing', free.forced.at(-1) === null);
+  free.script = [{ say: 'Noted.' }];
+  await askFree('could you nudge me at 11pm to lock up');
+  check('a clock time is worked out for it, in brackets after the message', /could you nudge me at 11pm to lock up \[at 11pm is in \d+ minutes\]$/.test(free.asked.at(-1)), free.asked.at(-1));
 
   const resetsBefore = free.resets;
   freeOracle.forget();
@@ -437,6 +451,10 @@ try {
   for (const [text, minutes] of times) {
     const got = await sent(text);
     check(text, !!got && got.minutes === minutes && got.text === 'Stretch', JSON.stringify(got));
+  }
+  for (const text of ['stop the timer', 'kill the timer', 'turn off the hourglass']) {
+    const got = await sent(text);
+    check('"' + text + '" stops the hourglass', !!got && got.name === 'stop_hourglass', JSON.stringify(got));
   }
   // "open my X repo" goes through GitHub for the address; it is never guessed from the name.
   const repoCalls = [];
