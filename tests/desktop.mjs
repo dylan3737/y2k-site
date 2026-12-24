@@ -182,6 +182,8 @@ try {
   page = await open({ wander: false, muted: true, soul: 80,
     crypt: { souls: 0, skeletons: 1, born: [Date.now() - 3.5 * 3600000], total: 0, at: Date.now() } });
   check('a skeleton that dug 3.5 hours holds 4 ghosts', (await page.evaluate(() => window.__reaper.crypt.get().bones[0].ripe)) === 4);
+  // His greeting comes a moment after he does: let it pass, so what he says next is about the reaping.
+  await page.waitForSelector('#bubble:not([hidden])', { timeout: 4000 }).catch(() => {});
   const bone = await page.locator('.field .digger').boundingBox();
   const from = await bodyCenter(page);
   await page.mouse.move(from.x, from.y);
