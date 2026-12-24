@@ -1,9 +1,9 @@
 // What the free mind is given with each question (freetools.js): its short
 // rulebook, the everyday tools, and the groups a question is about.
 //   node tests/freetools.mjs
-import { FREE_CORE, FREE_GROUPS, FREE_SYSTEM, pickGroups, toolsFor, freeToolDefs, routeFor, groupOf, textCall, clockHint } from '../freetools.js';
+import { FREE_CORE, FREE_GROUPS, FREE_SYSTEM, pickGroups, toolsFor, freeToolDefs, routeFor, firstStep, owedTool, groupOf, textCall, clockHint } from '../freetools.js';
 import { clockTime } from '../offline.js';
-import { KINDS } from '../crypt.js';
+import { KINDS, ROBES, BLADES } from '../crypt.js';
 import { SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from '../oracle.js';
 
 let failures = 0;
@@ -106,7 +106,18 @@ const routes = [
   ['play Blue Monday', 'spotify'],
   ['open an issue on portfolio: footer overlaps', 'github_act'],
   ['where is the login handled in my project?', 'project'],
+  ['make everything drip like hot wax', 'cast'],
+  ['fix the typos in the text I just copied', 'read_clipboard'],
+  ['launch Notes', 'open_app'],
+  ['throw on some lo-fi beats', 'spotify'],
+  ['is anything waiting for review on portfolio?', 'github_read'],
   // No tool: these only look like one.
+  ['cut the file from my desktop', null],
+  ['drag this to my other screen', null],
+  ['put on the kettle', null],
+  ['what robe should I wear?', null],
+  ['write a story about a man who put on a robe', null],
+  ['search my project for the tax code', null],
   ['how do I burn a CD?', null],
   ['can you break down this sentence for me?', null],
   ['what is a good name for a black cat?', null],
@@ -123,6 +134,57 @@ for (const [text, want] of routes) {
   check('"' + text + '" ' + (want ? 'calls ' + want : 'is left to the model'), got === want, String(got));
 }
 check('a routed tool is always one it can be given', FREE_GROUPS.flatMap((g) => g.tools).concat(FREE_CORE).includes('read_webpage') && groupOf('spotify') === 'music' && groupOf('web_search') === null);
+
+// Where the words say all a tool needs, the call is filled in by code; where they do not, by the model.
+const steps = [
+  ["let's play the ghost game", { ability: 'summon' }],
+  ['suck my desktop into a black hole', { ability: 'vortex' }],
+  ['put on the midnight robe', { action: 'wear', robe: 'midnight' }],
+  ['use the bone scythe', { action: 'wield', blade: 'bone' }],
+  ["copy 'don't be late' so I can paste it", { text: "don't be late" }],
+  ['what’s the weather in Lisbon tomorrow?', { query: 'weather in Lisbon tomorrow' }],
+  ['read https://example.com/a. and sum it up', { url: 'https://example.com/a' }],
+  ['open youtube.com', { url: 'https://youtube.com' }],
+  ['skip this song', { action: 'next' }],
+  ['launch Notes', { name: 'Notes' }],
+  ['is anything waiting for review on portfolio?', { what: 'prs', repo: 'portfolio' }],
+  // Left to the model: no place named, more than one ask, or a thing to choose.
+  ["what's the weather?", undefined],
+  ['play Blue Monday and remind me in 20 minutes to stretch', undefined],
+  ['play the album Discovery', undefined],
+  ['copy "a" and "b"', undefined]
+];
+for (const [text, want] of steps) {
+  const step = firstStep(text);
+  check('"' + text + '" ' + (want ? 'is filled in whole' : 'is left to the model to fill in'), step && JSON.stringify(step.input) === JSON.stringify(want), JSON.stringify(step));
+}
+check('every robe and blade on sale can be asked for by name and by id', ROBES.every((r) => [r.name, r.id].every((n) => firstStep('put on the ' + n + ' robe').input.robe === r.id)) &&
+  BLADES.every((b) => [b.name, b.id].every((n) => firstStep('wield the ' + n + ' blade').input.blade === b.id)));
+check('what code fills in is input the tool takes', steps.filter(([, want]) => want).every(([text]) => {
+  const { name, input } = firstStep(text);
+  const { properties, required = [] } = TOOL_DEFS.find((t) => t.name === name).input_schema;
+  return required.every((k) => k in input) && Object.entries(input).every(([k, v]) => properties[k] && (!properties[k].enum || properties[k].enum.includes(v)));
+}));
+
+// A thing said to be done, with no tool called: the tool he owes. Never for a question, a refusal or a story.
+const claims = [
+  ['put on the midnight robe', 'The air grows still. Midnight robe worn.', 'arts'],
+  ["copy 'meeting at noon' so I can paste it", 'I’ve copied "meeting at noon" to your clipboard.', 'copy_to_clipboard'],
+  ['some lo-fi beats, play them', "I'll play some lo-fi beats for you.", 'spotify'],
+  ['tell me when PR 9 merges', "I'll let you know.", 'watch'],
+  ['nudge me about the oven later', 'The raven is sent.', 'send_raven'],
+  ['give the dragon a scratch', 'Scratched. It purrs.', 'dragon'],
+  ['play some jazz', "I can't play music.", null],
+  ['how do I copy text on a Mac?', 'Press Cmd and C: the text is copied.', null],
+  ['is it rude to play music on a train?', 'Playing it aloud is.', null],
+  ['write me a poem about a robe', 'A robe, worn thin.', null],
+  ['give the dragon a treat', 'Feeding it a snail, or souls?', null],
+  ['what is the capital of France?', 'Paris.', null]
+];
+for (const [text, said, want] of claims) {
+  const got = owedTool(text, said);
+  check('"' + said + '" ' + (want ? 'owes ' + want : 'owes nothing'), got === want, String(got));
+}
 
 // A call written out as text, to a tool it was given, is taken as that call.
 check('a bare tool name is a call', JSON.stringify(textCall('stop_hourglass', ['stop_hourglass'])) === '{"name":"stop_hourglass","args":"{}"}');

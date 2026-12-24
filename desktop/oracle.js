@@ -10,7 +10,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { parseCommand, keepNote, clockTime } from './offline.js';
 import { vague } from './projectwork.js';
-import { pickGroups, toolsFor, routeFor, groupOf, clockHint, FREE_GROUPS } from './freetools.js';
+import { pickGroups, toolsFor, firstStep, owedTool, groupOf, clockHint, FREE_GROUPS } from './freetools.js';
 import { chat, listModels, capabilities, OllamaError, SUGGESTED_MODEL } from './ollama.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -762,8 +762,10 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
     // A clock time is worked out here, so the small model never does the sum.
     const said = (freeBegun ? '[' + stamp() + '] ' + text : opening(text)) + clockHint(text, new Date(), clockTime);
     // Only the abilities this question is about, and those of the one before it;
-    // where the words leave no doubt which tool is meant, its first step calls it.
-    const force = routeFor(text);
+    // where the words leave no doubt which tool is meant, its first step calls it
+    // (with the input the words give, when they give it all).
+    const step = firstStep(text);
+    const force = step && step.name;
     const groups = pickGroups(text, [...freeGroups, ...(force && groupOf(force) ? [groupOf(force)] : [])]);
     const usedGroups = [];
     try {
@@ -771,6 +773,9 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
         signal,
         tools: toolsFor(groups),
         force,
+        given: step && step.input,
+        // "Midnight robe worn", with no tool called: he must call it, or own up.
+        owed: (reply) => owedTool(text, reply),
         // A call it wrote out as text is made after all: take back the text shown.
         onRetract: () => emit({ type: 'reset' }),
         onText: (piece) => emit({ type: 'delta', text: piece }),

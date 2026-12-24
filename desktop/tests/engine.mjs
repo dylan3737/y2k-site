@@ -176,6 +176,25 @@ try {
   out = await ask(picky, 'nudge me about the oven', { tools: ['set_hourglass'], force: 'send_raven' });
   check('a forced first step is sent only that tool, and must call it', JSON.stringify(requests()[0].tools.map((t) => t.function.name)) === '["send_raven"]' && requests()[0].tool_choice === 'required', JSON.stringify(requests()[0].tool_choice));
   check('and the step after it gets the question\'s tools, free to answer', JSON.stringify(requests()[1].tools.map((t) => t.function.name)) === '["set_hourglass"]' && !('tool_choice' in requests()[1]) && out.said === 'Sent.');
+  // When the words fill in the whole call, it is made without asking the model for it.
+  script([{ say: ['Sent.'] }]);
+  out = await ask(picky, 'nudge me about the oven', { tools: ['set_hourglass'], force: 'send_raven', given: { text: 'Oven', minutes: 5 } });
+  check('a call the words fill in is made without the model', out.used.length === 1 && out.used[0].input.minutes === 5 && requests().length === 1 && out.said === 'Sent.', JSON.stringify(out.used));
+  check('and the model words its result, with its usual tools', requests()[0].messages.at(-1).role === 'tool' && requests()[0].messages.at(-2).tool_calls[0].function.name === 'send_raven' && !('tool_choice' in requests()[0]));
+  // A thing said to be done, with no tool called: taken back, and he must call it.
+  const owed = (said) => (/^Done/.test(said) ? 'set_hourglass' : null);
+  let backs = 0;
+  script([{ say: ['Done, it runs.'] }, { call: { name: 'set_hourglass', args: ['{"minutes":25}'] } }, { say: ['Turned.'] }]);
+  out = await ask(picky, 'sand please', { tools: ['send_raven', 'set_hourglass'], owed, onRetract: () => { backs++; } });
+  check('said to be done and not done, he must do it', out.used.length === 1 && out.used[0].name === 'set_hourglass' && backs === 1 && out.text === 'Turned.', JSON.stringify([out.used, out.text]));
+  check('he is told so for that one step, and it is not kept', requests()[1].tool_choice === 'required' && /has been done/.test(requests()[1].messages.at(-1).content) && !requests()[2].messages.some((x) => /has been done/.test(x.content || '')));
+  script([{ say: ['Done.'] }, { say: ['Done, truly.'] }]);
+  backs = 0;
+  out = await ask(picky, 'sand please', { tools: ['set_hourglass'], owed, onRetract: () => { backs++; } });
+  check('if he still will not, he says it was not done', out.used.length === 0 && backs === 2 && /have not done that/.test(out.text) && !/truly/.test(out.text), out.text);
+  script([{ call: { name: 'set_hourglass', args: ['{"minutes":25}'] } }, { say: ['Done.'] }]);
+  out = await ask(picky, 'sand please', { tools: ['set_hourglass'], owed });
+  check('once a tool has run, his word is taken', out.text === 'Done.' && requests().length === 2);
   // A call written out as text is made after all, and the words shown are taken back.
   let retracted = 0;
   script([{ say: ['set_hourglass', '{"minutes": 25}'] }, { say: ['Turned.'] }]);

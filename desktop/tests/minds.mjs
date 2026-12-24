@@ -220,13 +220,14 @@ try {
   // --- The free mind, built in ----------------------------------------------------------
   // A stand-in for freemind.js: scripted answers, and a record of what it was asked.
   const free = {
-    installed: false, downloading: null, asked: [], given: [], forced: [], resets: 0, script: [],
+    installed: false, downloading: null, asked: [], given: [], forced: [], inputs: [], resets: 0, script: [],
     status() { return { name: 'Test 2B', bytes: 100, installed: this.installed, downloading: this.downloading, loaded: false }; },
     reset() { this.resets += 1; },
-    async ask(text, { onText, use, signal, tools, force }) {
+    async ask(text, { onText, use, signal, tools, force, given }) {
       this.asked.push(text);
       this.given.push(tools);
       this.forced.push(force || null);
+      this.inputs.push(given || null);
       const step = this.script.shift() || { say: 'Hm.' };
       if (step.hang) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
@@ -311,6 +312,11 @@ try {
   free.script = [{ say: 'Playing.' }];
   await askFree('play some Radiohead');
   check('a routed tool in a group is given with its group', free.forced.at(-1) === 'spotify' && free.given.at(-1).includes('spotify'));
+  check('and what the words say goes with it', JSON.stringify(free.inputs.at(-1)) === '{"action":"play","query":"Radiohead"}', JSON.stringify(free.inputs.at(-1)));
+  toolCalls.length = 0;
+  events = await askFree('open my portfolio repo');
+  check('opening one of their repositories asks GitHub where it is, with no model', toolCalls[0].name === 'github_read' && toolCalls[0].input.repo === 'portfolio', JSON.stringify(toolCalls));
+  toolCalls.length = 0;
   free.script = [{ say: 'Paris.' }];
   await askFree('what is the capital of France?');
   check('a plain question forces nothing', free.forced.at(-1) === null);

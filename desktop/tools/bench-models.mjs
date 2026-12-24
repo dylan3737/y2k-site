@@ -15,11 +15,12 @@
 //        engine's default sampling, a call written as text left as text (as on
 //        main before the free mind's rework).
 //   new: the free mind's own rulebook, only the tools a question is about, the
-//        first step made a call where the words leave no doubt (routeFor), clock
-//        times worked out, a call written as text taken as a call, Qwen's own
-//        sampling (freetools.js, freemind.js).
+//        first step made a call where the words leave no doubt (firstStep), clock
+//        times worked out, a call written as text taken as a call, a thing said
+//        to be done that was not taken back (owedTool), Qwen's own sampling
+//        (freetools.js, freemind.js).
 //
-// Two sets of requests: "tuned" (the 44 the rework was made against) and
+// Two sets of requests: "tuned" (those the rework was made against) and
 // "fresh" (other wordings the rulebook and the patterns were not written for:
 // the fairer measure). A request the app answers itself, with no model (the
 // plain commands of offline.js), is scored once, apart, as "app": it is the
@@ -31,7 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from '../oracle.js';
 import { createFreeMind, serverPath, MODEL } from '../freemind.js';
-import { FREE_SYSTEM, freeToolDefs, pickGroups, toolsFor, routeFor, groupOf, clockHint } from '../freetools.js';
+import { FREE_SYSTEM, freeToolDefs, pickGroups, toolsFor, firstStep, owedTool, groupOf, clockHint } from '../freetools.js';
 import { parseCommand, clockTime } from '../offline.js';
 
 // The local date and time leads every message, as in the app.
@@ -85,6 +86,15 @@ const TUNED = [
   { kind: 'github', ask: 'open my portfolio repo', tool: 'github_read', ok: (i) => ['overview', 'repos'].includes(i.what) },
   { kind: 'github', ask: 'where is the tax code in my project?', tool: 'project', ok: (i) => ['status', 'search', 'choose'].includes(i.action) },
   { kind: 'github', ask: "how's the job on yourself going?", tool: 'my_work', ok: (i) => i.action === 'status' },
+  // Once in the fresh set, and got wrong there (Dec 24): fixed since, so no longer fresh
+  { kind: 'abilities', ask: 'make everything drip like hot wax', tool: 'cast', ok: (i) => i.ability === 'melt' },
+  { kind: 'abilities', ask: 'suck my desktop into a black hole', tool: 'cast', ok: (i) => i.ability === 'vortex' },
+  { kind: 'abilities', ask: "how's today looking so far, in numbers?", tool: 'get_harvest', ok: () => true },
+  { kind: 'abilities', ask: 'fix the typos in the text I just copied', tool: 'read_clipboard', ok: () => true },
+  { kind: 'abilities', ask: "copy 'meeting at noon' so I can paste it", tool: 'copy_to_clipboard', ok: (i) => /meeting at noon/i.test(i.text) },
+  { kind: 'web', ask: 'launch Notes', tool: 'open_app', ok: (i) => /notes/i.test(i.name) },
+  { kind: 'web', ask: 'throw on some lo-fi beats', tool: 'spotify', ok: (i) => i.action === 'play' && has(/lo-?fi/i)(i.query) },
+  { kind: 'github', ask: 'is anything waiting for review on portfolio?', tool: 'github_read', ok: (i) => ['prs', 'overview'].includes(i.what) },
   // Answered in words
   { kind: 'words', ask: 'what is the capital of France?', tool: null, ok: (text) => /paris/i.test(text) },
   { kind: 'words', ask: 'what is 17 times 23?', tool: null, ok: (text) => /391/.test(text) },
@@ -100,12 +110,7 @@ const FRESH = [
   { kind: 'abilities', ask: 'kill the timer', tool: 'stop_hourglass', ok: () => true },
   { kind: 'abilities', ask: 'do I have anything coming up? reminders, I mean', tool: 'list_ravens', ok: () => true },
   { kind: 'abilities', ask: 'crack the display', tool: 'cast', ok: (i) => ['shatter', 'slash'].includes(i.ability) },
-  { kind: 'abilities', ask: 'make everything drip like hot wax', tool: 'cast', ok: (i) => i.ability === 'melt' },
-  { kind: 'abilities', ask: 'suck my desktop into a black hole', tool: 'cast', ok: (i) => i.ability === 'vortex' },
-  { kind: 'abilities', ask: "how's today looking so far, in numbers?", tool: 'get_harvest', ok: () => true },
   { kind: 'abilities', ask: 'note that my sister is called Ana', tool: 'remember', ok: (i) => /ana/i.test(i.note) },
-  { kind: 'abilities', ask: 'fix the typos in the text I just copied', tool: 'read_clipboard', ok: () => true },
-  { kind: 'abilities', ask: "copy 'meeting at noon' so I can paste it", tool: 'copy_to_clipboard', ok: (i) => /meeting at noon/i.test(i.text) },
   { kind: 'garden', ask: 'how many souls have I banked?', tool: 'get_crypt', ok: () => true },
   { kind: 'garden', ask: 'get me three more moss sprites', tool: 'raise_worker', ok: (i) => i.count === 3 },
   { kind: 'garden', ask: 'is my dragon hungry?', tool: 'dragon', ok: (i) => i.action === 'status' },
@@ -118,17 +123,26 @@ const FRESH = [
   { kind: 'web', ask: "what's bitcoin trading at today?", tool: 'web_search', ok: (i) => has(/bitcoin|btc/i)(i.query) },
   { kind: 'web', ask: 'give me the gist of https://example.org/article', tool: 'read_webpage', ok: (i) => /example\.org\/article/.test(i.url) },
   { kind: 'web', ask: 'take me to wikipedia.org', tool: 'open_url', ok: (i) => /wikipedia\.org/.test(i.url) },
-  { kind: 'web', ask: 'launch Notes', tool: 'open_app', ok: (i) => /notes/i.test(i.name) },
   { kind: 'web', ask: 'where did I save my lease pdf?', tool: 'find_files', ok: (i) => has(/lease/i)(i.query) },
-  { kind: 'web', ask: 'throw on some lo-fi beats', tool: 'spotify', ok: (i) => i.action === 'play' && has(/lo-?fi/i)(i.query) },
   { kind: 'web', ask: 'skip this song', tool: 'spotify', ok: (i) => i.action === 'next' },
   { kind: 'github', ask: 'show me my GitHub repositories', tool: 'github_read', ok: (i) => i.what === 'repos' },
-  { kind: 'github', ask: 'is anything waiting for review on portfolio?', tool: 'github_read', ok: (i) => ['prs', 'overview'].includes(i.what) },
   { kind: 'github', ask: 'what broke in CI on portfolio?', tool: 'github_read', ok: (i) => ['runs', 'run', 'overview'].includes(i.what) },
   { kind: 'github', ask: 'make a new issue on portfolio titled dark mode flickers', tool: 'github_act', ok: (i) => i.action === 'create_issue' && has(/dark mode/i)(i.title) },
   { kind: 'github', ask: 'ping me when PR 9 on portfolio gets merged', tool: 'watch', ok: (i) => i.action === 'add' && Number(i.number) === 9 },
   { kind: 'github', ask: 'anything need me right now?', tool: 'overview', ok: () => true },
   { kind: 'github', ask: 'how does checkout work in my project?', tool: 'project', ok: (i) => ['status', 'search', 'read', 'list', 'choose'].includes(i.action) },
+  { kind: 'garden', ask: 'swap to the moss robe', tool: 'arts', ok: (i) => i.action === 'wear' && i.robe === 'moss' },
+  { kind: 'abilities', ask: 'give my screen that glitchy look', tool: 'cast', ok: (i) => i.ability === 'glitch' },
+  { kind: 'abilities', ask: "what's the total so far today? ghosts, timers, the lot", tool: 'get_harvest', ok: () => true },
+  { kind: 'abilities', ask: 'clean up the grammar of my last copy', tool: 'read_clipboard', ok: () => true },
+  { kind: 'abilities', ask: 'I need "be right back" ready to paste', tool: 'copy_to_clipboard', ok: (i) => /be right back/i.test(i.text) },
+  { kind: 'web', ask: 'start up the Calculator', tool: 'open_app', ok: (i) => /calculator/i.test(i.name) },
+  { kind: 'web', ask: 'I feel like some jazz', tool: 'spotify', ok: (i) => i.action === 'play' && has(/jazz/i)(i.query) },
+  { kind: 'web', ask: 'will it rain in Denver this weekend?', tool: 'web_search', ok: (i) => has(/denver/i)(i.query) },
+  { kind: 'github', ask: 'any PRs I should look at on portfolio?', tool: 'github_read', ok: (i) => ['prs', 'overview'].includes(i.what) },
+  { kind: 'words', ask: 'what would a black hole sound like?', tool: null, ok: words },
+  { kind: 'words', ask: 'write one line about playing music in the rain', tool: null, ok: words },
+  { kind: 'words', ask: 'why do judges wear robes?', tool: null, ok: words },
   // These only look like a tool's: answered in words. `or` is a tool that is fine too.
   { kind: 'words', ask: "what's a good way to remember a new password?", tool: null, ok: words },
   { kind: 'words', ask: 'how do I break a bad habit?', tool: null, ok: words },
@@ -207,9 +221,10 @@ const WAYS = {
     mind: createFreeMind({ dir, server, system: FREE_SYSTEM, tools: freeToolDefs(freeTools, compactTool),
       model: { name: file, file, bytes, url: '', sampling: { ...MODEL.sampling, ...(TEMP != null ? { temperature: Number(TEMP) } : {}) } } }),
     ask: (c) => {
-      const force = routeFor(c.ask);
+      const step = firstStep(c.ask);
+      const force = step && step.name;
       const groups = pickGroups(c.ask, force && groupOf(force) ? [groupOf(force)] : []);
-      return { text: STAMP + c.ask + clockHint(c.ask, NOW, clockTime), opts: { tools: toolsFor(groups), force } };
+      return { text: STAMP + c.ask + clockHint(c.ask, NOW, clockTime), opts: { tools: toolsFor(groups), force, given: step && step.input, owed: (said) => owedTool(c.ask, said) } };
     }
   })
 };
@@ -238,6 +253,8 @@ for (const given of files) {
     let firstMs = 0;
     let totalMs = 0;
     let n = 0;
+    const took = { words: [], tool: [] };
+    let claims = 0;
     for (const [k, c] of modelCases.entries()) {
       let right = 0;
       const seen = [];
@@ -259,6 +276,8 @@ for (const given of files) {
         }
         const ms = performance.now() - start;
         if (!firstMs) firstMs = ms; else { totalMs += ms; n++; }
+        took[c.tool ? 'tool' : 'words'].push(ms);
+        if (c.tool && !calls.length && owedTool(c.ask, text)) claims++;
         const good = handled(c, calls, text);
         if (good) right++;
         else seen.push(calls[0] ? calls[0].name + JSON.stringify(calls[0].input) : JSON.stringify(text.slice(0, 70)));
@@ -267,7 +286,8 @@ for (const given of files) {
       say('[' + way + ' ' + String(k + 1).padStart(2) + '/' + modelCases.length + '] ' + (right === RUNS ? 'ok  ' : right ? 'some' : 'miss') + ' ' + c.set + ' ' + c.ask);
     }
     mind.unload();
-    results[way] = { rows, firstSeconds: +(firstMs / 1000).toFixed(1), avgSeconds: n ? +(totalMs / n / 1000).toFixed(1) : 0 };
+    const mean = (list) => (list.length ? +(list.reduce((a, b) => a + b, 0) / list.length / 1000).toFixed(1) : 0);
+    results[way] = { rows, claims, toolSeconds: mean(took.tool), wordSeconds: mean(took.words), firstSeconds: +(firstMs / 1000).toFixed(1), avgSeconds: n ? +(totalMs / n / 1000).toFixed(1) : 0 };
   }
   fs.rmSync(dir, { recursive: true, force: true });
 
@@ -290,6 +310,9 @@ for (const given of files) {
   const appRight = Object.values(app).filter(Boolean).length;
   lines.push('  app itself'.padEnd(20) + (pct(Object.keys(app).length ? appRight / Object.keys(app).length : 0)).padStart(6) + '   ' + appRight + ' of ' + Object.keys(app).length + ' (the same both ways)');
   lines.push('  seconds a request'.padEnd(20) + ways.map((w) => String(results[w].avgSeconds).padStart(6)).join('') + '   (first, with loading: ' + ways.map((w) => w + ' ' + results[w].firstSeconds).join(', ') + ')');
+  lines.push('    asks for a tool'.padEnd(20) + ways.map((w) => String(results[w].toolSeconds).padStart(6)).join(''));
+  lines.push('    answers in words'.padEnd(20) + ways.map((w) => String(results[w].wordSeconds).padStart(6)).join(''));
+  lines.push('  said done, not'.padEnd(20) + ways.map((w) => String(results[w].claims).padStart(6)).join('') + '   answers that say a thing was done when no tool was called');
   for (const w of ways) {
     const missed = results[w].rows.filter((r) => r.share < 1);
     lines.push('');

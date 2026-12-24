@@ -14,6 +14,8 @@
 // of what is sent stays the same from question to question and llama-server can
 // reuse its work on it.
 
+import { ROBES, BLADES } from './crypt.js';
+
 // Always given.
 export const FREE_CORE = [
   'set_hourglass', 'stop_hourglass', 'send_raven', 'list_ravens', 'cancel_raven',
@@ -53,7 +55,7 @@ export const FREE_GROUPS = [
   {
     name: 'github',
     tools: ['github_read', 'github_act', 'watch', 'overview', 'claude_sessions'],
-    words: /\b(github|repos?|repositor(y|ies)|pull requests?|prs?|issues?|ci|checks|merge|commits?|branch(es)?|watch(ing)?|tell me when|let me know (if|when)|running|need(s)? me|sessions?|claude code)\b|#\d+/i,
+    words: /\b(github|repos?|repositor(y|ies)|pull requests?|prs?|issues?|ci|checks|merge|commits?|branch(es)?|reviews?|watch(ing)?|tell me when|let me know (if|when)|running|need(s)? me|sessions?|claude code)\b|#\d+/i,
     cue: 'GitHub and what is running. A repository name is not a website. "Tell me when" is watch: never say you will check back later.'
   },
   {
@@ -166,51 +168,194 @@ export function freeToolDefs(tools, compact) {
 // --- Help from code, where the words leave no doubt ---------------------------------
 //
 // A small model can answer "break my screen" or "what's the weather in Boston?"
-// with "I can't", even with the tool in front of it. Where the words leave no
-// doubt which tool is meant, the first step of the answer is made to be a call
-// to that tool (the model still fills in its input, and the page still asks the
-// user wherever it asks for any call). Questions about a thing ("how do I burn a
-// CD?") are never matched.
+// with "I can't", or say it did a thing it never did, even with the tool in front
+// of it. Where the words leave no doubt which tool is meant, the first step of the
+// answer is a call to that tool. Where they also say everything the tool needs
+// ("put on the midnight robe"), code makes the call and the model only words the
+// result: it can't pick the wrong spell, and the answer takes one step of the model
+// instead of two. Where something is left to work out, the model is made to call the
+// tool and fills in its input. The page still asks the user wherever it asks for any
+// call. Questions about a thing ("how do I burn a CD?") are never matched.
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+/i;
 const DOMAIN_RE = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i;
-const QUESTION = /^(how|why|when|who|which|can|could|should|would|is|are|does|do|did)\b/i;
+const QUESTION = /^(how|why|when|who|which|what|can|could|should|would|is|are|does|do|did)\b/i;
+const EXPLAIN = /^(explain|write|tell me (about|a|why|how)|describe|imagine|translate|define)\b/i;
+// More than one ask in a message: its last words are not all one tool's input.
+const ANOTHER_ASK = /(?:\b(?:and|then|also)\b|[,;])\s+(?:then\s+|also\s+)?(?:remind|set|start|stop|open|tell|play|search|find|show|copy|read|summari[sz]e|turn|put|make|give|send|check|file|what|how|let)\b/i;
+const tidy = (s) => s.trim().replace(/^["'“‘]|["'”’]$/g, '').trim();
+
+// The spell a plain order names, or null. "everything" is only for what drips or burns.
+const SCREEN = String.raw`(?:screen|desktop|display|monitor)\b`;
+const SPELLS = [
+  ['summon', /\b(ghost game|ghost hunt|summon( the| my)? ghosts|raise the dead)\b/i],
+  ['vortex', new RegExp(String.raw`\b(suck|swallow)\b[^?]*\b${SCREEN}|\b(suck|swallow|pull|drag)\b[^?]*\b(black hole|vortex)\b`, 'i')],
+  ['burn', new RegExp(String.raw`\bset\b.*\b${SCREEN}.*\b(on fire|alight)\b|\bburn\b[^?]*\b${SCREEN}`, 'i')],
+  ['melt', new RegExp(String.raw`\bmelt\b[^?]*\b${SCREEN}|\b(make|let)\b[^?]*\b(everything|${SCREEN})[^?]*\b(drip|melt)\b|\bmelt everything$`, 'i')],
+  ['glitch', new RegExp(String.raw`\b(glitch|corrupt)\b[^?]*\b${SCREEN}`, 'i')],
+  ['slash', new RegExp(String.raw`\b(slash|cut|slice)\b[^?]*\b${SCREEN}`, 'i')],
+  ['shatter', new RegExp(String.raw`\b(shatter|smash|break|crack)\b[^?]*\b${SCREEN}`, 'i')],
+  ['soulrip', new RegExp(String.raw`\brip\b[^?]*\b${SCREEN}`, 'i')]
+];
+// (Things kept on a desktop are not the screen: "cut the file from my desktop".)
+const THINGS = /\b(files?|folders?|shortcuts?|icons?|videos?|photos?|pictures?|wallpaper|recordings?|screenshots?)\b/i;
+function spell(t) {
+  if (QUESTION.test(t) || EXPLAIN.test(t) || THINGS.test(t)) return false;
+  const hit = SPELLS.find(([, re]) => re.test(t));
+  return hit ? { ability: hit[0] } : false;
+}
+
+// The robe or blade an order names, by its name or its id in crypt.js (so a new one
+// is understood as soon as it is on sale), the longest first: "black gold" is not "gold".
+function named(list, t) {
+  const low = ' ' + t.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+  return list.flatMap((x) => [x.name.toLowerCase(), x.id].map((label) => ({ id: x.id, label })))
+    .sort((a, b) => b.label.length - a.label.length)
+    .find((x) => low.includes(' ' + x.label + ' ')) || null;
+}
+function wardrobe(t) {
+  if (QUESTION.test(t) || EXPLAIN.test(t) || ANOTHER_ASK.test(t)) return false;
+  const buying = /^(?:please )?(buy|get)\b/i.test(t);
+  if (/\brobe\b/i.test(t) && (buying || /\b(wear|put on|change (in)?to|switch to)\b/i.test(t))) {
+    const r = named(ROBES, t);
+    return r ? { action: buying ? 'buy_robe' : 'wear', robe: r.id } : true;
+  }
+  if (/\b(blade|scythe)\b/i.test(t) && (buying || /\b(wield|equip|use|take up|switch to)\b/i.test(t))) {
+    const b = named(BLADES, t);
+    return b ? { action: buying ? 'buy_blade' : 'wield', blade: b.id } : false;
+  }
+  return false;
+}
+
+function music(t) {
+  if (/^(?:please )?pause( the| this)?( music| song| track| spotify)?$/i.test(t)) return { action: 'pause' };
+  if (/^(?:please )?skip( the| this)?( song| track)?$/i.test(t)) return { action: 'next' };
+  if (/^what('s| is) playing\b/i.test(t)) return { action: 'now_playing' };
+  const m = /^(?:please )?(play|put on|throw on|stick on|queue up)\s+(?:me\s+)?(?:(?:some|a bit of|a little)\s+)?(\S.*?)(?:\s+on spotify)?$/i.exec(t);
+  if (!m || /\b(game|poem|story|joke|riddle|trivia)\b/i.test(m[2])) return false;
+  // "put on" is also for robes, timers and kettles.
+  if (!/^play$/i.test(m[1]) && /\b(robes?|blades?|hood|hat|cloak|timer|guide|clipboard|screen|desktop|kettle|coat|shoes|show|film|movie)\b/i.test(m[2])) return false;
+  if (/^(the )?(music|tunes?|spotify)$/i.test(m[2])) return { action: 'play' };
+  // An album, a playlist, a radio, or nothing in particular: the model says which.
+  if (ANOTHER_ASK.test(t) || /\b(album|playlist|radio|artist|liked|my|something|anything)\b/i.test(m[2]) || /^(the |a )?songs?$/i.test(m[2])) return true;
+  return { action: 'play', query: tidy(m[2]) };
+}
+
+function search(t) {
+  if (/\b(weather|forecast)\b/i.test(t) && !EXPLAIN.test(t) && !/^(how (are|is|do|does)\b(?!.*\b(today|tomorrow|now)\b)|why)/i.test(t)) {
+    // With a place named, the question is the search; with none, the model may know where they live.
+    if (ANOTHER_ASK.test(t) || !/\b(in|at|for|near)\s+[A-Z]/.test(t)) return true;
+    return { query: t.replace(/^(what('s| is)|how('s| is)|tell me|give me|show me|check)\s+(the\s+)?/i, '') };
+  }
+  const m = /^(?:please )?(?:(?:search|google|look up)\b(?:\s+(?:the )?(?:web|internet|online)\b)?)(?:\s+for)?\s+(\S.*)$/i.exec(t);
+  if (m && !/\b(my|project|repo|repository|codebase|github|spotify)\b/i.test(m[1])) return ANOTHER_ASK.test(t) ? true : { query: tidy(m[1]) };
+  return /\bsearch (the )?(web|internet|online)\b/i.test(t) || /\b(latest|newest) (news|release|version)\b/i.test(t);
+}
+
+function copying(t) {
+  if (!/\b(put|copy|place)\b.*\b(on|to|onto|in) (my |the )?clipboard\b/i.test(t) &&
+    !/^(?:please )?copy\s+(["“].+["”]|['‘].+['’])/i.test(t)) return false;
+  // More than one thing in quotes: the model says which.
+  if ((t.match(/["“”]/g) || []).length > 2) return true;
+  const quoted = /["“](.+)["”]/.exec(t) || /(?:^|\s)['‘](.+)['’](?=\s|$)/.exec(t);
+  return quoted ? { text: quoted[1] } : true;
+}
+
 const ROUTES = [
   // A web address to read or sum up; one just to open.
-  ['read_webpage', (t) => URL_RE.test(t) && /\b(read|summari[sz]e|sum up|says?|tell me|what('s| is) (on|in)|gist)\b/i.test(t)],
-  ['open_url', (t) => { const m = /^(?:please )?(?:open|go to|take me to|pull up|launch)\s+(\S+)$/i.exec(t.replace(/[.!]+$/, '')); return !!(m && DOMAIN_RE.test(m[1])); }],
+  ['read_webpage', (t) => {
+    const url = URL_RE.exec(t);
+    if (!url || !/\b(read|summari[sz]e|sum up|says?|tell me|what('s| is) (on|in)|gist)\b/i.test(t)) return false;
+    return { url: url[0].replace(/[.,;:!?)\]]+$/, '') };
+  }],
+  ['open_url', (t) => {
+    const m = /^(?:please )?(?:open|go to|take me to|pull up|launch)\s+(\S+)$/i.exec(t);
+    return !!(m && DOMAIN_RE.test(m[1])) && { url: /^https?:/i.test(m[1]) ? m[1] : 'https://' + m[1] };
+  }],
   // Anything current, or plainly a search.
-  ['web_search', (t) => (/\b(weather|forecast)\b/i.test(t) && !/^(explain|how|why)\b/i.test(t)) || /^(?:please )?(search|google|look up)\b/i.test(t) ||
-    /\bsearch (the )?(web|internet|online)\b/i.test(t) || /\b(latest|newest) (news|release|version)\b/i.test(t)],
-  // What they copied (to read), or text to put there.
-  ['copy_to_clipboard', (t) => /\b(put|copy|place)\b.*\b(on|to|onto|in) (my |the )?clipboard\b/i.test(t)],
-  ['read_clipboard', (t) => /\b(what i('ve| have)? copied|my clipboard|the clipboard|on (my |the )?clipboard)\b/i.test(t)],
+  ['web_search', search],
+  // Text to put on the clipboard, or what they copied (to read).
+  ['copy_to_clipboard', copying],
+  ['read_clipboard', (t) => (/\b(what i('ve| have)?( just)? copied|my clipboard|the clipboard|on (my |the )?clipboard)\b/i.test(t) ||
+    /\b(text|words?|sentence|paragraph|passage|message|email|code|error|link|bit|part|thing|stuff)( that)? i('ve| have)?( just)? copied\b/i.test(t)) && {}],
   // Spells on the screen, and the ghost game.
-  ['cast', (t) => !QUESTION.test(t) && (/\b(shatter|smash|break|crack|burn|set\b.*\bon fire|melt|glitch|corrupt|slash|cut|slice|swallow|rip)\b[^?]*\b(screen|desktop|display|monitor)\b/i.test(t) ||
-    /\bset\b.*\b(screen|desktop|display|monitor)\b.*\bon fire\b/i.test(t) || /\b(ghost game|ghost hunt|summon( the)? ghosts|raise the dead)\b/i.test(t))],
+  ['cast', spell],
   // How the day went.
-  ['get_harvest', (t) => /\b(how (did|was|is|'s)|how's) my day\b|\bmy day go\b|\btoday'?s tally\b/i.test(t)],
+  ['get_harvest', (t) => /\b(how (did|was|is|'s)|how's) my day\b|\bmy day go\b|\btoday'?s tally\b|\bhow('s| is| has) today (been|looking|going)\b/i.test(t) && {}],
   // Something to keep about them; never a question about what he remembers.
   ['remember', (t) => !/\b(do|did|can|will) you remember\b|\bwhat do you remember\b|\bhow (do|can) i remember\b/i.test(t) &&
     (/^(?:please )?remember\b/i.test(t) || /[,;]\s*remember (that|this|it)\b/i.test(t) || /\bremember that (i|my)\b/i.test(t))],
   // Reminders waiting, and the timer.
-  ['list_ravens', (t) => /\b(what|which|any|list|show)( my| the)? (pending )?reminders\b|\breminders do i have\b/i.test(t)],
-  ['stop_hourglass', (t) => /^(?:please )?(stop|cancel|end) (the |my )?(timer|hourglass|focus timer)\b/i.test(t)],
-  // The Garden's shop, the dragon, the guide.
-  ['get_crypt', (t) => /\bwhat can i (buy|spend|afford)\b|\bspend (my )?souls\b|\bhow many souls\b/i.test(t)],
-  ['dragon', (t) => /\b(how('s| is)|check on|status of|how's) (my |the )?dragon\b/i.test(t)],
-  ['show_guide', (t) => /\b(show me|give me|start) (the |a )?(guide|tour)\b|\bhow do i use you\b/i.test(t)],
-  // A file on the computer (not in their project), music, an issue, their project.
-  ['find_files', (t) => /^(?:please )?(find|locate|where('s| is| are))\s+(my|the)\s+[\w .'-]+\??$/i.test(t) && !/\b(project|code|repo|function|src)\b/i.test(t)],
-  ['spotify', (t) => (/^(?:please )?(play|put on)\s+\S/i.test(t) && !/\b(game|poem|story|joke|riddle|trivia)\b/i.test(t)) || /^(?:please )?(pause|skip)( the| this)?( music| song| track)?$/i.test(t) || /\bwhat('s| is) playing\b/i.test(t)],
+  ['list_ravens', (t) => /\b(what|which|any|list|show)( my| the)? (pending )?reminders\b|\breminders do i have\b/i.test(t) && {}],
+  ['stop_hourglass', (t) => /^(?:please )?(stop|cancel|end) (the |my )?(timer|hourglass|focus timer)\b/i.test(t) && {}],
+  // The Garden's shop, his robes and blades, the dragon, the guide.
+  ['get_crypt', (t) => /\bwhat can i (buy|spend|afford)\b|\bspend (my )?souls\b|\bhow many souls\b/i.test(t) && {}],
+  ['arts', wardrobe],
+  ['dragon', (t) => /\b(how('s| is)|check on|status of|how's) (my |the )?dragon\b/i.test(t) && { action: 'status' }],
+  ['show_guide', (t) => /\b(show me|give me|start) (the |a )?(guide|tour)\b|\bhow do i use you\b/i.test(t) && {}],
+  // A file on the computer (not in their project), an app, music.
+  ['find_files', (t) => {
+    const m = /^(?:please )?(?:find|locate|where(?:'s| is| are))\s+(?:my|the)\s+([\w .'-]+)$/i.exec(t);
+    return !!m && !/\b(project|code|repo|function|src)\b/i.test(t) && (ANOTHER_ASK.test(t) || { query: m[1].trim() });
+  }],
+  ['open_app', (t) => {
+    const m = /^(?:please )?launch\s+(?:the\s+)?(?:app\s+)?([\w+.-]+(?: [\w+.-]+){0,2}?)(?:\s+app)?$/i.exec(t);
+    return !!m && !/\b(my|a|an|project|site|website|campaign|game)\b/i.test(m[1]) && { name: m[1] };
+  }],
+  ['spotify', music],
+  // GitHub: an issue to file, what waits for a review; and their project.
   ['github_act', (t) => /\b(file|open|create|raise|make)\s+(an?\s+)?(new\s+)?issue\b/i.test(t)],
+  ['github_read', (t) => {
+    if (!/\b(waiting (for|on) (a |my )?review|needs? (a |my )?review|review requests?)\b/i.test(t)) return false;
+    const on = /\b(?:on|in) (?:my |the )?([\w.-]+(?:\/[\w.-]+)?)(?: repo(?:sitory)?)?$/i.exec(t);
+    return on && !/^(github|it|there|here|general)$/i.test(on[1]) ? { what: 'prs', repo: on[1] } : /\b(github|prs?|pull requests?|repo)\b/i.test(t);
+  }],
   ['project', (t) => /^(where|what|how|explain|which|show)\b.*\b(my|the) project\b/i.test(t)]
 ];
 
+// What the first step must be, or null: { name } for a call the model fills in,
+// { name, input } for one the words fill in whole.
+export function firstStep(text) {
+  const t = String(text || '').trim().replace(/’/g, "'").replace(/[.!?\s]+$/, '');
+  if (!t) return null;
+  for (const [name, read] of ROUTES) {
+    const hit = read(t);
+    if (hit) return hit === true ? { name } : { name, input: hit };
+  }
+  return null;
+}
+
 // The tool the first step must call, or null.
 export function routeFor(text) {
-  const t = String(text || '').trim();
-  if (!t) return null;
-  const hit = ROUTES.find(([, test]) => test(t));
+  const step = firstStep(text);
+  return step ? step.name : null;
+}
+
+// --- A thing said to be done that was not --------------------------------------------
+//
+// Worse than "I can't" is "Midnight robe worn" with no tool called. When he was asked
+// for something a tool does, no tool ran, and his words say it is done (or on its way),
+// this names the tool he owes; freemind.js then makes him call it, or say plainly that
+// nothing was done. Each: the tool, the ask, and the claim.
+const OWED = [
+  ['copy_to_clipboard', /\b(copy|clipboard|paste)\b/i, /\bcopied\b|\b(on|to|onto|in) (your|the) clipboard\b/i],
+  ['watch', /\b(tell|ping|let|notify|warn) me (know )?(when|if|once)\b|\bwatch\b/i, /\bi('ll| will) (let you know|tell you|watch|keep|ping|notify|warn)\b|\b(now|am|i'm) watching\b/i],
+  ['send_raven', /\b(remind|reminder|nudge|ping|alert)\b/i, /\b(reminder|raven)('s| is| has been)? (set|sent|flies|flying|scheduled|on its way)\b|\bi('ll| will) (remind|nudge|ping|alert)\b|\b(set|sent) (a|your|the) (reminder|raven)\b/i],
+  ['set_hourglass', /\b(timer|pomodoro|hourglass|focus)\b/i, /\b(timer|sand|hourglass)('s| is| has)? (runs|running|started|set|begun|turned)\b|\b(started|starting|set|turned) (a|the|your) ([\w-]+ ){0,3}(timer|hourglass)\b/i],
+  ['spotify', /\b(play|put on|throw on|stick on|queue|pause|skip|resume|music|song|spotify|beats|playlist|album|track)\b/i, /\b(now playing|playing|plays|paused|pausing|skipped|skipping|queued|queuing)\b|\bi('ll| will) (play|put on|queue|skip|pause)\b/i],
+  ['arts', /\b(robe|blade|scythe|altar|offering|heirloom)\b/i, /\b(worn|wearing|wears|donned|wield(ed|ing|s)?|equipped|put (it )?on|bought|purchased|accepted)\b/i],
+  ['raise_worker', /\b(raise|plant|grow|buy|get|want)\b.*\b(sprites?|workers?|snails?|frogs?|bees?|robins?|wisps?|ladybugs?|lantern child(ren)?|egg tenders?)\b/i, /\b(raised|planted|grown|bought|has (joined|risen|sprouted))\b/i],
+  ['dragon', /\bdragon\b/i, /\b(petted|patted|scratched|scratching|fed|feeding|trained|training|sparring|spars|forging|sent (it|the dragon|your dragon)|is off to)\b/i],
+  ['github_act', /\b(issue|comment|merge|close|label)\b/i, /\b(created|filed|opened|merged|commented|closed|labell?ed)\b/i],
+  ['open_app', /^(please )?(open|launch|start up)\b/i, /\b(opened|opening|launched|launching)\b|\bis (now )?open\b/i],
+  ['cast', new RegExp(String.raw`\b(${SCREEN}|ghost game|ghosts|vanish|hum)`, 'i'), /\b(shatter(ed|s|ing)|cracks|cracked|breaks|broken|burn(s|ed|ing)|melt(s|ed|ing)|drips|dripping|glitch(es|ed|ing)|swallow(s|ed|ing)|summon(s|ed|ing)|i('ll| will) summon|humming|hums|vanish(es|ed|ing))\b/i]
+];
+const HOWTO = /^(how|why|when|who|which|what|where|is|are|does|do|did|was|were)\b/i;
+const REFUSES = /\b(can't|cannot|couldn't|could not|unable|won't|haven't|have not|didn't|did not|not able|nothing (was|has been))\b/i;
+export function owedTool(text, said) {
+  const t = String(text || '').trim().replace(/’/g, "'");
+  const s = String(said || '').replace(/’/g, "'");
+  if (!t || !s || HOWTO.test(t) || EXPLAIN.test(t) || REFUSES.test(s) || /\?\s*$/.test(s)) return null;
+  const hit = OWED.find(([, asked, claim]) => asked.test(t) && claim.test(s));
   return hit ? hit[0] : null;
 }
 
