@@ -888,7 +888,7 @@ export function createDragon(ctx) {
     if (!qd.taken) {
       for (const x of qd.offered) {
         const c = tipped(chip(x.name, () => act({ quest: { take: x.id } }).then((o) => (o.ok ? say('Quest: ' + x.ask.toLowerCase() + '.', 3000) : say(o.error, 3000)))),
-          x.ask + ' · pays ' + pay(x));
+          x.name + ': ' + x.ask.toLowerCase() + ' · pays ' + pay(x));
         c.dataset.questTake = x.id;
         row.appendChild(c);
       }

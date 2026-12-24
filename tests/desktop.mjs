@@ -682,6 +682,28 @@ try {
     !(await page.$('#card .chip[data-feed="bite"]')), await page.textContent('#card'));
   check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320),
     await page.$eval('#card', (n) => 'scroll ' + n.scrollHeight + ', client ' + n.clientHeight + ', box ' + Math.round(n.getBoundingClientRect().height)));
+  // Whichever three quests a day offers, they fit on the card's one quest line, each name whole
+  // (the offer changes by the day, so every three are tried, not only today's).
+  const questFit = await page.evaluate(async () => {
+    const { QUESTS } = await import('../dragon.js');
+    const row = document.querySelector('#card .dragon-row[data-quest]');
+    if (!row) return 'no quest row';
+    const was = row.innerHTML;
+    const chips = () => [...row.querySelectorAll('.chip')];
+    const proto = row.querySelector('.chip') || Object.assign(document.createElement('button'), { className: 'chip' });
+    while (chips().length < 3) row.appendChild(proto.cloneNode(true));
+    const bad = [];
+    for (let a = 0; a < QUESTS.length; a++) for (let b = a + 1; b < QUESTS.length; b++) for (let c = b + 1; c < QUESTS.length; c++) {
+      const names = [QUESTS[a].name, QUESTS[b].name, QUESTS[c].name];
+      chips().slice(0, 3).forEach((chip, i) => { chip.textContent = names[i]; });
+      const tops = new Set(chips().slice(0, 3).map((chip) => chip.offsetTop));
+      const clipped = chips().slice(0, 3).some((chip) => chip.scrollWidth > chip.clientWidth + 1);
+      if (tops.size > 1 || clipped || row.scrollWidth > row.clientWidth + 1) bad.push(names.join(' | '));
+    }
+    row.innerHTML = was;
+    return bad.length ? bad.length + ' do not fit, e.g. ' + bad.slice(0, 3).join('; ') : 'ok';
+  });
+  check('every three quests fit on one line, each name whole', questFit === 'ok', questFit);
   // Training starts its drill (a flight lesson); left alone, it still learns a little.
   await page.click('#card .chip[data-train="garden"]');
   check('training starts a drill', !!(await page.waitForSelector('.drill-ring', { timeout: 2000 }).catch(() => null)));
