@@ -222,7 +222,7 @@ Souls can be spent on the reaper himself, too: **Arts** on his ring.
 | **Quiet rest** | 3 | Resting, his soul comes back 25% faster | 100, 400, 1,600 |
 | **Long reach** | 3 | Ghosts linger 15% longer before they get away | 120, 500, 2,000 |
 
-The card's **Robes** tab dresses him: **Black gold** is his own; **Midnight** (500 souls), **Bone** (1,500), **Moss** (4,000), **Gold** (12,000) and **Void** (30,000) are bought once and worn whenever you like.
+The card's **Robes** tab dresses him: **Black gold** is his own; **Moonlit** (500 souls; it was Midnight), **Bone** (1,500), **Dusk rose** (2,500), **Moss** (4,000), **Twilight** (6,000), **Frostbite** (9,000), **Gold** (12,000), **Blood moon** (20,000) and **Void** (30,000) are bought once and worn whenever you like. Moonlit, Dusk rose, Twilight, Frostbite and Blood moon dress his iron scythe to match.
 
 The **Blades** tab changes the scythe he swings when he reaps and cuts: **Iron** is his own; **Bone** (5,000), **Frost** (10,000), **Ember** (18,000) and **Gilded** (30,000) are bought once, and the **Wraithbane** (50,000) only by one who has beaten the wraith king.
 

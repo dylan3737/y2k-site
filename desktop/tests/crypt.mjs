@@ -1,5 +1,6 @@
 // The Crypt's rules: earning, raising, digging, upgrades, milestones and the
 // cap on time uncounted. Plain Node, no clock: every time is passed in.
+import fs from 'node:fs';
 import * as crypt from '../crypt.js';
 import * as dragon from '../dragon.js';
 import { parseCommand } from '../offline.js';
@@ -181,11 +182,15 @@ check('"buy the keen scythe" finds the scythe', got && got.art === 'scythe' && g
 got = await heard('arts', { ok: true, result: { arts: crypt.view(blank(T0)).arts.map((x) => ({ name: x.name, level: x.level + '/' + x.max, now: x.now, nextCost: x.cost })) } });
 check('"arts" lists his Arts with prices', got && got.action === 'status' && /Keen scythe 0\/3: \+0 ghost a reaping, next 400 souls/.test(got.reply), got && got.reply);
 got = await heard('robes', { ok: true, result: { robes: crypt.view(blank(T0)).robes } });
-check('"robes" lists them, the worn one marked', got && /Black gold \(worn\)/.test(got.reply) && /Midnight: 500 souls/.test(got.reply), got && got.reply);
-got = await heard('put on the midnight robe', { ok: true, result: { wearing: 'Midnight', souls: 2 } });
-check('"put on the midnight robe" wears it (never buys)', got && got.action === 'wear' && got.robe === 'midnight' && /The Midnight robe/.test(got.reply), JSON.stringify(got));
+check('"robes" lists them, the worn one marked', got && /Black gold \(worn\)/.test(got.reply) && /Moonlit: 500 souls/.test(got.reply), got && got.reply);
+got = await heard('put on the midnight robe', { ok: true, result: { wearing: 'Moonlit', souls: 2 } });
+check('"put on the midnight robe" wears it (never buys)', got && got.action === 'wear' && got.robe === 'midnight' && /The Moonlit robe/.test(got.reply), JSON.stringify(got));
 got = await heard('wear the black gold robe', { ok: true, result: { wearing: 'Black gold', souls: 2 } });
 check('"wear the black gold robe" is his own robe, not the gold one', got && got.action === 'wear' && got.robe === 'crimson', JSON.stringify(got));
+for (const [words, id] of [['blood moon', 'bloodmoon'], ['dusk rose', 'rose'], ['frostbite', 'frostbite'], ['twilight', 'twilight'], ['moonlit', 'midnight']]) {
+  got = await heard('buy the ' + words + ' robe', { ok: false, error: 'Not enough souls.' });
+  check('"buy the ' + words + ' robe" is a purchase', got && got.action === 'buy_robe' && got.robe === id, JSON.stringify(got));
+}
 got = await heard('buy the gold robe', { ok: false, error: 'Not enough souls.' });
 check('"buy the gold robe" is a purchase', got && got.action === 'buy_robe' && got.robe === 'gold', JSON.stringify(got));
 got = await heard('call a wraith', { ok: true, result: { called: 'Hollow wraith', strikes: 18, seconds: 22 } });
@@ -407,6 +412,24 @@ check('worn again for nothing', crypt.act(ar, { robe: 'crimson' }, T0).ok && cry
 check('not one he cannot pay for', !crypt.act(ar, { robe: 'void' }, T0).ok && crypt.view(ar, T0).robe === 'midnight');
 const arSaved = crypt.clean(JSON.parse(JSON.stringify(ar)), T0);
 check('arts and robes survive a save', arSaved.arts.scythe === 1 && arSaved.robe === 'midnight' && arSaved.robes.includes('midnight'));
+{
+  const all = ['crimson', 'midnight', 'bone', 'moss', 'gold', 'void'];
+  const old = crypt.clean({ souls: 10000, robe: 'moss', robes: all }, T0);
+  check('robes bought before the newest came are all still his, and the worn one still on',
+    all.every((id) => old.robes.includes(id)) && old.robes.length === all.length && old.robe === 'moss' && old.souls === 10000, JSON.stringify(old.robes));
+  check('a new one costs its price once', crypt.act(old, { robe: 'frostbite' }, T0).ok && old.souls === 1000 && crypt.act(old, { robe: 'moss' }, T0).ok && crypt.act(old, { robe: 'frostbite' }, T0).ok && old.souls === 1000);
+  const again = crypt.clean(JSON.parse(JSON.stringify(old)), T0);
+  check('and is kept in the save with the rest', again.robe === 'frostbite' && again.robes.length === all.length + 1, JSON.stringify(again.robes));
+}
+{
+  // A robe is its price here, its colours on him, its swatch on the card and its name in Speak: none may be missed.
+  const text = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const [look, css, mind] = ['../renderer/look.js', '../renderer/style.css', '../oracle.js'].map(text);
+  const colours = /const ROBES = \{([\s\S]*?)\n\};/.exec(look)[1];
+  const named = JSON.parse(/robe: \{ type: 'string', enum: (\[[^\]]*\])/.exec(mind)[1].replace(/'/g, '"'));
+  const missing = crypt.ROBES.map((r) => r.id).filter((id) => !new RegExp('\\n  ' + id + ':').test(colours) || !css.includes('.arts-robe.is-' + id + ' ') || !named.includes(id));
+  check('every robe has its colours, its swatch and its name in Speak', missing.length === 0 && named.length === crypt.ROBES.length, missing.join());
+}
 check('a robe never bought is not worn from a save', crypt.clean({ robe: 'gold', robes: ['crimson'] }, T0).robe === 'crimson');
 
 // --- Wraiths, by tier ------------------------------------------------------------------
