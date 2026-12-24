@@ -135,7 +135,7 @@ Which tool:
 - what they copied ("summarize what I copied", "what's on my clipboard") -> read_clipboard (it asks their permission itself); text to paste -> copy_to_clipboard
 - something about them to keep ("my name is Sam", "remember that...") -> remember; forget it -> forget_memory
 - the Garden, souls, workers, upgrades, what souls buy -> get_crypt; raise workers -> raise_worker; buy an upgrade -> buy_upgrade; his Arts, robes, blades, altar -> arts
-- the dragon -> dragon (status for any question about it; it can also spar, go to flight school and forge its armory)
+- the dragon -> dragon (status for any question about it; pet, feed and train it; it can also spar, go to flight school and forge its armory)
 - open a site -> open_url (only an address they gave or a tool returned); open an app -> open_app; find a file -> find_files, then open_file
 - music: play, pause, skip, what's playing -> spotify (with what to play as the query)
 - GitHub: repos, PRs, issues, CI -> github_read; file an issue, comment, merge -> github_act (it asks them first); "tell me when..." -> watch; "what's running?" -> overview; their Claude Code sessions -> claude_sessions
@@ -253,7 +253,7 @@ function search(t) {
 
 function copying(t) {
   if (!/\b(put|copy|place)\b.*\b(on|to|onto|in) (my |the )?clipboard\b/i.test(t) &&
-    !/^(?:please )?copy\s+(["“].+["”]|['‘].+['’])/i.test(t)) return false;
+    !/["”]\s+ready to paste$/i.test(t) && !/^(?:please )?copy\s+(["“].+["”]|['‘].+['’])/i.test(t)) return false;
   // More than one thing in quotes: the model says which.
   if ((t.match(/["“”]/g) || []).length > 2) return true;
   const quoted = /["“](.+)["”]/.exec(t) || /(?:^|\s)['‘](.+)['’](?=\s|$)/.exec(t);
@@ -276,7 +276,7 @@ const ROUTES = [
   // Text to put on the clipboard, or what they copied (to read).
   ['copy_to_clipboard', copying],
   ['read_clipboard', (t) => (/\b(what i('ve| have)?( just)? copied|my clipboard|the clipboard|on (my |the )?clipboard)\b/i.test(t) ||
-    /\b(text|words?|sentence|paragraph|passage|message|email|code|error|link|bit|part|thing|stuff)( that)? i('ve| have)?( just)? copied\b/i.test(t)) && {}],
+    /\b(my|the) (last|latest) copy\b/i.test(t) || /\b(text|words?|sentence|paragraph|passage|message|email|code|error|link|bit|part|thing|stuff)( that)? i('ve| have)?( just)? copied\b/i.test(t)) && {}],
   // Spells on the screen, and the ghost game.
   ['cast', spell],
   // How the day went.
@@ -290,7 +290,8 @@ const ROUTES = [
   // The Garden's shop, his robes and blades, the dragon, the guide.
   ['get_crypt', (t) => /\bwhat can i (buy|spend|afford)\b|\bspend (my )?souls\b|\bhow many souls\b/i.test(t) && {}],
   ['arts', wardrobe],
-  ['dragon', (t) => /\b(how('s| is)|check on|status of|how's) (my |the )?dragon\b/i.test(t) && { action: 'status' }],
+  ['dragon', (t) => (/\b(how('s| is)|check on|status of|how's) (my |the )?dragon\b/i.test(t) ? { action: 'status' }
+    : /^(?:please )?(?:(?:pet|pat|stroke|scratch|cuddle|hug) (?:my |the )?dragon|give (?:my |the )?dragon an? (?:good |little |quick )?(?:pet|pat|stroke|scratch|cuddle|hug))(?: (?:on|behind|under|for me)\b[^,;]*)?$/i.test(t) && { action: 'pet' })],
   ['show_guide', (t) => /\b(show me|give me|start) (the |a )?(guide|tour)\b|\bhow do i use you\b/i.test(t) && {}],
   // A file on the computer (not in their project), an app, music.
   ['find_files', (t) => {
@@ -298,7 +299,7 @@ const ROUTES = [
     return !!m && !/\b(project|code|repo|function|src)\b/i.test(t) && (ANOTHER_ASK.test(t) || { query: m[1].trim() });
   }],
   ['open_app', (t) => {
-    const m = /^(?:please )?launch\s+(?:the\s+)?(?:app\s+)?([\w+.-]+(?: [\w+.-]+){0,2}?)(?:\s+app)?$/i.exec(t);
+    const m = /^(?:please )?(?:launch|start up|fire up)\s+(?:the\s+)?(?:app\s+)?([\w+.-]+(?: [\w+.-]+){0,2}?)(?:\s+app)?$/i.exec(t);
     return !!m && !/\b(my|a|an|project|site|website|campaign|game)\b/i.test(m[1]) && { name: m[1] };
   }],
   ['spotify', music],
@@ -337,11 +338,11 @@ export function routeFor(text) {
 // this names the tool he owes; freemind.js then makes him call it, or say plainly that
 // nothing was done. Each: the tool, the ask, and the claim.
 const OWED = [
-  ['copy_to_clipboard', /\b(copy|clipboard|paste)\b/i, /\bcopied\b|\b(on|to|onto|in) (your|the) clipboard\b/i],
+  ['copy_to_clipboard', /\b(copy|clipboard|paste)\b/i, /\bcopied\b|\b(on|to|onto|in) (your|the) clipboard\b|\bpaste it\b|\bready to paste\b/i],
   ['watch', /\b(tell|ping|let|notify|warn) me (know )?(when|if|once)\b|\bwatch\b/i, /\bi('ll| will) (let you know|tell you|watch|keep|ping|notify|warn)\b|\b(now|am|i'm) watching\b/i],
   ['send_raven', /\b(remind|reminder|nudge|ping|alert)\b/i, /\b(reminder|raven)('s| is| has been)? (set|sent|flies|flying|scheduled|on its way)\b|\bi('ll| will) (remind|nudge|ping|alert)\b|\b(set|sent) (a|your|the) (reminder|raven)\b/i],
   ['set_hourglass', /\b(timer|pomodoro|hourglass|focus)\b/i, /\b(timer|sand|hourglass)('s| is| has)? (runs|running|started|set|begun|turned)\b|\b(started|starting|set|turned) (a|the|your) ([\w-]+ ){0,3}(timer|hourglass)\b/i],
-  ['spotify', /\b(play|put on|throw on|stick on|queue|pause|skip|resume|music|song|spotify|beats|playlist|album|track)\b/i, /\b(now playing|playing|plays|paused|pausing|skipped|skipping|queued|queuing)\b|\bi('ll| will) (play|put on|queue|skip|pause)\b/i],
+  ['spotify', /\b(feel like (some|a bit of)|play|put on|throw on|stick on|queue|pause|skip|resume|music|song|spotify|beats|playlist|album|track)\b/i, /\b(now playing|playing|plays|paused|pausing|skipped|skipping|queued|queuing)\b|\bi('ll| will) (play|put on|queue|skip|pause)\b|\b(hum|music|melody|tune|song|notes?) (starts?|begins?|fills?|drifts?)\b/i],
   ['arts', /\b(robe|blade|scythe|altar|offering|heirloom)\b/i, /\b(worn|wearing|wears|donned|wield(ed|ing|s)?|equipped|put (it )?on|bought|purchased|accepted)\b/i],
   ['raise_worker', /\b(raise|plant|grow|buy|get|want)\b.*\b(sprites?|workers?|snails?|frogs?|bees?|robins?|wisps?|ladybugs?|lantern child(ren)?|egg tenders?)\b/i, /\b(raised|planted|grown|bought|has (joined|risen|sprouted))\b/i],
   ['dragon', /\bdragon\b/i, /\b(petted|patted|scratched|scratching|fed|feeding|trained|training|sparring|spars|forging|sent (it|the dragon|your dragon)|is off to)\b/i],
