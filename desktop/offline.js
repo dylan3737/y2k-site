@@ -24,9 +24,9 @@ export const HELP = [
   '• prs / issues / did ci pass / notifications (GitHub)',
   '• how\'s my dragon / pet the dragon / feed the dragon a snail / train the dragon to hunt',
   '• call a wraith / burst (the dragon\'s breath)',
-  '• dragon quest / take quest NAME / claim quest / send the dragon exploring (scout, roam, voyage) / call the dragon back',
+  '• dragon quest / take quest NAME / claim quest / send the dragon to flight school (laps, circuits, marathon) / forge barding (claws, gorget, mail) / spar / stop sparring / call the dragon back',
   '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the midnight robe / buy the gold robe',
-  '• blades / wield the frost blade / buy the ember blade / altar / make an offering / quicken / rouse / buy an heirloom',
+  '• blades / wield the frost blade / buy the ember blade / altar / make an offering / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
   '• work on yourself: make the ghosts slower (or: work on yourself with Claude: …)',
   '• how\'s the job going / cancel the job / undo that change',
@@ -57,7 +57,7 @@ function duration(text) {
 }
 
 // "at 3pm", "at 15:30", "tomorrow at 9", "tomorrow" -> minutes from now.
-function clockTime(text, now) {
+export function clockTime(text, now) {
   const m = /\b(tomorrow\s+)?at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(\s+tomorrow)?\b/i.exec(text) ||
     /\b(tomorrow)()()()()\b/i.exec(text);
   if (!m) return null;
@@ -144,7 +144,7 @@ function reminders(text) {
 
 function timer(text) {
   const names = '(timer|hourglass|pomodoro|focus)';
-  if (new RegExp('^(stop|cancel|end|clear)\\b.*\\b' + names + '\\b').test(text)) {
+  if (new RegExp('^(stop|cancel|end|clear|kill|abort|turn off|switch off)\\b.*\\b' + names + '\\b').test(text)) {
     return async ({ tool }) => {
       const out = await tool('stop_hourglass', {});
       if (!out.ok) return failed(out);
@@ -298,6 +298,18 @@ export function jobCommand(text) {
   };
 }
 
+// "open my ruinborne repo": GitHub says where it is. A name is never turned into a web address.
+function repoToOpen(text) {
+  const m = /^(?:open|show|go to|take me to|pull up)\s+(?:my\s+|the\s+)?([\w.-]+(?:\/[\w.-]+)?)\s+(?:repo|repository)(?:\s+on github)?$/.exec(text);
+  if (!m || /^(my|the|a|this|that|your|github)$/.test(m[1])) return null;
+  return async ({ tool }) => {
+    const info = await tool('github_read', { what: 'overview', repo: m[1] });
+    if (!info.ok) return info.error || 'GitHub would not answer.';
+    const out = await tool('open_url', { url: info.result.url });
+    return out.ok ? 'There: ' + info.result.repo + '.' : out.error || 'I could not.';
+  };
+}
+
 // The computer and the web: open an app or a site, search, find a file. With
 // no mind to read a search, he opens it in the browser instead.
 const NOT_APPS = /^(the )?(crypt|speak|ring|hourglass|raven|menu|card)$/;
@@ -340,9 +352,13 @@ function reaching(text, original) {
       return 'Offered today: ' + q.offered.map((x) => x.id + ' (' + x.ask.toLowerCase() + ')').join('; ') + '. Say “take quest NAME”.';
     });
   }
-  const go = /^send( my| the)? dragon( off)?( exploring| on an expedition)?( (scout|roam|voyage))?$/.exec(text);
-  if (go) return dr({ action: 'trip', trip: go[5] || 'scout' }, () => 'Off it goes.');
-  if (/^call( my| the)? dragon back$/.test(text)) return dr({ action: 'trip', trip: 'recall' }, () => 'It turns around, with nothing to show.');
+  const sch = /^(send|put)( my| the)? dragon( to| in| at)? (flight school|school)( (laps|circuits|marathon))?$/.exec(text);
+  if (sch) return dr({ action: 'school', school: sch[6] || 'laps' }, () => 'Off to flight school.');
+  const fg = /^(forge|make|work on)( the| a| its)? (barding|claws|gorget|mail)$/.exec(text);
+  if (fg) return dr({ action: 'forge', piece: fg[3] }, () => 'To the forge it goes.');
+  if (/^(spar|have( my| the)? dragon spar|dragon spar)$/.test(text)) return dr({ action: 'spar', spar: 'start' }, () => 'It squares up to the shadows.');
+  if (/^(stop sparring|dragon stop|stop( my| the)? dragon)$/.test(text)) return dr({ action: 'spar', spar: 'stop' }, () => 'It stops.');
+  if (/^call( my| the)? dragon back$|^call off( my| the)? dragon('s)? job$/.test(text)) return dr({ action: 'job_cancel' }, () => 'It puts its tools down, with nothing to show.');
   const tq = /^take( the)?( dragon)? quest (\w+)$/.exec(text);
   if (tq) return dr({ action: 'quest', quest: tq[3] }, () => 'Taken.');
   if (/^(claim|collect)( the| my)?( dragon)? quest$/.test(text)) return dr({ action: 'quest', quest: 'claim' }, (r) => 'Paid: ' + plural(r.paid, 'soul') + (r.scalesPaid ? ' and a scale' : '') + '.');
@@ -373,11 +389,9 @@ function reaching(text, original) {
     return art({ action: buying ? 'buy_blade' : 'wield', blade: blade[3] }, (r) => 'The ' + r.wielding + ' blade. ' + plural(r.souls, 'soul') + ' left.');
   }
   if (/^((show|check)\s+)?(the\s+|my\s+)?(altar|shrines?)\??$/.test(text)) {
-    return art({ action: 'status' }, (r) => 'The altar: ' + r.altar.offerings + ' offerings, ' + r.altar.bonus + '. The next is ' + r.altar.nextCost + ' souls.' +
-      (r.shrines.quicken.cost ? '\nQuicken: ' + r.shrines.quicken.resting + ' resting, ' + r.shrines.quicken.cost + ' souls.' : ''));
+    return art({ action: 'status' }, (r) => 'The altar: ' + r.altar.offerings + ' offerings, ' + r.altar.bonus + '. The next is ' + r.altar.nextCost + ' souls.');
   }
   if (/^(make\s+an?\s+|give\s+an?\s+)?offering$|^offer$/.test(text)) return art({ action: 'offer' }, (r) => 'Accepted: ' + r.bonus + '. ' + plural(r.souls, 'soul') + ' left.');
-  if (/^quicken( the garden| the sprouts)?$/.test(text)) return art({ action: 'quicken' }, (r) => plural(r.woke, 'sprout') + ' wake. ' + plural(r.souls, 'soul') + ' left.');
   if (/^rouse( the| my)?( dragon)?$/.test(text)) return art({ action: 'rouse' }, (r) => 'It stirs, ready to call. ' + plural(r.souls, 'soul') + ' left.');
   if (/^buy\s+(an?\s+)?heirloom$/.test(text)) return dr({ action: 'heirloom' }, (r) => 'An heirloom for its line: ' + r.heirlooms + ' now. ' + plural(r.souls, 'soul') + ' left.');
   const robe = /^(wear|put on|buy|get)\s+(the\s+|my\s+|a\s+)?(crimson|midnight|bone|moss|gold|void)(\s+robe)?$/.exec(text);
@@ -398,16 +412,8 @@ function reaching(text, original) {
   }
   if (/^(list |show )?(my )?(github )?repos(itories)?\??$/.test(text)) return gh({ what: 'repos' }, (r) => list(r.repositories, (x) => x.repo + (x.private ? ' (private)' : '')));
   if (/^(github )?notifications\??$/.test(text)) return gh({ what: 'notifications' }, (r) => list(r.notifications, (x) => x.repo + ': ' + x.title));
-  // "open my ruinborne repo": GitHub says where it is. A name is never turned into a web address.
-  const repo = /^(?:open|show|go to|take me to|pull up)\s+(?:my\s+|the\s+)?([\w.-]+(?:\/[\w.-]+)?)\s+(?:repo|repository)(?:\s+on github)?$/.exec(text);
-  if (repo) {
-    return async ({ tool }) => {
-      const info = await tool('github_read', { what: 'overview', repo: repo[1] });
-      if (!info.ok) return info.error || 'GitHub would not answer.';
-      const out = await tool('open_url', { url: info.result.url });
-      return out.ok ? 'There: ' + info.result.repo + '.' : out.error || 'I could not.';
-    };
-  }
+  const repo = repoToOpen(text);
+  if (repo) return repo;
   // The user's own spelling of the last words, for what goes to a search.
   const words = (part) => original.trim().replace(/[!.?]+$/, '').replace(/\s+on spotify$/i, '').split(/\s+/).slice(-part.split(' ').length).join(' ');
   const music = (input, line) => async ({ tool }) => {
@@ -508,5 +514,5 @@ export function parseCommand(input, now = new Date(), { withModel = false } = {}
   if (!text) return null;
   if (!withModel && /^(help|commands|\?|what can you do\??)$/.test(text)) return async () => HELP;
   return reminder(original, now) || reminders(text) || timer(text) || tally(text) || cryptwork(text) ||
-    remembering(text, original) || clockwork(text, now) || jobCommand(text) || (withModel ? null : reaching(text, original) || casting(text));
+    remembering(text, original) || clockwork(text, now) || jobCommand(text) || repoToOpen(text) || (withModel ? null : reaching(text, original) || casting(text));
 }

@@ -17,9 +17,7 @@ check('a branch name from the request', selfwork.slug('Make the ghosts slower!')
 const b = selfwork.brief('Give the lantern a blue flame');
 check('the brief says to search, then read small parts, never whole long files', /grep -n/.test(b) && /offset and limit/.test(b) &&
   /Never read a whole file/.test(b) && /function openRing/.test(b) && /git diff --stat/.test(b));
-const trimmed = selfwork.opencodeConfig(8791);
-check('OpenCode keeps the tools a change needs, and drops the rest', trimmed.tools && trimmed.tools.webfetch === false && trimmed.tools.task === false &&
-  !['read', 'edit', 'write', 'bash', 'grep', 'glob', 'list'].some((n) => n in trimmed.tools));
+check('there is no local coding model any more: Claude Code does the coding', !('CODER' in selfwork) && !('opencodeConfig' in selfwork) && !('escalateBlock' in selfwork));
 check('the brief says to delete only the line that draws, not the function', /only the line that touches it, never the function around it/.test(b));
 check('the brief says to fix the app, not the test', /FIX THE APP, NOT THE TEST/.test(b) && /never leave a file that does not parse/i.test(b) && !/update them/.test(b));
 check('the brief tells him to take away only what is seen, and to act', /take away only what the user sees/.test(b) && /call the edit tool/.test(b) && /soul meter/.test(b));
@@ -29,58 +27,49 @@ check('the brief carries the request, and the rules', b.includes('The user asked
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-self-'));
 const repo = path.join(tmp, "my repo's folder");
 fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
-const server = path.join(tmp, 'llama-server');
-fs.writeFileSync(server, '');
 const info = { commit: 'abc1234', repo };
 const opened = [];
 const open = async (file) => { opened.push(file); return { ok: true }; };
 
-for (const engine of ['local', 'claude']) {
+{
   opened.length = 0;
   const evil = 'make it $(rm -rf ~) `whoami` "quoted" \'single\'';
-  const out = await selfwork.start({ request: evil, engine, info, dataDir: path.join(tmp, 'data'), server, appPath: '/Applications/Reaper.app', open,
+  const out = await selfwork.start({ request: evil, info, dataDir: path.join(tmp, 'data'), appPath: '/Applications/Reaper.app', open,
     now: Date.UTC(2026, 10, 22, 14, 5), workRoot: path.join(tmp, 'work') });
-  check(engine + ': it opens a script in Terminal, for a branch of its own', out.ok && opened.length === 1 && opened[0].endsWith('.command') &&
+  check('it opens a script in Terminal, for a branch of its own', out.ok && opened.length === 1 && opened[0].endsWith('.command') &&
     /^reaper\/make-it-rm-rf-whoami-[a-z-]+-202611221405$/.test(out.result.branch) && out.result.folder.startsWith(path.join(tmp, 'work')), JSON.stringify(out));
   const text = fs.readFileSync(opened[0], 'utf8');
-  check(engine + ': the script is valid bash', (() => { try { execFileSync('bash', ['-n', opened[0]]); return true; } catch { return false; } })());
-  check(engine + ': no changes is said plainly, never taken as done', /Nothing changed: the agent made no edits/.test(text));
-  check(engine + ': only a local job is offered to Claude when it changes nothing',
-    /OpenCode made no changes/.test(text) === (engine === 'local') && /Hand the job to Claude Code/.test(text) === (engine === 'local'));
-  check(engine + ': the request never enters the script itself', !text.includes('$(rm') && !text.includes('`whoami`') && !text.includes('"quoted"'));
-  check(engine + ': paths with quotes are quoted safely', text.includes("REPO='" + repo.replace(/'/g, "'\\''") + "'"));
-  check(engine + ': it is executable', (fs.statSync(opened[0]).mode & 0o111) !== 0);
+  check('the script is valid bash', (() => { try { execFileSync('bash', ['-n', opened[0]]); return true; } catch { return false; } })());
+  check('no changes is said plainly, never taken as done', /Nothing changed: the agent made no edits/.test(text));
+  check('the request never enters the script itself', !text.includes('$(rm') && !text.includes('`whoami`') && !text.includes('"quoted"'));
+  check('paths with quotes are quoted safely', text.includes("REPO='" + repo.replace(/'/g, "'\\''") + "'"));
+  check('it is executable', (fs.statSync(opened[0]).mode & 0o111) !== 0);
   const prompt = fs.readFileSync(text.match(/PROMPT_FILE='([^']+)'/)[1], 'utf8');
-  check(engine + ': the request is in its own file', prompt.includes(evil));
-  check(engine + ': the right agent', engine === 'local' ? /opencode run -m reaper\/qwen3-coder "\$1"/.test(text) && !/--prompt/.test(text) && /llama-server|"\$SERVER" -m "\$MODEL"/.test(text) : /claude --model haiku "\$1"/.test(text) && !text.includes('opencode'));
-  check(engine + ': it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
-  check(engine + ': an empty run is nudged before it is given up on', engine === 'local' ? /opencode run -c -m reaper\/qwen3-coder/.test(text) && /try \$nudge of 2/.test(text) : !/opencode run -c/.test(text));
-  check(engine + ': failed checks go back to a free engine by themselves, and ask first for Claude', engine === 'local' ? /Handing them back to his coding mind/.test(text) && !/Hand them back to the agent to fix\?/.test(text) : /ask "The checks fail\. Hand them back/.test(text));
-  check(engine + ': only a local job offers Claude early, when his coding mind has broken the page', /His coding mind broke the page/.test(text) === (engine === 'local'));
-  check(engine + ': it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
+  check('the request is in its own file', prompt.includes(evil));
+  check('the agent is Claude Code, and nothing of a local coding model is left', /claude --model haiku "\$1"/.test(text) && !/opencode|llama-server|Qwen3-Coder|SERVER_PID|coding mind/i.test(text));
+  check('it starts from the commit he was built from, on a new worktree', text.includes("BASE='abc1234'") && text.includes('git worktree add -q -b "$BRANCH" "$WORK" "$BASE"'));
+  check('failed checks go back to the agent only when the user says so', /ask "The checks fail\. Hand them back to the agent to fix\?"/.test(text));
+  check('it asks before reinstalling', /ask "Rebuild and reinstall him now\?"/.test(text) && !/git push/.test(text));
+  check('it writes no settings for a local coding agent', !fs.existsSync(path.join(tmp, 'data', 'self-work', 'opencode.json')));
 }
 // The model for a big job: Haiku unless another is chosen; nothing else gets into the script.
 for (const [asked, want] of [[undefined, 'haiku'], ['opus', 'opus'], ['sonnet', 'sonnet'], ['gpt; rm -rf ~', 'haiku']]) {
   opened.length = 0;
-  const out = await selfwork.start({ request: 'x', engine: 'claude', claudeModel: asked, info, dataDir: path.join(tmp, 'data'), server, open, workRoot: path.join(tmp, 'work') });
+  const out = await selfwork.start({ request: 'x', claudeModel: asked, info, dataDir: path.join(tmp, 'data'), open, workRoot: path.join(tmp, 'work') });
   const text = fs.readFileSync(opened[0], 'utf8');
   check('big jobs on ' + want + (asked && asked !== want ? ' (for "' + asked + '")' : ''), out.ok && text.includes('claude --model ' + want + ' "$1"') &&
     !text.includes('rm -rf') && out.result.engine === 'Claude Code on ' + selfwork.CLAUDE_MODELS[want], out.result.engine);
 }
-const cfg = JSON.parse(fs.readFileSync(path.join(tmp, 'data', 'self-work', 'opencode.json'), 'utf8'));
-check('OpenCode is pointed at his own engine', cfg.provider.reaper.options.baseURL === 'http://127.0.0.1:8791/v1' && cfg.model === 'reaper/qwen3-coder' && cfg.share === 'disabled');
 
 opened.length = 0;
-const plain = await selfwork.start({ request: 'make the ghosts slower', info, dataDir: path.join(tmp, 'data'), server, appPath: '/Applications/Reaper.app', open,
+const plain = await selfwork.start({ request: 'make the ghosts slower', info, dataDir: path.join(tmp, 'data'), appPath: '/Applications/Reaper.app', open,
   now: Date.UTC(2026, 10, 22, 15, 5), workRoot: path.join(tmp, 'work') });
-check('with no engine named, Claude Code does the job', plain.ok && /Claude Code/.test(plain.result.engine) && /claude --model/.test(fs.readFileSync(opened[0], 'utf8')), JSON.stringify(plain));
-let out = await selfwork.start({ request: 'x', engine: 'local', info: null, dataDir: tmp, server, open, workRoot: tmp });
+check('with no model named, Claude Code does the job on Haiku', plain.ok && /Haiku/.test(plain.result.engine) && /Claude Code/.test(plain.result.engine) && /claude --model/.test(fs.readFileSync(opened[0], 'utf8')), JSON.stringify(plain));
+let out = await selfwork.start({ request: 'x', info: null, dataDir: tmp, open, workRoot: tmp });
 check('without knowing his source, he says so', !out.ok && /source/.test(out.error));
-out = await selfwork.start({ request: '  ', engine: 'local', info, dataDir: tmp, server, open });
+out = await selfwork.start({ request: '  ', info, dataDir: tmp, open });
 check('an empty request is refused', !out.ok);
-out = await selfwork.start({ request: 'x', engine: 'gpt', info, dataDir: tmp, server, open });
-check('only the two engines', !out.ok);
-out = await selfwork.start({ request: 'x', engine: 'local', info: { commit: 'a', repo: path.join(tmp, 'gone') }, dataDir: tmp, server, open });
+out = await selfwork.start({ request: 'x', info: { commit: 'a', repo: path.join(tmp, 'gone') }, dataDir: tmp, open });
 check('a source folder that is gone is said so', !out.ok && /not there/.test(out.error));
 check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp, 'none.json')) === null);
 
@@ -139,9 +128,8 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
   // Resume: the same copy and branch, its changes kept, in a new Terminal window.
   fs.writeFileSync(path.join(data, 'self-work', '202611291700.prompt.txt'), 'x\nThe user asked for this:\nmake the ghosts slower\n\nmore');
   const reopened = [];
-  const resumeOpts = { engine: 'local', info: { commit: base, repo }, server: path.join(tmp, 'llama-server'), appPath: '/Applications/Reaper.app',
+  const resumeOpts = { info: { commit: base, repo }, appPath: '/Applications/Reaper.app',
     open: async (f) => { reopened.push(f); return { ok: true }; }, now: Date.UTC(2026, 10, 29, 18, 0), workRoot: path.join(tmp, 'work') };
-  fs.writeFileSync(path.join(tmp, 'llama-server'), '');
   const res = await selfwork.resumeJob(data, resumeOpts);
   const rsh = reopened[0] ? fs.readFileSync(reopened[0], 'utf8') : '';
   check('resume opens a new Terminal on the same copy and branch', res.ok && reopened.length === 1 && res.result.branch === 'reaper/stopped-1' && res.result.folder === work2, JSON.stringify(res));
@@ -149,7 +137,7 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
     !/git worktree add/.test(rsh) && /Going back to his copy/.test(rsh) && /\[ ! -d node_modules \]/.test(rsh) && /ask "Rebuild and reinstall him now\?"/.test(rsh));
   const rprompt = fs.readFileSync(reopened[0].replace(/\.command$/, '.prompt.txt'), 'utf8');
   check('resume: the agent is told some of it is done, with the first request unchanged', /The user asked for this:\nmake the ghosts slower\n/.test(rprompt) && /STOPPED PART-WAY/.test(rprompt));
-  check('resume: the stall guard compares with how it began, not with a clean copy', /SNAP0=/.test(rsh) && !/\[ -n "\$\(git -C "\$WORK" status --porcelain\)" \]/.test(rsh));
+  check('resume: Claude Code carries it on', /claude --model haiku "\$1"/.test(rsh));
   check('resume: the new job reads as the newest, on the old branch', (await selfwork.jobStatus(data)).result.branch === 'reaper/stopped-1');
   // Not a job to carry on: one that runs, or one that is finished.
   const live = spawn('/bin/sh', ['-c', 'sleep 30'], { stdio: 'ignore' });
@@ -173,61 +161,15 @@ check('build info is read only when whole', selfwork.readBuildInfo(path.join(tmp
 }
 
 {
-  const sh = selfwork.script({ engine: 'local', claudeModel: 'haiku', repo: '/r', base: 'b', branch: 'reaper/x-1', work: '/w', promptFile: '/p', configFile: '/c',
-    appPath: '/Applications/Reaper.app', port: 8791, statusFile: '/s/1.status', server: '/srv', model: '/m' });
+  const sh = selfwork.script({ claudeModel: 'haiku', repo: '/r', base: 'b', branch: 'reaper/x-1', work: '/w', promptFile: '/p',
+    appPath: '/Applications/Reaper.app', statusFile: '/s/1.status' });
   check('the script reports each step for the app, and what it put in the Trash', ['step copying', 'step coding', 'step checks', 'step waiting', 'step building', 'status reinstalled "$BEFORE"', 'status stopped'].every((x) => sh.includes(x)) &&
     sh.includes("STATUS='/s/1.status'"));
   check('the quick checks run before the long page tests', sh.indexOf('test:quick') < sh.indexOf('node tests/desktop.mjs'));
   check('and a page that will not start fails in seconds, before any of them', sh.indexOf('npm run lint') < sh.indexOf('node tests/boot.mjs') && sh.indexOf('node tests/boot.mjs') < sh.indexOf('test:quick'));
-  check('and with the free engine, a plain summary of the change', sh.includes('summary.txt') && sh.includes('127.0.0.1:8791/v1/chat/completions'));
+  check('and it talks to no local model', !sh.includes('127.0.0.1:') && !sh.includes('summary.txt'));
 }
 
-// The early offer, run for real in bash: stubs for the Terminal's helpers, a fake
-// `claude`, and a staged change that took out a lot and put in little.
-{
-  const run = (stage, round, added, deleted, hasClaude = true) => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reaper-esc-'));
-    const bin = path.join(dir, 'bin');
-    fs.mkdirSync(bin);
-    if (hasClaude) { fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho "FAKE-CLAUDE $*" | cut -c1-60\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755); }
-    fs.mkdirSync(path.join(dir, 'logs'));
-    fs.writeFileSync(path.join(dir, 'logs', 'stage'), stage + '\n');
-    fs.writeFileSync(path.join(dir, 'logs', 'checks.log'), 'it broke\n');
-    fs.writeFileSync(path.join(dir, 'prompt.txt'), 'hide the thing\n');
-    const repoDir = path.join(dir, 'repo');
-    fs.mkdirSync(repoDir);
-    const git = (...a) => execFileSync('git', ['-C', repoDir, ...a], { stdio: 'pipe' });
-    git('init', '-q');
-    fs.writeFileSync(path.join(repoDir, 'f.js'), Array.from({ length: deleted + 5 }, (_, i) => 'line ' + i).join('\n') + '\n');
-    git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
-    fs.writeFileSync(path.join(repoDir, 'f.js'), Array.from({ length: 5 }, (_, i) => 'line ' + i).join('\n') + '\n' +
-      Array.from({ length: added }, (_, i) => 'new ' + i).join('\n') + (added ? '\n' : ''));
-    git('add', '-A');
-    const sh = `cd '${repoDir}'
-LOGS='${path.join(dir, 'logs')}'; PROMPT_FILE='${path.join(dir, 'prompt.txt')}'; SERVER_PID=99999999
-say() { echo "SAY $*"; }; step() { :; }; ask() { echo "ASKED $1"; return 0; }; agent() { echo "FIRST-AGENT"; }
-for round in ${round}; do
-${selfwork.escalateBlock('haiku')}
-  echo "NO-OFFER"
-done
-`;
-    const out = execFileSync('bash', ['-c', sh], { env: { ...process.env, PATH: bin + ':/usr/bin:/bin' }, encoding: 'utf8' });
-    fs.rmSync(dir, { recursive: true, force: true });
-    return out;
-  };
-  let out = run('boot', 1, 0, 40);
-  check('early offer: a page that will not start after a change that mostly deletes is offered to Claude at once', /ASKED Hand the job to Claude Code \(/.test(out) && !/NO-OFFER/.test(out), out);
-  check('and Claude Code, not the first mind, is the one that runs', /FAKE-CLAUDE --model haiku A smaller coding model/.test(out) && !/FIRST-AGENT/.test(out), out);
-  check('and it says how much came out and what failed', /took out 40 lines and put in 0, and the boot check fails/.test(out), out);
-  out = run('lint', 1, 30, 20);
-  check('early offer: a small, balanced change is not, the first time', /NO-OFFER/.test(out) && !/ASKED/.test(out), out);
-  out = run('lint', 2, 30, 20);
-  check('early offer: the same failure twice is', /ASKED/.test(out), out);
-  out = run('quick', 2, 0, 40);
-  check('early offer: a failure in the later checks is left to the usual rounds', /NO-OFFER/.test(out), out);
-  out = run('boot', 1, 0, 40, false);
-  check('early offer: without Claude Code installed there is nothing to offer', /NO-OFFER/.test(out), out);
-}
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll self-work checks passed');

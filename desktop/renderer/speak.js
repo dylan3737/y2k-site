@@ -14,7 +14,7 @@ const TOOL_LINES = {
   raise_worker: () => '✦ plants something',
   buy_upgrade: () => '✦ spends souls on his craft',
   arts: (i) => ({ status: '✦ looks over his arts', learn: '✦ learns ' + (i.art || 'an art'), buy_robe: '✦ buys a robe', wear: '✦ changes his robe',
-    buy_blade: '✦ buys a blade', wield: '✦ takes up another blade', offer: '✦ makes an offering', quicken: '✦ quickens the garden', rouse: '✦ rouses the dragon' }[i.action] || '✦ his arts'),
+    buy_blade: '✦ buys a blade', wield: '✦ takes up another blade', offer: '✦ makes an offering', rouse: '✦ rouses the dragon' }[i.action] || '✦ his arts'),
   look_at_screen: () => '✦ asks to look at your screen',
   read_clipboard: () => '✦ asks to read what you copied',
   copy_to_clipboard: () => '✦ copies it for you',
@@ -35,11 +35,11 @@ const TOOL_LINES = {
     search: '✦ searches your project' + (typeof i.query === 'string' ? ' for ' + i.query.slice(0, 40) : '') })[i.action] || '✦ looks at your project',
   show_guide: () => '✦ shows you around',
   dragon: (i) => ({ status: '✦ looks in on the dragon', pet: '✦ scratches the dragon', feed: '✦ feeds the dragon', snail: '✦ gives the dragon a snail',
-    train: '✦ trains the dragon' + (i.kind ? ' to ' + i.kind : ''), ascend: '✦ the dragon ascends', trip: i.trip === 'recall' ? '✦ calls the dragon back' : '✦ sends the dragon exploring', quest: i.quest === 'claim' ? '✦ collects the dragon’s quest' : '✦ sets the dragon a quest', perk: '✦ spends dragon scales', adopt: '✦ takes the dragon egg', wraith: '✦ the dragon calls a wraith', heirloom: '✦ buys an heirloom for the dragon', burst: '✦ the dragon gathers its breath' }[i.action] || '✦ the dragon'),
+    train: '✦ trains the dragon' + (i.kind ? ' to ' + i.kind : ''), ascend: '✦ the dragon ascends', school: '✦ sends the dragon to flight school', forge: '✦ sets the dragon to the forge', spar: i.spar === 'stop' ? '✦ stops the dragon sparring' : '✦ has the dragon spar', job_cancel: '✦ calls off the dragon’s job', quest: i.quest === 'claim' ? '✦ collects the dragon’s quest' : '✦ sets the dragon a quest', perk: '✦ spends dragon scales', adopt: '✦ takes the dragon egg', wraith: '✦ the dragon calls a wraith', heirloom: '✦ buys an heirloom for the dragon', burst: '✦ the dragon gathers its breath' }[i.action] || '✦ the dragon'),
   github_read: (i) => '✦ looks at GitHub' + (i.what ? ': ' + String(i.what).replace('_', ' ') + (i.number ? ' #' + i.number : '') : ''),
   github_act: (i) => '✦ asks to ' + String(i.action || 'act').replace('_', ' ') + ' on GitHub',
   my_work: (i) => ({ status: '✦ looks in on the job', resume: '✦ asks to carry on the job', cancel: '✦ asks to cancel the job', undo: '✦ asks to undo the change' }[i.action] || '✦ the job'),
-  work_on_myself: (i) => '✦ asks to work on himself' + (i.engine === 'local' ? ', with his own coding mind' : ', with Claude'),
+  work_on_myself: () => '✦ asks to work on himself, with Claude',
   spotify: (i) => ({ pause: '✦ pauses Spotify', next: '✦ skips the song', previous: '✦ goes back a song', now_playing: '✦ listens', volume: '✦ turns Spotify ' + (i.volume ?? '') }[i.action] ||
     '✦ plays ' + (typeof i.query === 'string' && i.query ? i.query : 'Spotify'))
 };

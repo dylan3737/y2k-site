@@ -2,7 +2,7 @@
 // hood, quieter rest, a longer reach), the robes he can wear, the blades he
 // swings, and the altar (offerings with no end, and two shrines). A card with
 // four tabs; the rules are in ../crypt.js (learn, dress, wield, offer,
-// quicken, rouse).
+// rouse).
 import { el, chip } from './dom.js';
 
 export function createArts(ctx) {
@@ -104,20 +104,8 @@ export function createArts(ctx) {
     offering.append(text, give);
     page.appendChild(offering);
 
-    const sh = g.shrines || { quicken: { resting: 0, cost: 0 }, rouse: { cost: 0, ready: false } };
+    const sh = g.shrines || { rouse: { cost: 0, ready: false } };
     page.appendChild(el('p', 'muted arts-shrines', 'Shrines: souls spent on the moment.'));
-    const q = el('div', 'crypt-item');
-    const qt = el('div');
-    qt.append(el('b', null, 'Quicken'), el('span', 'muted', sh.quicken.resting
-      ? sh.quicken.resting + ' sprout' + (sh.quicken.resting === 1 ? ' is' : 's are') + ' resting. Wake them all now, empty, to grow again.'
-      : 'Wakes every resting sprout at once. Nothing is resting now.'));
-    const qb = chip(sh.quicken.resting ? String(sh.quicken.cost) : '—', async () => {
-      const out = await act({ quicken: true });
-      if (out.ok) say(out.woke + ' wake' + (out.woke === 1 ? 's' : '') + '.', 2500);
-    }, 'solid');
-    qb.dataset.shrine = 'quicken';
-    qb.disabled = !sh.quicken.resting || (g.souls || 0) < sh.quicken.cost;
-    q.append(qt, qb);
     const r = el('div', 'crypt-item');
     const rt = el('div');
     rt.append(el('b', null, 'Rouse'), el('span', 'muted', sh.rouse.ready
@@ -130,7 +118,7 @@ export function createArts(ctx) {
     rb.dataset.shrine = 'rouse';
     rb.disabled = !sh.rouse.ready || (g.souls || 0) < sh.rouse.cost;
     r.append(rt, rb);
-    page.append(q, r);
+    page.append(r);
   }
 
   function paint() {

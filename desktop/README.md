@@ -113,7 +113,7 @@ You earn souls by using him:
 | A file he eats | 5 |
 | A finished Hourglass | 1 for each minute; one finished within 90 minutes of the last is a **streak**, and each earlier glass in it adds a tenth (up to half again) |
 
-Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
+Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last, counting only the workers you have: one you reaped is gone, and does not make the next dearer. The garden holds 8 workers at the first rank, and 5 more with each rank. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
 
 - When you come back to the computer, he tells you what the garden gathered while you were gone.
 - When the app was shut or the computer asleep, they are paid for up to 8 hours of it.
@@ -129,20 +129,21 @@ Higher ranks open other workers, each its own creature (all pixel art, like him)
 | **Snail** | Ghost catcher | ×2 | Inches along with a little garden on its shell. Gathers twice as much; the flower on its shell grows a ghost every two hours, three at most. |
 | **Frog** | Ghost catcher | ×1.5 | Sits on its lily pad, blinks, and hops now and then. Gathers half as much again; the lotus on its pad grows a ghost every hour and a half, four at most. |
 | **Bee** | Soul warden | ×2.5 | Buzzes from worker to worker and pollinates one now and then: it grows a ghost on the spot. Each worker once an hour; the bees, between them, once every 20 minutes. Three at most. |
-| **Moth** | Soul warden | ×2 | Starts as a **caterpillar** that inches about for a few hours, spins a cocoon at the top of the screen, and comes out a moth. The moth flutters about the top and rests against it; pick it up and put it anywhere. When a hunt runs out it catches two ghosts that would get away (at base points, no combo). Reap it (drop him so he touches it, or carry it down to him) for **two spirit-lights**; it rests as a cocoon meanwhile. Three at most. |
-| **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two. Two at most. |
+| **Lantern child** | Shade hunter | ×2.5 | A small ghost who holds up a paper lantern on a stick; the lantern warms from grey to gold as it fills with light. Gathers half as much again; a ghost every hour and a quarter, six at most. Three at most. |
+| **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Good company for the garden. Two at most. |
 | **Will-o'-wisp** | Shade hunter | ×3 | A small floating flame that drifts over the sprites. Every sprout grows a quarter faster for each one. Three at most. |
 | **Ladybug** | Shade hunter | ×3 | Crawls along the bottom of the screen, and now and then flies up onto the **top edge of one of your open windows** (the part nothing covers) to crawl along it. It goes with the window when you drag it, and drops back down when the window is closed or covered. Each makes spirit-lights 5% more likely in a hunt, on top of the Ghost lure. Three at most. |
+| **Egg tender** | Soul warden | ×1 | A small hooded keeper with a warm brick. It needs a dragon, and stays beside the dragon's egg: the egg warms three times as fast (8 more warmth an hour). Useful after ascension, when a new egg waits. Gathers nothing. |
 
-The sprite, the snail and the frog grow ghosts and can be reaped; so can a moth. The rest can't, and gather nothing: their help is their job.
+The sprite, the snail, the frog and the lantern child grow ghosts and can be reaped. The rest can't, and gather nothing: their help is their job.
 
-(Older saves carry over: skeletons became moss sprites, ghouls and toadstools snails, bats moths, lantern bearers wisps.)
+(Older saves carry over: skeletons became moss sprites, ghouls and toadstools snails, lantern bearers wisps; bats, and the moths and tomb toads that came later, moss sprites.)
 
 ### Reaping and the hunt
 
 A moss sprite's **sprout grows** as it works, so you can see how ripe it is: a seedling holds one ghost, and it grows one more for every hour, up to six, when it is in full bloom and glows.
 
-**Drag him onto a sprite** (it lights up under his feet) and let go: he reaps it. It bursts into its ghosts and leaves a **seed** where it was; after 30 minutes (less with robins) it sprouts back, a new sprite with a new seedling. Meanwhile it gathers nothing. A short hunt begins (6 seconds, and 1.5 more for each ghost, up to half a minute). Click them to catch them:
+**Drag him onto a sprite** (it lights up under his feet) and let go: he reaps it. It bursts into its ghosts and is gone for good: buy another from the garden when you want one. A short hunt begins (6 seconds, and 1.5 more for each ghost, up to half a minute). Click them to catch them:
 
 - Most are ghosts; now and then one is a **spirit-light**, a glowing orb worth three.
 - Each caught banks 10 souls (30 for a spirit-light) and scores 10 points (30 for a spirit-light), times the **combo**: catches less than 1.2 seconds apart build it, up to ×5.
@@ -160,7 +161,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 | Wraith lord | 14,000 | 800 |
 | The Reaper's hand | 70,000 | 2,500 |
 
-**Summon is the Gathering**: he calls every moss sprite, snail and frog at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes. So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
+**Summon is the Gathering**: he calls every moss sprite, snail, frog and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all are gone for good, so you buy your garden again. So the choice is a snack or a feast: reap one now, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one.
 
 ### The dragon
 
@@ -180,6 +181,8 @@ Open **Dragon** from his ring. An egg turns up in the garden: take it, and raise
 
 - **Treasure and its hoard:** now and then (every few minutes at most, fifteen a day) something shiny drifts across your screen: a star, a coin, a gem. The dragon spots it, swoops and catches it, and tucks it away in its **hoard**. (Click a treasure to send it at once.) The hoard is not on the screen: the dragon sleeps on it, so while it naps a glint of treasure shows under it, more as the hoard grows. Click it while it naps and it wakes and shows off its best find. Each pays souls, more from a bigger dragon, and about one in five is a **relic**, which levels up a lasting boost: **Star shard** (hunts pay more), **Old coin** (the garden gathers more), **Moon pearl** (it grows faster), **Ghost lantern** (more spirit-lights) and **Sand of ages** (hourglasses pay more), 5 levels each. Its card's **Hoard** tab lists them.
 - **Guarding the garden:** now and then (every six minutes at most, twelve a day) a **shadow crow** swoops at your ripest sprout. As often as the dragon is watchful (a Guardian nearly always, others more as they grow) it goes after it by itself; click the crow to send it. Caught, the crow pays souls; if it gets there first, it pecks and flies off with one of the sprout's ghosts.
+- **Armory:** what the forge makes stays with the dragon and shows on the Work tab: bronze at the first level, silver at the second, gold at the third.
+- **Work:** the dragon never leaves the screen; it has jobs to do on it. **Spar** (no timer): it duels shadow ghosts above the garden, spending energy and learning a little each minute, until it is worn out, has had its fill (60 growth a day) or you press **Stop**. **Flight school** (Laps, Circuits or Marathon: 1, 4 or 8 hours, any hatched dragon): it flies laps round the edge of the screen and earns growth and bond, no souls. **Forge** (a drake or older): it works an armory at an anvil by the garden. Each of four pieces has three levels, each a few hours and some souls (150, 400, 900) that are lost if you call it off. **Barding** cuts training and sparring energy, **Claw caps** make sparring teach more, the **Gorget** brings its energy back faster, **Hoard mail** makes treasure and crows pay more souls. School and forging finish by themselves, even with the app shut. (An older save's expedition is simply over.)
 - **Dragonbreath** (on its ring, a drake or older): it breathes across the screen and washes it in its element: heat, frost, shadow or lightning. It is drawn over the screen, not from a picture of it, so unlike Slash and the screen effects it never needs the screen-recording permission.
 - **Its breath burst:** a drake or older builds up a burst of breath over 90 minutes (**Burst** in its ring shows how full). When it is ready, click Burst and aim: a ring follows your cursor; click, and it flies over and breathes there. On the garden, sprouts ripen: **Ember** gives two ghosts to each sprout it hits, **Frost** and **Storm** one, and **Shadow** one to every sprout on the screen. In a hunt, **Frost** freezes the ghosts it hits (they hang still, easy to catch) and **Storm** strikes them with lightning, caught at once.
 - **On your desktop** it follows him about, its wings beating whenever it flies (or is carried), and now and then naps by the garden or perches at the top of your screen. Click it to pet it; double-click for its card.
@@ -228,10 +231,9 @@ The **Blades** tab changes the scythe he swings when he reaps and cuts: **Iron**
 For souls left over once everything else is bought, the **Altar** tab of his Arts card:
 
 - **The altar** never runs out. Each offering adds 3% to the souls from gathering, hunts, deeds and wraiths, for good, and costs 30% more than the last: 2,000, then 2,600, then 3,400, and on.
-- **Quicken** (a shrine) wakes every resting sprout at once, empty, to grow again: 50 souls for each one resting (more as the altar's blessing grows). A Gathering, quickened, can be had again straight away, though it pays back less than it costs.
 - **Rouse** (a shrine), 2,000 souls: after your dragon has called a wraith, it can call another at once (it still needs the energy).
 
-Speak knows all of it: "make an offering", "quicken", "wield the frost blade", "buy an heirloom".
+Speak knows all of it: "make an offering", "wield the frost blade", "buy an heirloom".
 
 ### Upgrades
 
@@ -295,13 +297,13 @@ The plain commands also step in when the chosen mind can't be reached: before th
 
 The free mind is a small language model, **Qwen3 4B Instruct** (2.3 GB), that runs on your own computer: on the graphics card where it can (Metal on a Mac, Vulkan on Windows and Linux) and on the processor otherwise. The first time you open Speak, the card offers the download. It's kept in the app's data folder, and a download that's cut off carries on where it stopped.
 
-The model runs in **llama-server**, from [llama.cpp](https://github.com/ggml-org/llama.cpp), a small program that comes with the app. It runs as its own process rather than inside the app, because Electron's memory allocator can't give a model this size the memory it needs. The app starts it when you first ask something and stops it after 10 minutes unused, so he costs no memory while he's quiet. It keeps about 16,000 tokens in view. His instructions and tools take about 6,500 of those (their descriptions are shortened for it), so there is room for several exchanges; when a chat grows past that, the older part is let go and the last two exchanges are kept, rather than the whole chat being wiped.
+The model runs in **llama-server**, from [llama.cpp](https://github.com/ggml-org/llama.cpp), a small program that comes with the app. It runs as its own process rather than inside the app, because Electron's memory allocator can't give a model this size the memory it needs. The app starts it when you first ask something and stops it after 10 minutes unused, so he costs no memory while he's quiet. It keeps about 16,000 tokens in view. It gets a short rulebook of its own and, with each question, only the abilities that question is about: a dozen everyday ones (timers, ravens, spells, his day, the clipboard, memory and the web) always, and a group such as the Garden, the dragon, Spotify, apps and files, GitHub, your project or changing himself when your words are about it, or the question before was (`freetools.js`). Its rulebook still lists which ask goes to which ability, and tells it to use one rather than say it can't. Where the words leave no doubt (a web address to read, the weather, "search the web", what you copied, "break my screen", "play Blue Monday"), his first step is made a call to that ability, and where they also say all it needs ("put on the midnight robe") the app makes the call and the model only words the result; the card still asks you wherever it asks for any call. If he says a thing is done and no ability was used, his words are taken back and he must use it, or say that it was not done. A clock time ("at 3pm") is worked out into minutes for it, and a call it writes out as text instead of making it is made after all. That is fewer tokens a question than the 6,500 it took with every ability, so answers start sooner and more of the chat fits; when a chat grows past it, the older part is let go and the last two exchanges are kept, rather than the whole chat being wiped. It samples with Qwen's own settings for the model (temperature 0.7, top-p 0.8, top-k 20).
 
 It is slower and less capable than Claude: on a 4-core processor with no graphics card, an answer takes 10 to 30 seconds. It can't see pictures, so Look isn't offered. Before reading your clipboard it tends to ask "may I?" in words; say yes.
 
 #### How the model was chosen
 
-`tools/bench-models.mjs` scores a model on 20 requests a user would make, of which 15 reach the model (the plain commands do the rest). On a 4-core processor with no graphics card:
+These numbers are from an earlier version of `tools/bench-models.mjs`, with 20 requests (15 reach the model) and every ability sent with every question. It now runs the old way and the new way side by side (`node tools/bench-models.mjs model.gguf`), three times each, on two sets of requests across his abilities, the Garden and the dragon, the web, GitHub and questions that need no ability: those the rework was made against, and fresh wordings it was not. What the app answers itself, with no model, is scored apart. On a 4-core processor with no graphics card:
 
 | Model | Download | Right, of 15 | Seconds per answer | Uses abilities unasked? |
 |---|---|---|---|---|
@@ -389,7 +391,7 @@ These need no model at all. Type them the way they are written here, or close to
 | "Open Spotify" / "Launch Notes" | **Apps**: opens an app by name (from the Start menu on Windows), after asking (macOS and Windows) |
 | "Tell me when CI finishes" / "Watch PR 22" / "Let me know if the job needs me" | **Watching**: he keeps an eye on a pull request (its checks, a merge conflict, merged or closed), a CI run (until it ends) or the job working on himself, and tells you when it changes: a bubble, a notification, and a bell if it needs you. He checks about once a minute while anything is watched, through your own `gh` login, and picks up what he watched after a restart. A watch ends by itself when its subject does. Up to 8 at once. Reading is free, so adding a watch asks nothing. |
 | "What's running?" / "Anything need me?" | **Overview**: the job working on himself, what he is watching, the open pull requests and latest CI runs of his repository, and what needs you (a job waiting for you, a failed check or run) |
-| "Add a dark mode toggle to my project" / "Fix the crash in the cart" / "Which engine would you use for that?" | **Project jobs**: a coding agent changes your project in a Terminal you watch, on a **new git branch** in your own folder. The engine is picked for the job (the cheapest that fits, from how big it looks, how many files it touches, whether it removes code, and how like jobs went here before): the free local mind for small ones, Claude Haiku, Sonnet or Opus for harder ones. He asks first and names the pick and why, and whether it uses your Claude usage. A project with uncommitted changes is refused, so his edits never mix with yours. The project's own `lint`, `typecheck` and `test` scripts run at the end, and failures go back to the agent (up to three rounds; with the free mind it can offer Claude early if it breaks the checks). However it ends, even if the Terminal is closed, what was done is committed on its branch and you are put back on yours. **Nothing is merged or pushed.** Cancel stops it and keeps the work; undo deletes the branch, but never one that has your own commits on it. One job at a time. macOS for now. The project is chosen for the conversation: a new conversation (↺) or a restart forgets it, so a job can never go to a project chosen days ago, and the job's question names the folder it will change. A model's own guess at the engine is ignored unless you named one. With the free mind or Ollama, a plain request that names your project, repo or folder ("add a dark mode toggle to my project") starts the job straight away, without trusting a small model to call the tool (it can write the call out as words, or say a file was made when nothing was); questions and GitHub things ("create a pull request for my project") still go to the model. |
+| "Add a dark mode toggle to my project" / "Fix the crash in the cart" / "Which model would you use for that?" | **Project jobs**: [Claude Code](https://claude.com/claude-code) changes your project in a Terminal you watch, on a **new git branch** in your own folder. The Claude model is picked for the job (the cheapest that fits, from how big it looks, how many files it touches, and how like jobs went here before): Claude Haiku for most, Sonnet for bugs and refactors across many files, Opus for large changes. He asks first and names the pick and why; every job uses your Claude usage. (His free mind is for talking: it does not write code.) A project with uncommitted changes is refused, so his edits never mix with yours. The project's own `lint`, `typecheck` and `test` scripts run at the end, and failures go back to the agent, after asking (up to three rounds). However it ends, even if the Terminal is closed, what was done is committed on its branch and you are put back on yours. **Nothing is merged or pushed.** Cancel stops it and keeps the work; undo deletes the branch, but never one that has your own commits on it. One job at a time. macOS for now. The project is chosen for the conversation: a new conversation (↺) or a restart forgets it, so a job can never go to a project chosen days ago, and the job's question names the folder it will change. A model's own guess at the Claude model is ignored unless you named one. With the free mind or Ollama, a plain request that names your project, repo or folder ("add a dark mode toggle to my project") starts the job straight away, without trusting a small model to call the tool (it can write the call out as words, or say a file was made when nothing was); questions and GitHub things ("create a pull request for my project") still go to the model. |
 | "Fix the CI on #25" | **Fixing CI**: when a pull request of the chosen project has failing checks (he says so when a watched one fails), he reads what failed and the end of the failing log from GitHub, and starts a project job on a **copy of that pull request's branch** (fetched from GitHub), with the log as the request. He asks first, naming the pull request, what failed and the branch. The chosen project must be a copy of the pull request's repository, or he refuses: a fix can never go to the wrong project. The result is a new local branch on top of the pull request's: **nothing is pushed**, so you read it and push it yourself. A pull request that is merged, or whose checks are not failing, has nothing to fix. With the free mind or Ollama, "fix the CI on #25" starts it straight away. |
 | "What Claude sessions do I have?" / "Is Claude still working?" | **Your Claude Code sessions**: for each recent one (last two weeks, newest first) the folder it is in, how long ago it last did anything, whether it is working now (wrote something in the last 3 minutes), and the first thing you typed to it, cut short and left out if it looks like a secret. Read-only: only the start of each session file under `~/.claude/projects` is read, never the rest of the conversation, and his own jobs' temporary folders are not listed. He asks once per conversation. |
 | "Work on still" / "Let's work in my ruinborne repo" | **A GitHub repository by name**: he matches the name against your repositories, then looks for a copy on this Mac (in your usual project folders, by each folder's `origin`) and asks "Work on your repository … in ~/…?". If there is no copy, he offers to copy it from GitHub into `~/ReaperProjects/<name>` (a `git clone` through your own `gh` login; nothing on GitHub changes) and asks first. He only ever uses a folder his own search just found, or the copy he just made. If the name is not one of your repositories, it goes to the model as an ordinary message. A request that does not say what to change ("add a feature", "make it better") gets a question, not a job. |
@@ -413,14 +415,11 @@ He can't delete anything, force-push or change settings. Text from GitHub (issue
 
 ### Working on himself
 
-Ask him to change himself in Speak, in your own words ("can you make your ghosts slower?", "give yourself a hat", "add a button to your ring") and, after you allow it, he opens a **Terminal** window where a coding agent does the work while you watch. With the free mind (or Ollama), a plain request like those starts the job straight away, without leaving it to the small model to notice.
+Ask him to change himself in Speak, in your own words ("can you make your ghosts slower?", "give yourself a hat", "add a button to your ring") and, after you allow it, he opens a **Terminal** window where [Claude Code](https://claude.com/claude-code) does the work while you watch, signed in with your Claude plan (it uses the plan's usage, not an API key): **Claude Haiku 5.5** unless you name another for the job ("with Claude Opus"), or change it mid-job with `/model`. With the free mind (or Ollama), a plain request like those starts the job straight away, without leaving it to the small model to notice.
 
-| Engine | When | What runs |
-|---|---|---|
-| **His own** (the default) | Unless you choose Claude Code | [OpenCode](https://opencode.ai) on **Qwen3-Coder 30B**, run by his own engine (llama-server) on your computer. **Free**: nothing is billed and nothing leaves the machine. The model is a one-time 13.8 GB download, offered the first time. Small, clear changes suit it best; it can lose track on big ones, and the checks stop a bad change from being installed. A job takes a few minutes. |
-| **Claude Code** | Only when named for one job ("work on yourself with Claude: …") | [Claude Code](https://claude.com/claude-code), signed in with your Claude plan (it uses the plan's usage, not an API key). **Claude Haiku 5.5** unless you name another for the job ("with Claude Opus"), or change it mid-job with `/model`. |
+There used to be a second, free engine here: OpenCode on Qwen3-Coder 30B, a 13.8 GB download. It is gone, so that Reaper needs only the one 2.5 GB model, for talking. If you downloaded it, the file is still in the app's data folder (on a Mac, `~/Library/Application Support/Reaper/models/Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf`): nothing reads it any more, and you can delete it to get the space back.
 
-Ask him how it is going ("how's the job going?", "is it done?") and he says what step it is on, how long it has run, which files it has changed and, once the checks pass, what the change does in plain words. "Cancel the job" stops it and throws its copy and branch away; "undo that change", after he was reinstalled with it, puts the one before back from the Trash (he closes, and it opens). Both ask first.
+Ask him how it is going ("how's the job going?", "is it done?") and he says what step it is on, how long it has run, and which files it has changed. "Cancel the job" stops it and throws its copy and branch away; "undo that change", after he was reinstalled with it, puts the one before back from the Trash (he closes, and it opens). Both ask first.
 
 If the Terminal is closed part-way, the job reads as stopped, and his answer says its changes are still in their copy. "Carry on" (asks first) opens a new Terminal on the same copy and branch, tells the agent some of it is already done, and goes on to the checks. A job whose checks failed cannot be carried on; its changes are kept on their branch.
 
@@ -428,12 +427,12 @@ The script in that window:
 
 1. Makes a fresh copy of his code on a branch of its own (`reaper/<what you asked>-<time>`, in `~/ReaperWork/`), from the exact commit this app was built from. Your own checkout is never touched.
 2. Hands your request to the agent. You see and approve its work the way that agent always asks. It is told to look first whether what you asked for is already there, and to leave the checks to the script.
-3. Runs the checks: lint, a page-start check (11 seconds: the page loads, his ring opens, and nothing throws, with the file and line when it does), the quick ones, then the page tests (about 15 minutes). If they fail, the failures go back to the agent (up to three rounds): by themselves with the free engine, and after asking with Claude. If the free engine ends without having changed anything, it is nudged twice before Claude Code is offered. If it breaks the page (lint or the page-start check fails) after taking out far more than it put in, or fails the same way a second time, Claude Code is offered at once instead of another round; it is only ever started if you say yes. With the free engine, his coding mind then sums up the change in two plain sentences.
+3. Runs the checks: lint, a page-start check (11 seconds: the page loads, his ring opens, and nothing throws, with the file and line when it does), the quick ones, then the page tests (about 15 minutes). If they fail, the failures go back to the agent after asking (up to three rounds).
 4. Commits the work on that branch, and only if the checks pass, asks whether to rebuild and reinstall him. The app it replaces goes to the Trash, so you can have him back as he was.
 
 Nothing is pushed. To keep a change for good, merge its branch.
 
-Needs: macOS, the repository this app was built from (the build records where it is), npm, and OpenCode (`npm install -g --allow-scripts=opencode-ai opencode-ai`; the script offers to install it) or Claude Code. His coding mind needs most of 24 GB of memory while it runs, so the free mind is put to sleep first.
+Needs: macOS, the repository this app was built from (the build records where it is), npm, and Claude Code.
 
 ### Privacy
 
@@ -444,7 +443,7 @@ Needs: macOS, the repository this app was built from (the build records where it
 - Screen pictures go to the model at no more than 1568 pixels on the long edge.
 - With a local model, your words, screen pictures and clipboard go only to Ollama on your computer. With no mind, they go nowhere.
 - He can't read what is inside your files, move them, or click or type in other apps.
-- The garden's workers and moths take clicks: pick one up and put it down somewhere else.
+- The garden's workers take clicks: pick one up and put it down somewhere else.
 
 ### Other details
 
@@ -538,19 +537,21 @@ npm run dist:linux
 | `main.js` | The window, tray, shortcuts, idle detection, screen capture, clipboard, the Trash, memory and saved state |
 | `oracle.js` | Speak: the conversation with Claude or a local model, its system prompt and tools |
 | `freemind.js` | The free mind: downloading its model, and running it in llama-server |
+| `freetools.js` | The free mind's short rulebook, and which abilities each question is given |
 | `tools/fetch-llama-server.mjs` | Fetches llama-server for each platform into `vendor/llama/`; the release workflow runs it before building |
 | `screens.js` | Which edges of a monitor lead to another one |
 | `ollama.js` | The link to Ollama: finding its models and streaming a chat turn |
 | `offline.js` | The plain commands he follows with no model |
 | `overseer.js` | What he watches for you (pull requests, CI runs, the job) and what he says when it changes, and the overview |
-| `projectwork.js` | Jobs on your project: which engine fits a job, the script that works on a fresh branch and puts you back, and cancel and undo |
+| `projectwork.js` | Jobs on your project: which Claude model fits a job, the script that works on a fresh branch and puts you back, and cancel and undo |
 | `sessions.js` | Your own Claude Code sessions, read-only: the folder, when each last did anything, and how it began |
 | `project.js` | Help with your project, read-only: the folder, and listing, reading and searching it, with the limits that keep him inside it |
 | `windows.js` | Where the windows on the screen are (outlines only, never titles or contents), for the ladybugs to crawl along: CoreGraphics through osascript on macOS (no permission needed); EnumWindows through PowerShell on Windows, not yet seen working on a real Windows computer. Asked only while a ladybug is showing, and not under reduced motion |
 | `reach.js` | Speak's reach: web search and page reading, opening apps, finding files, and the guard that keeps him to public addresses |
 | `spotify.js` | Spotify control: the app's own scripting on macOS; media keys and the window title on Windows |
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
-| `selfwork.js` | Working on himself: the Terminal script that runs a coding agent on a branch of its own |
+| `selfwork.js` | Working on himself: the Terminal script that runs Claude Code on a branch of its own |
+| `tools/worker-art.mjs` | Draws the lantern child (its sheet and the lantern's stages) with no dependencies; `node tools/worker-art.mjs preview out.png` also writes a magnified sheet to look at |
 | `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |
 | `tools/build-info.mjs` | Records the commit and repository a build comes from, for working on himself |
 | `dragon.js` | The dragon's rules: hatching, growing, training, bond, ascension and its perks |
@@ -560,7 +561,7 @@ npm run dist:linux
 | `preload.cjs` | The small API the page is allowed to use |
 | `renderer/app.js` | Movement, dragging and throwing, resting, sleeping and haunting, the ring, greetings, and which parts of the window take clicks |
 | `renderer/abilities.js` | Every ability, and the tool calls Speak makes |
-| `renderer/crypt.js` | The Garden's card, with its three tabs, and its workers, seeds, moths and wisps on screen |
+| `renderer/crypt.js` | The Garden's card, with its three tabs, and its workers, seeds, bees and wisps on screen |
 | `renderer/speak.js` | The Speak card, choosing a mind, its permission questions and copy buttons |
 | `renderer/effects.js` | The screen effects over a picture of the screen: Shatter, Glitch and Soul Rip on a canvas; Vortex, Burn and Melt as WebGL shaders |
 | `renderer/sound.js` | The bell, a sound for each screen effect, and Hum |
@@ -595,7 +596,7 @@ Two more need something extra, so `npm test` leaves them out:
   REAPER_FREE_MODEL=/path/to/Qwen3-4B-Instruct-2507-Q4_K_M.gguf xvfb-run -a node tests/freemind.mjs
   ```
 
-`tools/bench-models.mjs` scores models for the free mind on Speak's requests, in llama-server as the app runs them: `node tools/bench-models.mjs model.gguf [more.gguf …]`.
+`tools/bench-models.mjs` scores a model for the free mind on Speak's requests, the old way and the new way side by side, in llama-server as the app runs it: `node tools/bench-models.mjs model.gguf` (`--runs N`, `--only old|new`, `--temp T`, `--json`). Progress goes to the terminal as it runs; it takes several minutes.
 
 Last, `npm test` runs `tests/launch.mjs`, which starts the real app and checks the window, the bridge and the main process.
 

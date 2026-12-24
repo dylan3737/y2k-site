@@ -6,9 +6,10 @@
 //     branch, and works there. However the job ends, even if the Terminal is
 //     closed, what exists is committed on that branch and you are put back on
 //     the branch you were on. Nothing is ever deleted, pushed or merged.
-//   * The cheapest engine that can do the job: plan() reads the request and
-//     the project and picks the free local mind, or Claude Haiku, Sonnet or
-//     Opus, saying why. Every job is asked first, with the pick named.
+//   * The cheapest Claude model that can do the job: plan() reads the request
+//     and the project and picks Claude Haiku, Sonnet or Opus, saying why. Every
+//     job is asked first, with the pick named. (His free mind is for talking:
+//     there is no local coding model.)
 //   * The project's own checks (the lint, typecheck and test scripts in its
 //     package.json) run when the agent is done, and failures go back to it.
 //
@@ -19,16 +20,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import {
-  CODER, CLAUDE_MODELS, pickClaudeModel, opencodeConfig, readStatus, engineSetup, agentRun, escalateBlock,
+  CLAUDE_MODELS, pickClaudeModel, readStatus, engineSetup, agentRun,
   q, slug, openInTerminal, alive, tree
 } from './selfwork.js';
 import * as project from './project.js';
 
-// --- Which engine -------------------------------------------------------------------
+// --- Which model -------------------------------------------------------------------
 // The rungs, cheapest first. A job starts on the lowest one that fits it and
 // climbs only when it fails, and only if the user says yes.
 export const LADDER = [
-  { engine: 'local', name: 'the free local mind' },
   { engine: 'claude', model: 'haiku', name: CLAUDE_MODELS.haiku },
   { engine: 'claude', model: 'sonnet', name: CLAUDE_MODELS.sonnet },
   { engine: 'claude', model: 'opus', name: CLAUDE_MODELS.opus }
@@ -91,9 +91,13 @@ export function vague(request) {
   return words.filter((w) => !FILLER.has(w) && !GENERIC.has(w)).length === 0;
 }
 
+// The ladder's version: a history kept before the free local mind was taken off
+// the bottom rung counts its rungs from it, so it is not learned from.
+export const LADDER_VERSION = 2;
+
 // Which rung a job starts on, and why. `history` is what earlier jobs here did
-// ({ kind, rung, ok }); `have` says which engines are installed.
-export function plan(request, { folder, history = [], have = { local: true, claude: true }, ask = {}, find = project.search } = {}) {
+// ({ kind, rung, ok, v }); `have` says whether Claude Code is installed.
+export function plan(request, { folder, history = [], have = { claude: true }, ask = {}, find = project.search } = {}) {
   const text = String(request || '').trim();
   if (!text) return { ok: false, error: 'request must say what to change' };
   if (vague(text)) return { ok: false, error: 'That does not say what to change. Ask the user what the feature or fix should do, and where, in a sentence, then start the job.' };
@@ -103,34 +107,26 @@ export function plan(request, { folder, history = [], have = { local: true, clau
   let rung;
   let why;
   const about = searched ? 'about ' + files + (files === 1 ? ' file mentions' : ' files mention') + ' what you named' : 'I could not size it';
-  if (kind === 'small') { rung = 0; why = 'a small change; the free mind is enough'; }
-  else if (kind === 'feature') {
-    rung = files <= 3 ? 0 : 1;
-    why = rung === 0 ? 'adds code in few places (' + about + '); the free mind can do that' : 'a feature that reaches several files (' + about + ')';
-  } else if (kind === 'removal') { rung = 1; why = 'it removes code, which the free mind has been the least dependable at (it deletes too much)'; }
-  else if (kind === 'debug') { rung = files <= 3 ? 1 : 2; why = 'a bug needs reading and judgement (' + about + ')'; }
-  else if (kind === 'refactor') { rung = files <= 8 ? 1 : 2; why = 'it changes many places and must keep them working (' + about + ')'; }
-  else { rung = 3; why = 'a large change: the most careful model, and the most of your Claude usage'; }
+  if (kind === 'small') { rung = 0; why = 'a small change'; }
+  else if (kind === 'feature') { rung = 0; why = files <= 3 ? 'adds code in few places (' + about + ')' : 'a feature that reaches several files (' + about + ')'; }
+  else if (kind === 'removal') { rung = 0; why = 'it removes code, carefully'; }
+  else if (kind === 'debug') { rung = files <= 3 ? 0 : 1; why = 'a bug needs reading and judgement (' + about + ')'; }
+  else if (kind === 'refactor') { rung = files <= 8 ? 0 : 1; why = 'it changes many places and must keep them working (' + about + ')'; }
+  else { rung = 2; why = 'a large change: the most careful model, and the most of your Claude usage'; }
   // The same kind of job has failed on this rung before: start one higher.
-  const mine = history.filter((h) => h.kind === kind && h.rung === rung).slice(-3);
-  if (mine.length >= 2 && mine.filter((h) => !h.ok).length >= 2 && rung < 3) { rung++; why += '; the one below has failed on jobs like this here'; }
+  const mine = history.filter((h) => h.v === LADDER_VERSION && h.kind === kind && h.rung === rung).slice(-3);
+  if (mine.length >= 2 && mine.filter((h) => !h.ok).length >= 2 && rung < LADDER.length - 1) { rung++; why += '; the one below has failed on jobs like this here'; }
   // What the user named wins.
-  if (ask.engine === 'local') { rung = 0; why = 'you asked for the free mind'; }
-  else if (ask.engine === 'claude' || ask.model) { rung = Math.max(1, LADDER.findIndex((r) => r.model === pickClaudeModel(ask.model))); why = 'you asked for ' + LADDER[rung].name; }
-  // What is installed.
-  if (rung === 0 && !have.local) { rung = 1; why += ' (the free mind is not set up here, so Claude)'; }
-  if (rung >= 1 && !have.claude) {
-    if (!have.local) return { ok: false, error: 'Neither the free local mind nor Claude Code is installed, so there is nothing to do the work.' };
-    rung = 0; why += ' (Claude Code is not installed, so the free mind will try)';
-  }
+  if (ask.model) { rung = Math.max(0, LADDER.findIndex((r) => r.model === pickClaudeModel(ask.model))); why = 'you asked for ' + LADDER[rung].name; }
+  if (!have.claude) return { ok: false, error: 'Claude Code is not installed, so nothing can make the change. It is at https://claude.com/claude-code.' };
   const pick = LADDER[rung];
   return { ok: true, kind, files, checks: checks.map((c) => c.name), rung, engine: pick.engine, model: pick.model, name: pick.name, why,
-    cost: pick.engine === 'local' ? 'free, on this computer' : 'uses your Claude usage', next: LADDER[rung + 1] ? LADDER[rung + 1].name : null,
+    cost: 'uses your Claude usage', next: LADDER[rung + 1] ? LADDER[rung + 1].name : null,
     note: checks.length ? undefined : 'This project has no lint, typecheck or test script, so nothing will check the work: read the change before trusting it.' };
 }
 
 // Remember how a job went, for plan() to learn from. Keeps the last 30.
-export const record = (history, outcome) => [...history, { kind: outcome.kind, rung: outcome.rung, ok: !!outcome.ok }].slice(-30);
+export const record = (history, outcome) => [...history, { kind: outcome.kind, rung: outcome.rung, ok: !!outcome.ok, v: LADDER_VERSION }].slice(-30);
 
 // A branch name that is safe to put in a script, from GitHub.
 const SAFE_BRANCH = /^[A-Za-z0-9][\w./-]{0,100}$/;
@@ -199,12 +195,10 @@ export function brief(request, name) {
 // Every value from outside is single-quoted, and the request is read from a
 // file, never put into the script.
 export function script(o) {
-  const { engine, folder, branch, promptFile, server, model, configFile, port, name } = o;
+  const { folder, branch, promptFile, name } = o;
   const from = SAFE_BRANCH.test(o.from || '') ? o.from : '';
   const claudeModel = pickClaudeModel(o.claudeModel);
-  const local = engine === 'local';
   const checks = o.checks || [];
-  const fast = [...new Set(checks.filter((c) => c.fast).map((c) => c.name))];
   const chain = checks.map((c, i) => (i ? ' && ' : '') + (i ? 'echo ' + c.name + ' > "$LOGS/stage" && ' : '') + c.cmd).join('');
   return `#!/bin/bash
 # The reaper works on a project of yours. Written by the app; safe to delete.
@@ -256,7 +250,6 @@ guard() {
   case "$ORIG" in *[!0-9a-f]*|"") [ "$(git rev-parse "$ORIG" 2>/dev/null)" = "$BASE" ] || say "Warning: $ORIG moved during the job (did the agent commit on it?). Check git log $ORIG." ;; esac
 }
 onexit() {
-  kill \${SERVER_PID:-} 2>/dev/null
   case "$STEP" in kept|nothing|failed|cancelled) ;; *)
     restore
     STEP=stopped
@@ -295,31 +288,18 @@ git rev-parse --verify -q "refs/heads/$BRANCH" >/dev/null && fail "A branch call
 ${from ? `git fetch -q origin ${q(from)} || fail "Could not fetch ${from.replace(/"/g, '')} from GitHub, so there is nothing to build the fix on."
 git switch -q -c "$BRANCH" FETCH_HEAD || fail "Could not make the branch $BRANCH."
 BASE="$(git rev-parse HEAD)"` : `git switch -q -c "$BRANCH" || fail "Could not make the branch $BRANCH."`}
-# The agents' own session files are not part of the change (a line in .git/info/exclude, which is not a tracked file).
+# Claude Code's own session files are not part of the change (a line in .git/info/exclude, which is not a tracked file).
 EXCL="$(git rev-parse --git-path info/exclude 2>/dev/null)"
-if [ -n "$EXCL" ] && ! grep -qx '.opencode/' "$EXCL" 2>/dev/null; then
-  mkdir -p "$(dirname "$EXCL")" && printf '# Reaper: his coding agents keep their own session files here\n.opencode/\n.claude/settings.local.json\n' >> "$EXCL"
+if [ -n "$EXCL" ] && ! grep -qx '.claude/settings.local.json' "$EXCL" 2>/dev/null; then
+  mkdir -p "$(dirname "$EXCL")" && printf '# Reaper: Claude Code keeps its own session files here\n.claude/settings.local.json\n' >> "$EXCL"
 fi
 say "On the new branch $BRANCH. You were on $ORIG; you are put back there at the end."
-${engineSetup({ local, claudeModel, model, server, port, configFile })}
-# The engine's own exit handler replaced ours: put ours back.
+${engineSetup({ claudeModel })}
 trap onexit EXIT
-${agentRun({ local, claudeModel })}
+${agentRun({ claudeModel })}
 guard
 git add -A
-${local ? `# The local model can believe it has finished when it has not. Check, and
-# offer the job to Claude Code instead.
-if git diff --cached --quiet && command -v claude >/dev/null; then
-  say "OpenCode made no changes, whatever it said."
-  if ask "Hand the job to Claude Code (${CLAUDE_MODELS[claudeModel]}) instead?"; then
-    kill $SERVER_PID 2>/dev/null
-    agent() { claude --model ${claudeModel} "$1"; }
-    agent "$(cat "$PROMPT_FILE")"
-    guard
-    git add -A
-  fi
-fi
-` : ''}if git diff --cached --quiet; then
+if git diff --cached --quiet; then
   say "Nothing changed: the agent made no edits, whatever it said."
   git checkout -q "$ORIG" -- && git branch -q -D "$BRANCH"
   STEP=nothing; status nothing "The agent changed nothing (it may have found it was there already). The branch was removed and you are back on $ORIG."
@@ -336,15 +316,9 @@ for round in 1 2 3; do
   fi
   tail -n 25 "$LOGS/checks.log"
   [ $round = 3 ] && break
-${local ? `${escalateBlock(claudeModel, fast.length ? fast : ['none'], 'the checks')}  if [ -n "$ESCALATED" ]; then
-    step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to Claude Code."
-    ask "The checks fail. Hand them back to Claude Code to fix?" || break
-  else
-    say "The checks failed (round $round). Handing them back to his coding mind: it costs nothing."
-  fi
-` : `  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
+  step waiting "The checks failed (round $round). It is asking in the Terminal whether to hand them back to the agent."
   ask "The checks fail. Hand them back to the agent to fix?" || break
-`}  step coding "The agent is fixing what the checks found (round $round)."
+  step coding "The agent is fixing what the checks found (round $round)."
   agent "The checks fail. Here is the end of their output; fix the cause, then stop.
 $(tail -n 40 "$LOGS/checks.log")"
   guard
@@ -393,15 +367,13 @@ export function running(dataDir) {
   return !!s && !FINISHED.includes(s.step) && !!s.pid && !!alive(Number(s.pid));
 }
 
-export async function start({ request, folder, engine, model, kind, rung, dataDir, server, port = 8791, open = openInTerminal, now = Date.now(), otherRunning = () => false, from }) {
+export async function start({ request, folder, model, kind, rung, dataDir, open = openInTerminal, now = Date.now(), otherRunning = () => false, from }) {
   const text = String(request || '').trim().slice(0, 2000);
   if (!text) return { ok: false, error: 'request must say what to change' };
   if (process.platform !== 'darwin' && open === openInTerminal) return { ok: false, error: 'Working on a project works on macOS for now.' };
   const there = project.checkFolder(folder);
   if (!there.ok) return there;
   if (!there.git) return { ok: false, error: 'That folder is not a git repository, so there is no safe way to change it. Run git init in it first.' };
-  if (engine !== 'local' && engine !== 'claude') return { ok: false, error: 'engine must be local or claude' };
-  if (engine === 'local' && (!server || !fs.existsSync(server))) return { ok: false, error: 'My engine is missing from this install.' };
   if (running(dataDir) || otherRunning()) return { ok: false, error: 'A job is running already: wait for it, or cancel it first.' };
 
   const stamp = new Date(now).toISOString().slice(0, 16).replace(/[-:T]/g, '');
@@ -409,21 +381,20 @@ export async function start({ request, folder, engine, model, kind, rung, dataDi
   const dir = path.join(dataDir, DIR);
   fs.mkdirSync(dir, { recursive: true });
   const files = {
-    prompt: path.join(dir, stamp + '.prompt.txt'), config: path.join(dir, 'opencode.json'), script: path.join(dir, stamp + '.command'),
+    prompt: path.join(dir, stamp + '.prompt.txt'), script: path.join(dir, stamp + '.command'),
     status: path.join(dir, stamp + '.status'), logs: path.join(dir, stamp + '.logs')
   };
   const checks = detectChecks(there.folder);
   fs.writeFileSync(files.prompt, brief(text, there.name) + '\n');
   fs.writeFileSync(files.status, ['step=opening', 'kind=project', 'started=' + Math.floor(now / 1000), 'at=' + Math.floor(now / 1000), 'project=' + there.name, 'folder=' + there.folder,
     'branch=' + branch, 'plan_kind=' + (kind || ''), 'plan_rung=' + (rung ?? ''), 'detail=Opening the Terminal.'].join('\n') + '\n');
-  fs.writeFileSync(files.config, JSON.stringify(opencodeConfig(port), null, 2));
   fs.writeFileSync(files.script, script({
-    engine, claudeModel: model, folder: there.folder, name: there.name, branch, promptFile: files.prompt, configFile: files.config, logs: files.logs,
-    statusFile: files.status, kind, rung, checks, port, server, from: from || '', model: path.join(dataDir, 'models', CODER.file)
+    claudeModel: model, folder: there.folder, name: there.name, branch, promptFile: files.prompt, logs: files.logs,
+    statusFile: files.status, kind, rung, checks, from: from || ''
   }), { mode: 0o755 });
   const opened = await open(files.script);
   return opened.ok
-    ? { ok: true, result: { opened: 'Terminal', project: there.name, engine: engine === 'local' ? 'OpenCode on ' + CODER.name : 'Claude Code on ' + CLAUDE_MODELS[pickClaudeModel(model)], branch,
+    ? { ok: true, result: { opened: 'Terminal', project: there.name, engine: 'Claude Code on ' + CLAUDE_MODELS[pickClaudeModel(model)], branch,
       checks: checks.map((c) => c.name),
       status: 'Started, not done: the work happens in the Terminal window now, on a new branch. Nothing is merged; the user reviews it when it is done.' } }
     : opened;
