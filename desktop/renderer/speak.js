@@ -14,7 +14,7 @@ const TOOL_LINES = {
   raise_worker: () => '✦ plants something',
   buy_upgrade: () => '✦ spends souls on his craft',
   arts: (i) => ({ status: '✦ looks over his arts', learn: '✦ learns ' + (i.art || 'an art'), buy_robe: '✦ buys a robe', wear: '✦ changes his robe',
-    buy_blade: '✦ buys a blade', wield: '✦ takes up another blade', offer: '✦ makes an offering', quicken: '✦ quickens the garden', rouse: '✦ rouses the dragon' }[i.action] || '✦ his arts'),
+    buy_blade: '✦ buys a blade', wield: '✦ takes up another blade', offer: '✦ makes an offering', rouse: '✦ rouses the dragon' }[i.action] || '✦ his arts'),
   look_at_screen: () => '✦ asks to look at your screen',
   read_clipboard: () => '✦ asks to read what you copied',
   copy_to_clipboard: () => '✦ copies it for you',

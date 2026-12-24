@@ -140,25 +140,9 @@ export function createDragon(ctx) {
       place(0);
     }
     node.classList.toggle('is-cracking', now.stage === 'egg' && now.warmth >= 70);
-    hangArmory();
     node.title = now.stage === 'egg'
       ? 'A ' + NAMES[now.element].toLowerCase() + ' egg, ' + now.warmth + '% warm. Click it to warm it; double-click for its card.'
       : 'Your ' + NAMES[now.element].toLowerCase() + ' ' + now.stage + '. Click to pet; double-click for its card.';
-  }
-
-  // What it has forged, hung on a little rack at the corner of the screen (bronze, then silver, then gold as it is made better).
-  const PIECES = ['barding', 'claws', 'gorget', 'mail'];
-  let rack = null;
-  function hangArmory() {
-    const worn = now && now.armory ? PIECES.map((id, i) => ({ i, lvl: (now.armory.find((p) => p.id === id) || { level: 0 }).level })).filter((p) => p.lvl > 0) : [];
-    if (!worn.length) { if (rack) { rack.remove(); rack = null; } return; }
-    if (!rack) { rack = el('div', 'armory-rack'); field.appendChild(rack); }
-    rack.replaceChildren(...worn.map((p) => {
-      const item = el('span', 'armory-piece');
-      item.style.backgroundPosition = -(p.i * 3 + p.lvl - 1) * 32 + 'px 0';
-      item.title = now.armory[p.i].name + ' ' + now.armory[p.i].level + '/' + now.armory[p.i].max + ': ' + now.armory[p.i].now;
-      return item;
-    }));
   }
 
   // --- Carrying it -----------------------------------------------------------------

@@ -99,8 +99,8 @@ export const KINDS = [
   { id: 'snail', name: 'Snail', blurb: 'Inches along with a garden on its shell. Gathers twice as much; its flower grows ghosts slowly, three at most.', dig: 2, ghosts: true, ripest: 3, every: 2, price: 2, rank: 1, most: Infinity },
   { id: 'frog', name: 'Frog', blurb: 'Sits on its lily pad. Gathers half as much again; its lotus grows a ghost every hour and a half, four at most.', dig: 1.5, ghosts: true, ripest: 4, every: 1.5, price: 1.5, rank: 1, most: Infinity },
   { id: 'bee', name: 'Bee', blurb: 'Pollinates: buzzes to a worker and gives it a ghost on the spot (each worker once an hour).', dig: 0, ghosts: false, price: 2.5, rank: 2, most: 3 },
-  { id: 'robin', name: 'Robin', blurb: 'Hops about and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two.', dig: 0, ghosts: false, price: 3, rank: 3, most: 2 },
-  { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 2.5, rank: 3, most: 3 },
+  { id: 'robin', name: 'Robin', blurb: 'Hops about and sings. Good company for the garden.', dig: 0, ghosts: false, price: 3, rank: 3, most: 2 },
+  { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 0.05, rank: 3, most: 3 },
   { id: 'wisp', name: "Will-o'-wisp", blurb: 'A drifting flame. Gathers nothing, but every sprout grows a quarter faster for each.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
   { id: 'ladybug', name: 'Ladybug', blurb: 'Brings luck: each one makes spirit-lights more likely in a hunt.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
   { id: 'tender', name: 'Egg tender', blurb: 'Sits by a dragon egg with a warm brick and keeps it snug: the egg warms three times as fast. Needs a dragon.', dig: 0, ghosts: false, price: 2, rank: 2, most: 1, dragon: true }
@@ -207,10 +207,7 @@ export const ALTAR_GROWTH = 1.3;
 export const ALTAR_BONUS = 0.03;
 export const altarCost = (c) => Math.round((ALTAR_BASE * ALTAR_GROWTH ** (c.altar || 0)) / 50) * 50;
 const blessing = (c) => 1 + ALTAR_BONUS * (c.altar || 0);
-// Shrines: souls spent on the moment. Quicken wakes every resting sprout now
-// (empty, as they would rise); Rouse lets the dragon call a wraith again now.
-// (Quicken's price rises with the altar's blessing, so it never pays for itself.)
-export const QUICKEN_PER_SEED = 50;
+// Shrines: souls spent on the moment. Rouse lets the dragon call a wraith again now.
 export const ROUSE_SOULS = 2000;
 const artLevel = (c, id) => (c.arts && c.arts[id]) || 0;
 const CAP_HOURS = [8, 12, 16, 24];
@@ -305,13 +302,14 @@ export function clean(raw, now = Date.now()) {
       glasses: whole(deeds.glasses, 1e9), longest: whole(deeds.longest, 180)
     }
   };
-  // Saved times, made sane; skeletons from before ripening start ripening now.
+  // Saved times, made sane; skeletons from before ripening start ripening now, and a seed from
+  // before reaped workers were let go is up now.
   // (Ones raised together are a millisecond apart, so the last can be just ahead.)
   const savedKinds = Array.isArray(c.born) && Array.isArray(c.kinds) && c.kinds.length === c.born.length ? c.kinds : [];
   const pairs = Array.isArray(c.born)
     ? c.born.map((t, i) => [t, savedKinds[i]]).filter(([t]) => Number.isFinite(t) && t <= now + MAX_WAIT_MS + MAX_SKELETONS) : [];
   out.born = [];
-  for (const [t, kind] of pairs.slice(0, out.skeletons)) birth(out, Math.min(t, now + MAX_WAIT_MS + MAX_SKELETONS), KIND_BY_ID.has(RENAMED[kind] || kind) ? RENAMED[kind] || kind : 'digger');
+  for (const [t, kind] of pairs.slice(0, out.skeletons)) birth(out, Math.min(t, now), KIND_BY_ID.has(RENAMED[kind] || kind) ? RENAMED[kind] || kind : 'digger');
   while (out.born.length < out.skeletons) birth(out, now);
   out.loose = Math.min(out.loose, MAX_LOOSE);
   if (out.robes.includes(c.robe)) out.robe = c.robe;
@@ -331,8 +329,6 @@ export const perHour = (c, now) => shares(c, now) * RATE_PER_HOUR * (1 + 0.25 * 
 // Time nobody was counting (the app shut, the computer asleep) pays out up to this.
 export const capHours = (c) => CAP_HOURS[level(c, 'graves')] + VIGIL_HOURS[level(c, 'vigil')];
 export const goldenChance = (c) => Math.round((GOLDEN[level(c, 'lure')] + LADYBUG_LUCK * counted(c, 'ladybug') + dragons.lightBonus(c.dragon)) * 100) / 100;
-// How long a reaped worker rests: shorter with robins about.
-export const restMs = (c) => [30, 20, 15][Math.min(2, counted(c, 'robin'))] * 60000;
 
 const bank = (c, n) => { c.souls += n; c.total += n; };
 
@@ -462,9 +458,7 @@ function tally(c, now) {
 }
 
 // Reap the skeleton at `index` (as drawn, oldest first): it bursts into its
-// ghosts, which are loose until the hunt is done. It rests a while, a grave
-// where it fell, then claws back up empty to ripen again. Its new start time
-// (when it rises) is its new name.
+// ghosts, which are loose until the hunt is done, and is gone for good.
 export function reap(c, index = 0, now = Date.now()) {
   tally(c, now);
   const i = Math.floor(Number(index));
@@ -479,8 +473,7 @@ export function reap(c, index = 0, now = Date.now()) {
   if (c.boosts) delete c.boosts[c.born[i]];
   c.born.splice(i, 1);
   c.kinds.splice(i, 1);
-  // It rests as a seed, then comes back as what it was.
-  birth(c, now + restMs(c), k.id);
+  c.skeletons -= 1;
   c.loose = ghosts;
   return { ok: true, ghosts, lights: k.lights || 0, kind: k.id };
 }
@@ -492,26 +485,19 @@ export function gather(c, now = Date.now()) {
   tally(c, now);
   const which = c.kinds.map((_, i) => i).filter((i) => kindOf(c, i).ghosts && awake(c, i, now));
   if (!which.length) {
-    // All of them resting: say when the first is back, rather than raise another.
-    const resting = c.born.filter((t, i) => kindOf(c, i).ghosts && t > now);
-    if (resting.length) {
-      const minutes = Math.max(1, Math.ceil((Math.min(...resting) - now) / 60000));
-      return { ok: false, error: 'They are all still seeds. The first sprouts in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.') };
-    }
     const risen = summon(c, now);
     return { ...risen, ghosts: 0, gathered: 0 };
   }
   const n = which.length;
   const ghosts = Math.min(MAX_LOOSE, which.reduce((sum, i) => sum + holds(c, i, now), 0) + (n - 1));
-  // The others keep their places; the gathered rest, then rise again, empty.
+  // The others keep their places; the gathered are gone.
   const taken = new Set(which);
   const keep = c.kinds.map((k, i) => [c.born[i], k]).filter((_, i) => !taken.has(i));
-  const back = which.map((i) => c.kinds[i]);
   if (c.boosts) for (const i of which) delete c.boosts[c.born[i]];
   c.born = [];
   c.kinds = [];
   for (const [t, k] of keep) { c.born.push(t); c.kinds.push(k); }
-  for (const kind of back) birth(c, now + restMs(c), kind);
+  c.skeletons -= n;
   c.loose = ghosts;
   // Now and then something else answers the call.
   const w = c.wraiths || (c.wraiths = { beaten: 0, since: 0, calledAt: 0, open: null });
@@ -694,26 +680,6 @@ export function offer(c) {
   c.souls -= price;
   c.altar = (c.altar || 0) + 1;
   return { ok: true, altar: c.altar, bonus: Math.round(ALTAR_BONUS * c.altar * 100) };
-}
-
-// The resting sprouts (ghost-growers still seeds): their places.
-const resting = (c, now) => c.kinds.map((_, i) => i).filter((i) => kindOf(c, i).ghosts && !awake(c, i, now));
-const seedPrice = (c) => Math.round(QUICKEN_PER_SEED * blessing(c));
-export const quickenCost = (c, now = Date.now()) => resting(c, now).length * seedPrice(c);
-
-// Quicken: every resting sprout wakes now (empty, as it would rise).
-export function quicken(c, now = Date.now()) {
-  tally(c, now);
-  const which = resting(c, now);
-  if (!which.length) return { ok: false, error: 'Nothing is resting: every sprout is up.' };
-  const price = which.length * seedPrice(c);
-  if (c.souls < price) return { ok: false, error: 'Not enough souls: quickening ' + which.length + ' costs ' + price + ' and the garden holds ' + Math.floor(c.souls) + '.' };
-  c.souls -= price;
-  // Woken in place, oldest first: the rest keep theirs.
-  const pairs = c.born.map((t, i) => [which.includes(i) ? now : t, c.kinds[i]]).sort((a, b) => a[0] - b[0]);
-  c.born = pairs.map((p) => p[0]);
-  c.kinds = pairs.map((p) => p[1]);
-  return { ok: true, woke: which.length, spent: price };
 }
 
 // Rouse: the dragon may call a wraith again now (it still needs the energy).
@@ -911,7 +877,6 @@ export function act(c, action, now = Date.now()) {
               : typeof a.robe === 'string' ? dress(c, a.robe)
               : typeof a.blade === 'string' ? wield(c, a.blade)
               : a.offer ? offer(c)
-              : a.quicken ? quicken(c, now)
               : a.rouse ? rouse(c, now)
               : a.dragon ? dragonAct(c, a.dragon, now) : { ok: true };
   return { ...out, ...(aged.hatched ? { hatched: true } : {}), ...(home.ok ? { home: home.report } : {}), reached: reach(c) };
@@ -963,7 +928,7 @@ export function view(c, now = Date.now()) {
     blade: c.blade || 'iron',
     // The altar, and the shrines' prices now.
     altar: { level: c.altar || 0, bonus: Math.round(ALTAR_BONUS * (c.altar || 0) * 100), cost: altarCost(c) },
-    shrines: { quicken: { resting: resting(c, now).length, cost: quickenCost(c, now) },
+    shrines: {
       rouse: { cost: ROUSE_SOULS, ready: !!(c.dragon && c.dragon.stage >= 2 && c.wraiths && c.wraiths.calledAt && c.wraiths.calledAt + WRAITH_CALL_MS > now) } }
   };
 }

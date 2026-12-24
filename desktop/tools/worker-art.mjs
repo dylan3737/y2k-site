@@ -1,4 +1,4 @@
-// Draws the pixel art of the armory (assets/armory.png), the Egg tender (assets/tender.png) and the Lantern child (assets/child.png and
+// Draws the pixel art of the Egg tender (assets/tender.png) and the Lantern child (assets/child.png and
 // child-lantern.png), with no dependencies: shapes are painted on a small
 // canvas, outlined, and written out as PNGs.
 //   node tools/worker-art.mjs            write the assets
@@ -127,31 +127,10 @@ function tenderFrame(i) {
   return c;
 }
 
-// --- The armory: four pieces by three metals (bronze, silver, gold), 16x16 each ---------
-const METAL = [['#b8793e', '#e9b26f', '#7a4a22'], ['#aeb7c4', '#eef3fa', '#6f7886'], ['#e6b93a', '#fff0a8', '#a07c14']].map((m) => m.map(hex));
-function armorIcon(piece, level) {
-  const [mid, hi, lo] = METAL[level];
-  const c = new Canvas(16, 16);
-  if (piece === 0) {            // barding: a breastplate with rivets
-    c.rect(3, 3, 10, 10, mid); c.rect(5, 2, 6, 2, mid); c.rect(3, 11, 10, 3, lo);
-    c.rect(4, 4, 3, 5, hi); c.set(5, 6, lo); c.set(10, 6, lo); c.rect(7, 4, 2, 9, lo);
-  } else if (piece === 1) {     // claw caps: three little curved points
-    for (const x of [2, 6, 10]) { c.rect(x, 5, 3, 7, mid); c.rect(x + 1, 3, 1, 3, mid); c.rect(x, 12, 3, 2, lo); c.set(x, 6, hi); c.set(x, 7, hi); }
-  } else if (piece === 2) {     // gorget: a collar, open at the front
-    c.rect(3, 3, 10, 3, mid); c.rect(2, 5, 4, 8, mid); c.rect(10, 5, 4, 8, mid); c.rect(4, 3, 8, 1, hi); c.rect(2, 11, 4, 2, lo); c.rect(10, 11, 4, 2, lo); c.set(3, 7, hi); c.set(11, 7, hi);
-  } else {                      // hoard mail: a square of scales
-    c.rect(2, 2, 12, 12, mid);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.set(3 + x * 3 + (y % 2), 3 + y * 3, hi); c.set(3 + x * 3 + (y % 2), 4 + y * 3, lo); }
-  }
-  c.outline();
-  return c;
-}
-
 const files = {
   'child.png': sheet([0, 1, 2, 3].map(childFrame)),
   'child-lantern.png': sheet([1, 2, 3, 4, 5, 6].map(lanternStage)),
-  'tender.png': sheet([0, 1, 2, 3].map(tenderFrame)),
-  'armory.png': sheet([0, 1, 2, 3].flatMap((p) => [0, 1, 2].map((l) => armorIcon(p, l))))
+  'tender.png': sheet([0, 1, 2, 3].map(tenderFrame))
 };
 for (const [name, cv] of Object.entries(files)) fs.writeFileSync(path.join(assets, name), png(cv));
 

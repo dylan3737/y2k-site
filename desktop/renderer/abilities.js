@@ -1124,7 +1124,7 @@ export function createAbilities(ctx) {
             robes: c.robes.map((r) => ({ id: r.id, name: r.name, cost: r.cost, owned: r.owned, worn: r.worn })),
             blades: c.blades.map((b) => ({ id: b.id, name: b.name, cost: b.cost, owned: b.owned, wielded: b.worn, ...(b.locked ? { locked: 'beat the wraith king first' } : {}) })),
             altar: { offerings: c.altar.level, bonus: '+' + c.altar.bonus + '% souls', nextCost: c.altar.cost },
-            shrines: { quicken: c.shrines.quicken.resting ? { resting: c.shrines.quicken.resting, cost: c.shrines.quicken.cost } : 'nothing resting',
+            shrines: {
               rouse: c.shrines.rouse.ready ? { cost: c.shrines.rouse.cost } : 'not needed now' } } };
         }
         let what = null;
@@ -1142,9 +1142,8 @@ export function createAbilities(ctx) {
           what = { blade: input.blade };
         }
         if (a === 'offer') what = { offer: true };
-        if (a === 'quicken') what = { quicken: true };
         if (a === 'rouse') what = { rouse: true };
-        if (!what) return { ok: false, error: 'action must be status, learn (with art), buy_robe or wear (with robe), buy_blade or wield (with blade), offer, quicken or rouse' };
+        if (!what) return { ok: false, error: 'action must be status, learn (with art), buy_robe or wear (with robe), buy_blade or wield (with blade), offer or rouse' };
         const out = await companion.crypt(what);
         if (out.crypt) ctx.crypt.update(out.crypt);
         if (!out.ok) return { ok: false, error: out.error };
@@ -1152,7 +1151,7 @@ export function createAbilities(ctx) {
         if (what.blade) ctx.swing();
         const souls = out.crypt.souls;
         return { ok: true, result: what.art ? { learned: out.name, level: out.level, souls } : what.robe ? { wearing: out.name, souls } : what.blade ? { wielding: out.name, souls }
-          : what.offer ? { offerings: out.altar, bonus: '+' + out.bonus + '% souls', souls } : what.quicken ? { woke: out.woke, souls } : { roused: true, souls } };
+          : what.offer ? { offerings: out.altar, bonus: '+' + out.bonus + '% souls', souls } : { roused: true, souls } };
       }
       // A change to the user's project: the engine is picked for the job and named in
       // the question; the work happens in a Terminal, on a fresh branch, merged by no one.

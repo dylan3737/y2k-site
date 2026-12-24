@@ -388,10 +388,6 @@ body.is-capturing * { visibility: hidden !important; }
 .dragon { filter: drop-shadow(0 0 4px var(--glow)); }
 /* Its art faces left; going right, it turns. */
 .dragon.is-right { scale: -1 1; }
-/* What it has forged, on a rack at the bottom corner: bronze, silver, gold by level. */
-.armory-rack { position: fixed; right: 10px; bottom: 6px; display: flex; gap: 2px; padding: 2px 4px; background: rgba(40, 28, 24, 0.55); border: 2px solid #2a1d17; border-radius: 4px; z-index: 3; }
-.armory-piece { width: 32px; height: 32px; background: url('../assets/armory.png') 0 0 / 384px 32px; image-rendering: pixelated; }
-.dragon.is-napping { animation-duration: 4s; filter: brightness(0.85) drop-shadow(0 0 3px var(--glow)); }
 /* The egg: it rocks gently, and shows its cracks when it is nearly ready. */
 .dragon.is-egg { animation: egg-rock 3s ease-in-out infinite; transform-origin: 50% 100%; background-position: 0 0; }
 .dragon.is-egg.is-cracking { background-position: calc(var(--sheet-w) / -2) 0; animation-duration: 1.2s; }

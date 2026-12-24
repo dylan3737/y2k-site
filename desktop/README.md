@@ -113,7 +113,7 @@ You earn souls by using him:
 | A file he eats | 5 |
 | A finished Hourglass | 1 for each minute; one finished within 90 minutes of the last is a **streak**, and each earlier glass in it adds a tenth (up to half again) |
 
-Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last, counting only the workers that are up: one you reaped rests as a seed and does not make the next dearer. The garden holds 8 workers at the first rank, and 5 more with each rank. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
+Souls raise **moss sprites**: small round moss creatures, each tending a sprout. The first costs 25, and each one after costs 25% more than the last, counting only the workers you have: one you reaped is gone, and does not make the next dearer. The garden holds 8 workers at the first rank, and 5 more with each rank. Every sprite gathers 1.5 souls an hour, all the time: while you work, while you're away, and while the app is shut.
 
 - When you come back to the computer, he tells you what the garden gathered while you were gone.
 - When the app was shut or the computer asleep, they are paid for up to 8 hours of it.
@@ -130,7 +130,7 @@ Higher ranks open other workers, each its own creature (all pixel art, like him)
 | **Frog** | Ghost catcher | ×1.5 | Sits on its lily pad, blinks, and hops now and then. Gathers half as much again; the lotus on its pad grows a ghost every hour and a half, four at most. |
 | **Bee** | Soul warden | ×2.5 | Buzzes from worker to worker and pollinates one now and then: it grows a ghost on the spot. Each worker once an hour; the bees, between them, once every 20 minutes. Three at most. |
 | **Lantern child** | Shade hunter | ×2.5 | A small ghost who holds up a paper lantern on a stick; the lantern warms from grey to gold as it fills with light. Gathers half as much again; a ghost every hour and a quarter, six at most. Three at most. |
-| **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Reaped workers come back sooner: 20 minutes with one robin, 15 with two. Two at most. |
+| **Robin** | Shade hunter | ×3 | Hops about, pecks, and sings. Good company for the garden. Two at most. |
 | **Will-o'-wisp** | Shade hunter | ×3 | A small floating flame that drifts over the sprites. Every sprout grows a quarter faster for each one. Three at most. |
 | **Ladybug** | Shade hunter | ×3 | Crawls along the bottom of the screen, and now and then flies up onto the **top edge of one of your open windows** (the part nothing covers) to crawl along it. It goes with the window when you drag it, and drops back down when the window is closed or covered. Each makes spirit-lights 5% more likely in a hunt, on top of the Ghost lure. Three at most. |
 | **Egg tender** | Soul warden | ×1 | A small hooded keeper with a warm brick. It needs a dragon, and stays beside the dragon's egg: the egg warms three times as fast (8 more warmth an hour). Useful after ascension, when a new egg waits. Gathers nothing. |
@@ -143,7 +143,7 @@ The sprite, the snail, the frog and the lantern child grow ghosts and can be rea
 
 A moss sprite's **sprout grows** as it works, so you can see how ripe it is: a seedling holds one ghost, and it grows one more for every hour, up to six, when it is in full bloom and glows.
 
-**Drag him onto a sprite** (it lights up under his feet) and let go: he reaps it. It bursts into its ghosts and leaves a **seed** where it was; after 30 minutes (less with robins) it sprouts back, a new sprite with a new seedling. Meanwhile it gathers nothing. A short hunt begins (6 seconds, and 1.5 more for each ghost, up to half a minute). Click them to catch them:
+**Drag him onto a sprite** (it lights up under his feet) and let go: he reaps it. It bursts into its ghosts and is gone for good: buy another from the garden when you want one. A short hunt begins (6 seconds, and 1.5 more for each ghost, up to half a minute). Click them to catch them:
 
 - Most are ghosts; now and then one is a **spirit-light**, a glowing orb worth three.
 - Each caught banks 10 souls (30 for a spirit-light) and scores 10 points (30 for a spirit-light), times the **combo**: catches less than 1.2 seconds apart build it, up to ×5.
@@ -161,7 +161,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 | Wraith lord | 14,000 | 800 |
 | The Reaper's hand | 70,000 | 2,500 |
 
-**Summon is the Gathering**: he calls every moss sprite, snail, frog and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all leave seeds that sprout back in 30 minutes (click a seed to sweep it off the screen; its worker still comes back in its time). So the choice is a snack or a feast: reap one now, for free, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one; with every sprite still a seed, he says how long until the first sprouts.
+**Summon is the Gathering**: he calls every moss sprite, snail, frog and lantern child at once. All of them burst into their ghosts, with one more ghost for each sprite past the first, for one big hunt, and all are gone for good, so you buy your garden again. So the choice is a snack or a feast: reap one now, or let them grow and pay 40 of his soul to gather them all. About one Gathering in four (never more than four in a row without one), something else answers the call: once the hunt is over a **wraith** rises (see [Wraiths](#wraiths)). With no sprites yet, Summon plants the first one.
 
 ### The dragon
 
@@ -181,7 +181,7 @@ Open **Dragon** from his ring. An egg turns up in the garden: take it, and raise
 
 - **Treasure and its hoard:** now and then (every few minutes at most, fifteen a day) something shiny drifts across your screen: a star, a coin, a gem. The dragon spots it, swoops and catches it, and tucks it away in its **hoard**. (Click a treasure to send it at once.) The hoard is not on the screen: the dragon sleeps on it, so while it naps a glint of treasure shows under it, more as the hoard grows. Click it while it naps and it wakes and shows off its best find. Each pays souls, more from a bigger dragon, and about one in five is a **relic**, which levels up a lasting boost: **Star shard** (hunts pay more), **Old coin** (the garden gathers more), **Moon pearl** (it grows faster), **Ghost lantern** (more spirit-lights) and **Sand of ages** (hourglasses pay more), 5 levels each. Its card's **Hoard** tab lists them.
 - **Guarding the garden:** now and then (every six minutes at most, twelve a day) a **shadow crow** swoops at your ripest sprout. As often as the dragon is watchful (a Guardian nearly always, others more as they grow) it goes after it by itself; click the crow to send it. Caught, the crow pays souls; if it gets there first, it pecks and flies off with one of the sprout's ghosts.
-- **Armory:** what the forge makes is hung on a small rack in the bottom corner of the screen: bronze at the first level, silver at the second, gold at the third.
+- **Armory:** what the forge makes stays with the dragon and shows on the Work tab: bronze at the first level, silver at the second, gold at the third.
 - **Work:** the dragon never leaves the screen; it has jobs to do on it. **Spar** (no timer): it duels shadow ghosts above the garden, spending energy and learning a little each minute, until it is worn out, has had its fill (60 growth a day) or you press **Stop**. **Flight school** (Laps, Circuits or Marathon: 1, 4 or 8 hours, any hatched dragon): it flies laps round the edge of the screen and earns growth and bond, no souls. **Forge** (a drake or older): it works an armory at an anvil by the garden. Each of four pieces has three levels, each a few hours and some souls (150, 400, 900) that are lost if you call it off. **Barding** cuts training and sparring energy, **Claw caps** make sparring teach more, the **Gorget** brings its energy back faster, **Hoard mail** makes treasure and crows pay more souls. School and forging finish by themselves, even with the app shut. (An older save's expedition is simply over.)
 - **Dragonbreath** (on its ring, a drake or older): it breathes across the screen and washes it in its element: heat, frost, shadow or lightning. It is drawn over the screen, not from a picture of it, so unlike Slash and the screen effects it never needs the screen-recording permission.
 - **Its breath burst:** a drake or older builds up a burst of breath over 90 minutes (**Burst** in its ring shows how full). When it is ready, click Burst and aim: a ring follows your cursor; click, and it flies over and breathes there. On the garden, sprouts ripen: **Ember** gives two ghosts to each sprout it hits, **Frost** and **Storm** one, and **Shadow** one to every sprout on the screen. In a hunt, **Frost** freezes the ghosts it hits (they hang still, easy to catch) and **Storm** strikes them with lightning, caught at once.
@@ -231,10 +231,9 @@ The **Blades** tab changes the scythe he swings when he reaps and cuts: **Iron**
 For souls left over once everything else is bought, the **Altar** tab of his Arts card:
 
 - **The altar** never runs out. Each offering adds 3% to the souls from gathering, hunts, deeds and wraiths, for good, and costs 30% more than the last: 2,000, then 2,600, then 3,400, and on.
-- **Quicken** (a shrine) wakes every resting sprout at once, empty, to grow again: 50 souls for each one resting (more as the altar's blessing grows). A Gathering, quickened, can be had again straight away, though it pays back less than it costs.
 - **Rouse** (a shrine), 2,000 souls: after your dragon has called a wraith, it can call another at once (it still needs the energy).
 
-Speak knows all of it: "make an offering", "quicken", "wield the frost blade", "buy an heirloom".
+Speak knows all of it: "make an offering", "wield the frost blade", "buy an heirloom".
 
 ### Upgrades
 

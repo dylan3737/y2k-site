@@ -175,9 +175,9 @@ try {
   check('the skeleton under him lights up', await page.$eval('.field .digger', (n) => n.classList.contains('is-aimed')));
   await page.mouse.up();
   await page.waitForTimeout(400);
-  check('dropping him on it reaps it: its 4 ghosts burst out, and a seed is left where it was', (await page.$$('.ghost:not(.is-caught)')).length === 4 &&
-    (await page.$$('.field .digger')).length === 0 && (await page.$$('.field .seed')).length === 1 &&
-    (await page.evaluate(() => window.__reaper.crypt.get().bones[0].rest)) === 30,
+  check('dropping him on it reaps it: its 4 ghosts burst out, and it is gone for good', (await page.$$('.ghost:not(.is-caught)')).length === 4 &&
+    (await page.$$('.field .digger')).length === 0 && (await page.$$('.field .seed')).length === 0 &&
+    (await page.evaluate(() => window.__reaper.crypt.get().bones.length)) === 0,
   String((await page.$$('.ghost')).length));
   check('he says so', (await page.textContent('#bubble')).includes('4 ghosts'), await page.textContent('#bubble'));
   const before = await soul(page);
@@ -200,7 +200,7 @@ try {
     !(await page.evaluate(() => window.__reaper.abilities.hunting)));
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => window.__reaper.crypt.get());
-  check('the crypt pays for the catch and keeps the score', after.souls >= 40 && after.score >= 40 && after.skeletons === 1,
+  check('the crypt pays for the catch and keeps the score', after.souls >= 40 && after.score >= 40 && after.skeletons === 0,
     JSON.stringify({ souls: after.souls, score: after.score }));
   const best = await page.evaluate(() => window.__companion.read().best);
   check('best score is saved', best >= 40, String(best));
@@ -215,17 +215,8 @@ try {
   check('Summon gathers every skeleton: 3 ghosts each, and one more for each past the first', (await page.$$('.ghost:not(.is-caught)')).length === 11,
     String((await page.$$('.ghost')).length));
   check('he calls them', (await page.textContent('#bubble')).includes('The garden answers'), await page.textContent('#bubble'));
-  check('and they all rest a while, seeds where they stood', (await page.$$('.field .seed')).length === 3 && (await page.$$('.field .digger')).length === 0 &&
-    (await page.evaluate(() => window.__reaper.crypt.get().bones.every((b) => b.rest === 30))),
-  JSON.stringify({ seeds: (await page.$$('.field .seed')).length, diggers: (await page.$$('.field .digger')).length, bones: await page.evaluate(() => window.__reaper.crypt.get().bones) }));
-  // A seed can be swept away with a click, and stays gone (the worker still comes back in its time).
-  await page.evaluate(() => document.querySelector('.field .seed').dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })));
-  await page.waitForTimeout(700);
-  check('clicking a seed sweeps it away', (await page.$$('.field .seed')).length === 2);
-  await page.evaluate(() => window.__reaper.crypt.update(window.__reaper.crypt.get()));
-  await page.waitForTimeout(200);
-  check('and it stays swept when the garden is looked at again, its worker still resting', (await page.$$('.field .seed')).length === 2 &&
-    (await page.evaluate(() => window.__reaper.crypt.get().bones.every((b) => b.rest > 0))));
+  check('and they are all gone, no seeds left', (await page.$$('.field .seed')).length === 0 && (await page.$$('.field .digger')).length === 0 &&
+    (await page.evaluate(() => window.__reaper.crypt.get().bones.length)) === 0);
   await castFromRing(page, 'slash');
   await page.waitForTimeout(2200);
   const feast = await page.evaluate(() => window.__reaper.crypt.get());
@@ -771,7 +762,6 @@ try {
   await page.evaluate(() => window.__reaper.dragon.close());
   await setDragon({ armory: { barding: 1, claws: 0, gorget: 3, mail: 0 } });
   await reopen();
-  check('what it has forged hangs on a rack: one piece each, none for those not made', (await page.locator('.armory-rack .armory-piece').count()) === 2);
   await setDragon(JSON.parse(keptDragon));
   await reopen();
 
@@ -1175,7 +1165,7 @@ try {
     await lp.waitForTimeout(250);
     const altar = await lp.evaluate(() => window.__reaper.crypt.get().altar);
     check('an offering at the altar: the next costs more', altar.level === 1 && altar.bonus === 3 && altar.cost > 2000, JSON.stringify(altar));
-    check('Quicken waits for a resting sprout', await lp.$eval('#card [data-shrine="quicken"]', (n) => n.disabled));
+    check('there is no Quicken shrine', !(await lp.$('#card [data-shrine="quicken"]')));
     let lsaid = await lp.evaluate(() => window.__reaper.abilities.runTool('arts', { action: 'offer' }));
     check('Speak can make an offering when asked', lsaid.ok && lsaid.result.offerings === 2, JSON.stringify(lsaid));
     lsaid = await lp.evaluate(() => window.__reaper.abilities.runTool('dragon', { action: 'heirloom' }));

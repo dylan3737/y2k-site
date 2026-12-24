@@ -24,9 +24,9 @@ export const HELP = [
   '• prs / issues / did ci pass / notifications (GitHub)',
   '• how\'s my dragon / pet the dragon / feed the dragon a snail / train the dragon to hunt',
   '• call a wraith / burst (the dragon\'s breath)',
-  '• dragon quest / take quest NAME / claim quest / send the dragon exploring (scout, roam, voyage) / call the dragon back',
+  '• dragon quest / take quest NAME / claim quest / send the dragon to flight school (laps, circuits, marathon) / forge barding (claws, gorget, mail) / spar / stop sparring / call the dragon back',
   '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the midnight robe / buy the gold robe',
-  '• blades / wield the frost blade / buy the ember blade / altar / make an offering / quicken / rouse / buy an heirloom',
+  '• blades / wield the frost blade / buy the ember blade / altar / make an offering / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
   '• work on yourself: make the ghosts slower (or: work on yourself with Claude: …)',
   '• how\'s the job going / cancel the job / undo that change',
@@ -377,11 +377,9 @@ function reaching(text, original) {
     return art({ action: buying ? 'buy_blade' : 'wield', blade: blade[3] }, (r) => 'The ' + r.wielding + ' blade. ' + plural(r.souls, 'soul') + ' left.');
   }
   if (/^((show|check)\s+)?(the\s+|my\s+)?(altar|shrines?)\??$/.test(text)) {
-    return art({ action: 'status' }, (r) => 'The altar: ' + r.altar.offerings + ' offerings, ' + r.altar.bonus + '. The next is ' + r.altar.nextCost + ' souls.' +
-      (r.shrines.quicken.cost ? '\nQuicken: ' + r.shrines.quicken.resting + ' resting, ' + r.shrines.quicken.cost + ' souls.' : ''));
+    return art({ action: 'status' }, (r) => 'The altar: ' + r.altar.offerings + ' offerings, ' + r.altar.bonus + '. The next is ' + r.altar.nextCost + ' souls.');
   }
   if (/^(make\s+an?\s+|give\s+an?\s+)?offering$|^offer$/.test(text)) return art({ action: 'offer' }, (r) => 'Accepted: ' + r.bonus + '. ' + plural(r.souls, 'soul') + ' left.');
-  if (/^quicken( the garden| the sprouts)?$/.test(text)) return art({ action: 'quicken' }, (r) => plural(r.woke, 'sprout') + ' wake. ' + plural(r.souls, 'soul') + ' left.');
   if (/^rouse( the| my)?( dragon)?$/.test(text)) return art({ action: 'rouse' }, (r) => 'It stirs, ready to call. ' + plural(r.souls, 'soul') + ' left.');
   if (/^buy\s+(an?\s+)?heirloom$/.test(text)) return dr({ action: 'heirloom' }, (r) => 'An heirloom for its line: ' + r.heirlooms + ' now. ' + plural(r.souls, 'soul') + ' left.');
   const robe = /^(wear|put on|buy|get)\s+(the\s+|my\s+|a\s+)?(crimson|midnight|bone|moss|gold|void)(\s+robe)?$/.exec(text);
