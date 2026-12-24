@@ -167,6 +167,11 @@ function puff(x, y) {
 
 // He pulls the scythe off his back and swings it. Done when the blade lands.
 function swing() {
+  // By a side of the screen he turns, so the swing is not lost past the edge.
+  if ((facingLeft ? pos.x : innerWidth - W - pos.x) < 130) {
+    facingLeft = !facingLeft;
+    place();
+  }
   return look.reap();
 }
 

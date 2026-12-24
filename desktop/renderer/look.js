@@ -543,7 +543,7 @@ function slash(g, t, blade) {
     g.arc(0, 0, t.r, start, start + long);
     for (let i = 24; i >= 0; i--) {
       const k = i / 24;
-      const r = t.r - deep * (1 - k) ** 0.8 * soft(k * 4 + 0.08);
+      const r = t.r - deep * (1 - k) ** 0.8 * soft(k * 2.4 + 0.05);
       g.lineTo(Math.cos(start + long * k) * r, Math.sin(start + long * k) * r);
     }
     g.closePath();
