@@ -13,6 +13,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
+import { textCall } from './freetools.js';
 
 // The model, picked with tools/bench-models.mjs (the desktop README has the
 // numbers). Qwen3 4B Instruct was the quickest to a finished answer and the
@@ -22,7 +23,10 @@ export const MODEL = {
   name: 'Qwen3 4B',
   file: 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
   bytes: 2497281120,
-  url: 'https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf'
+  url: 'https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
+  // Qwen's own settings for this model. Without them llama-server samples at
+  // its defaults (temperature 0.8, top-k 40), which wander more.
+  sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 }
 };
 
 // Tokens it keeps in view. His tools and instructions alone take about 6,300
@@ -214,16 +218,22 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
   }
 
   // --- A turn ---------------------------------------------------------------------
-  const toolList = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+  const asFunction = (t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } });
+  const byName = new Map(tools.map((t) => [t.name, asFunction(t)]));
+  const allTools = tools.map((t) => byName.get(t.name));
+  // The tools for one question: those named, in the order named, or all of them.
+  const toolsFor = (names) => (Array.isArray(names) ? names.map((n) => byName.get(n)).filter(Boolean) : allTools);
 
   // One request, streamed. Calls onText with his words as they come; resolves
   // to { content, calls: [{ id, name, args }] }.
-  async function complete(signal, onText) {
+  async function complete(signal, onText, toolList, choice) {
     const res = await fetch('http://127.0.0.1:' + port + '/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         messages, tools: toolList, stream: true, max_tokens: MAX_ANSWER,
+        ...(choice ? { tool_choice: choice } : {}),
+        ...(model.sampling || {}),
         stream_options: { include_usage: true }
       }),
       signal
@@ -274,10 +284,16 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
   }
 
   // One question. onText gets his words as they come; use runs his tools and
-  // resolves to their outcome ({ ok, result } or { ok: false, error }).
+  // resolves to their outcome ({ ok, result } or { ok: false, error }). tools
+  // names the tools this question gets (freetools.js picks them); left out, it
+  // gets every one. force names a tool the first step must call (where the
+  // words leave no doubt, freetools.js routeFor): that step is sent only it,
+  // and must call it. A reply that is only a call written out as text, to one
+  // of its tools, is taken as that call (recover: false turns this off); then
+  // onRetract is told, so the words already shown can be taken back.
   // Resolves to { text, full } where full means the conversation had grown too
   // long for the model and was started afresh first.
-  async function ask(text, { onText, use, signal }) {
+  async function ask(text, { onText, use, signal, tools: names, force = null, recover = true, onRetract = () => {} }) {
     clearTimeout(idleTimer);
     await start();
     let full = false;
@@ -291,11 +307,24 @@ export function createFreeMind({ dir, system, tools, server, model = MODEL, idle
       full = true;
     }
     const before = messages.slice();
+    const toolList = toolsFor(names);
+    const forced = force && byName.get(force);
     messages.push({ role: 'user', content: text });
     let said = '';
     try {
       for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
-        const { content, calls } = await complete(signal, (piece) => { said += piece; onText(piece); });
+        const first = turn === 0 && forced;
+        const before = said;
+        let { content, calls } = await complete(signal, (piece) => { said += piece; onText(piece); }, first ? [forced] : toolList, first ? 'required' : undefined);
+        if (!calls.length && recover) {
+          const written = textCall(content, toolList.map((t) => t.function.name).concat(first ? [force] : []));
+          if (written) {
+            calls = [{ id: 'call_text_' + turn, name: written.name, args: written.args }];
+            content = '';
+            said = before;
+            onRetract();
+          }
+        }
         const reply = { role: 'assistant', content };
         if (calls.length) reply.tool_calls = calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args || '{}' } }));
         messages.push(reply);

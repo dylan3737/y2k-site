@@ -1166,7 +1166,7 @@ export function createAbilities(ctx) {
         }
         const ci = Number.isInteger(input.ci_pr) && input.ci_pr > 0 ? { number: input.ci_pr } : undefined;
         if (!ci && (typeof input.request !== 'string' || !input.request.trim())) return { ok: false, error: 'request must say what to change' };
-        const wanted = { ci, request: ci ? '' : input.request.slice(0, 2000), engine: ['local', 'claude'].includes(input.engine) ? input.engine : undefined, model: ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined };
+        const wanted = { ci, request: ci ? '' : input.request.slice(0, 2000), model: ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined };
         const planned = await companion.projectWork('plan', wanted);
         if (!planned.ok || a === 'plan') return planned;
         const r = planned.result;
@@ -1238,19 +1238,16 @@ export function createAbilities(ctx) {
         if (!(await ctx.speak.ask(question))) return { ok: false, error: 'The user said no.' };
         return companion.github('act', input);
       }
-      // Working on himself: a coding agent in a Terminal the user watches.
+      // Working on himself: Claude Code, in a Terminal the user watches.
       case 'work_on_myself': {
         if (typeof input.request !== 'string' || !input.request.trim()) return { ok: false, error: 'request must say what to change' };
-        // The one named for this job, or the one chosen in the tray (free, on
-        // this computer, by default).
+        // The model named for this job, or the saved one (Haiku).
         const model = ['haiku', 'sonnet', 'opus'].includes(input.model) ? input.model : undefined;
-        const chosen = ((await companion.state()) || {}).selfEngine === 'claude' ? 'claude' : 'local';
-        const engine = input.engine === 'claude' || model ? 'claude' : input.engine === 'local' ? 'local' : chosen;
-        const who = engine === 'claude' ? 'Claude Code' + (model ? ' (' + model[0].toUpperCase() + model.slice(1) + ')' : '') + ', on your Claude plan' : 'his own coding mind, free on this computer';
+        const who = 'Claude Code' + (model ? ' (' + model[0].toUpperCase() + model.slice(1) + ')' : '') + ', on your Claude plan';
         if (!(await ctx.speak.ask('Let him work on himself with ' + who + '? “' + input.request.trim().slice(0, 80) + '”. A Terminal window opens; you watch and approve.'))) {
           return { ok: false, error: 'The user said no.' };
         }
-        return companion.selfWork({ request: input.request.trim(), engine, model });
+        return companion.selfWork({ request: input.request.trim(), model });
       }
       // The job working on himself: how it goes; cancelling or undoing it, asked first.
       case 'my_work': {

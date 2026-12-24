@@ -21,15 +21,16 @@ const kinds = [
 ];
 for (const [text, want] of kinds) check('"' + text + '" is a ' + want, pw.kindOf(text) === want, pw.kindOf(text));
 
-// --- Which engine
+// --- Which Claude model (Claude Code does every job: there is no local coding model)
 const found = (n) => () => ({ ok: true, result: { matches: Array.from({ length: n }, (_, i) => 'src/f' + i + '.js:1: x') } });
-const both = { local: true, claude: true };
+const both = { claude: true };
 const pick = (req, o = {}) => pw.plan(req, { folder: undefined, have: both, ...o });
 const withFiles = (req, n, o = {}) => pw.plan(req, { folder: os.tmpdir(), find: found(n), have: both, ...o });
 let p = withFiles('rename the label on the button', 1);
-check('a small change gets the free mind', p.ok && p.engine === 'local' && p.rung === 0 && /free/.test(p.cost), JSON.stringify(p));
+check('a small change gets Haiku, the bottom rung', p.ok && p.engine === 'claude' && p.model === 'haiku' && p.rung === 0 && /Claude usage/.test(p.cost), JSON.stringify(p));
+check('and nothing is offered as free or local', !/free|local/.test(JSON.stringify(p)), JSON.stringify(p));
 p = withFiles('add a caching layer for the product list', 2);
-check('a feature in a few files gets the free mind', p.engine === 'local');
+check('a feature in a few files gets Haiku', p.model === 'haiku' && /few places/.test(p.why));
 p = withFiles('add a caching layer for the product list', 9);
 check('a feature across many files gets Haiku', p.engine === 'claude' && p.model === 'haiku' && /usage/.test(p.cost), JSON.stringify(p));
 p = withFiles('remove the old banner', 1);
@@ -44,25 +45,27 @@ p = withFiles('refactor the payment code', 20);
 check('a refactor of many gets Sonnet', p.model === 'sonnet');
 p = withFiles('redesign the whole checkout flow', 3);
 check('a large change gets Opus, and says it costs the most', p.model === 'opus' && /most/.test(p.why), JSON.stringify(p));
-check('the next rung up is named', withFiles('rename the label', 1).next === 'Claude Haiku 5.5' && p.next === null);
+check('the next rung up is named', withFiles('rename the label', 1).next === 'Claude Sonnet 5.5' && p.next === null);
+check('the ladder is the three Claude models', JSON.stringify(pw.LADDER.map((r) => r.model)) === '["haiku","sonnet","opus"]');
 // Learning
-const failedTwice = [{ kind: 'removal', rung: 1, ok: false }, { kind: 'removal', rung: 1, ok: false }, { kind: 'removal', rung: 1, ok: true }];
+const v = pw.LADDER_VERSION;
+const failedTwice = [{ kind: 'removal', rung: 0, ok: false, v }, { kind: 'removal', rung: 0, ok: false, v }, { kind: 'removal', rung: 0, ok: true, v }];
 p = withFiles('remove the old banner', 1, { history: failedTwice });
 check('a rung that failed twice of the last three starts one higher', p.model === 'sonnet' && /failed on jobs like this/.test(p.why), JSON.stringify(p));
-p = withFiles('remove the old banner', 1, { history: [{ kind: 'small', rung: 1, ok: false }, { kind: 'small', rung: 1, ok: false }] });
+p = withFiles('remove the old banner', 1, { history: [{ kind: 'small', rung: 0, ok: false, v }, { kind: 'small', rung: 0, ok: false, v }] });
 check('and only for the same kind', p.model === 'haiku');
+p = withFiles('remove the old banner', 1, { history: [{ kind: 'removal', rung: 0, ok: false }, { kind: 'removal', rung: 0, ok: false }] });
+check('a history from before the free mind left the ladder is not learned from', p.model === 'haiku', JSON.stringify(p));
+check('outcomes are recorded with the ladder they were on', pw.record([], { kind: 'small', rung: 0, ok: true }).at(-1).v === v);
 check('outcomes are kept, at most 30', pw.record(Array.from({ length: 40 }, () => ({ kind: 'a', rung: 0, ok: true })), { kind: 'b', rung: 1, ok: false }).length === 30);
 // What the user names wins
 p = withFiles('rename the label on the button', 1, { ask: { model: 'opus' } });
 check('a named model wins', p.model === 'opus' && /you asked for/.test(p.why));
 p = withFiles('redesign the whole checkout flow', 3, { ask: { engine: 'local' } });
-check('so does the free mind', p.engine === 'local');
+check('an engine from an older habit changes nothing', p.model === 'opus', JSON.stringify(p));
 // What is installed
-p = withFiles('rename the label', 1, { have: { local: false, claude: true } });
-check('without the free mind, Claude', p.engine === 'claude' && /not set up/.test(p.why));
-p = withFiles('remove the old banner', 1, { have: { local: true, claude: false } });
-check('without Claude Code, the free mind will try, and says so', p.engine === 'local' && /not installed/.test(p.why));
-check('with neither there is nothing to do the work', !withFiles('x y z', 1, { have: { local: false, claude: false } }).ok);
+p = withFiles('remove the old banner', 1, { have: { claude: false } });
+check('without Claude Code there is nothing to do the work, and it says so', !p.ok && /Claude Code is not installed/.test(p.error), JSON.stringify(p));
 check('an empty request is refused', !pick('  ').ok);
 for (const v of ['add a feature', 'make it better', 'fix it', 'improve the project', 'fix the bug', 'do something', 'please add a new feature']) check('"' + v + '" says nothing to change, and asks what', pw.vague(v) && !pick(v).ok && /does not say what to change/.test(pick(v).error));
 for (const v of ['add a dark mode toggle', 'refactor the payment code', 'remove the old banner', 'add tests for the cart', 'add a search box to the header', 'fix the crash when the cart is empty']) check('"' + v + '" is a request', !pw.vague(v));
@@ -83,20 +86,20 @@ check('no package.json, no checks', pw.detectChecks(path.join(root, 'nothing')).
 check('a script name with shell in it is not run', pw.detectChecks(proj('c', { 'lint;rm -rf ~': ok })).length === 0);
 
 // --- The script is valid bash, in every shape
-const base = { folder: '/p', name: 'shop', branch: 'reaper/x-1', promptFile: '/p.txt', configFile: '/c', logs: '/l', statusFile: '/s', port: 8791, server: '/srv', model: '/m', kind: 'small', rung: 0 };
-for (const engine of ['local', 'claude']) for (const checks of [[], [{ name: 'lint', cmd: 'npm run lint --silent', fast: true }, { name: 'test', cmd: 'npm test --silent', fast: false }]]) {
+const base = { folder: '/p', name: 'shop', branch: 'reaper/x-1', promptFile: '/p.txt', logs: '/l', statusFile: '/s', kind: 'small', rung: 0 };
+for (const checks of [[], [{ name: 'lint', cmd: 'npm run lint --silent', fast: true }, { name: 'test', cmd: 'npm test --silent', fast: false }]]) {
   const file = path.join(root, 'shape.sh');
-  fs.writeFileSync(file, pw.script({ ...base, engine, claudeModel: 'sonnet', checks }));
+  fs.writeFileSync(file, pw.script({ ...base, claudeModel: 'sonnet', checks }));
   let valid = true;
   try { execFileSync('bash', ['-n', file]); } catch { valid = false; }
-  check('the script is valid bash: ' + engine + (checks.length ? ' with checks' : ' without'), valid);
+  check('the script is valid bash' + (checks.length ? ' with checks' : ' without'), valid);
 }
-const text = pw.script({ ...base, engine: 'local', claudeModel: 'haiku', checks: [{ name: 'lint', cmd: 'npm run lint --silent', fast: true }] });
+const text = pw.script({ ...base, claudeModel: 'haiku', checks: [{ name: 'lint', cmd: 'npm run lint --silent', fast: true }] });
 check('it refuses a project with uncommitted changes', /git status --porcelain/.test(text) && /changes that are not committed/.test(text));
 check('it works on a branch of its own and never pushes, merges or resets', /git switch -q -c "\$BRANCH"/.test(text) && !/git push|git merge|reset --hard|clean -f/.test(text));
-check('the engine\'s own exit handler is replaced by ours', text.indexOf('trap onexit EXIT') !== text.lastIndexOf('trap onexit EXIT'));
-check('the early offer of Claude names the checks, not the page', /broke the checks/.test(text) && !/broke the page/.test(text));
-check('the request never enters the script itself', !pw.script({ ...base, engine: 'claude', checks: [] }).includes('$(rm'));
+check('Claude Code does the job, and nothing of a local coding model is left', /claude --model haiku "\$1"/.test(text) && !/opencode|llama-server|Qwen3-Coder|SERVER_PID|coding mind/i.test(text));
+check('failed checks go back to the agent only when the user says so', /ask "The checks fail\. Hand them back to the agent to fix\?"/.test(text));
+check('the request never enters the script itself', !pw.script({ ...base, checks: [] }).includes('$(rm'));
 
 // --- The job, in real bash
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
@@ -123,7 +126,7 @@ async function job(dir, calls, answers, request = 'add a second constant', from)
   const bin = fakeClaude(calls);
   const dataDir = fs.mkdtempSync(path.join(root, 'data-'));
   let script = null;
-  const out = await pw.start({ request, folder: dir, engine: 'claude', model: 'haiku', kind: 'feature', rung: 1, dataDir, from, open: async (f) => { script = f; return { ok: true }; } });
+  const out = await pw.start({ request, folder: dir, model: 'haiku', kind: 'feature', rung: 1, dataDir, from, open: async (f) => { script = f; return { ok: true }; } });
   if (!out.ok) return { out, dataDir };
   const ran = spawnSync('bash', [script], { cwd: dir, input: answers, encoding: 'utf8', env: { ...process.env, PATH: bin + ':' + process.env.PATH_BEFORE, GIT_TERMINAL_PROMPT: '0' } });
   const statusFile = path.join(dataDir, 'project-work', fs.readdirSync(path.join(dataDir, 'project-work')).find((f) => f.endsWith('.status')));
@@ -190,11 +193,11 @@ dir = makeRepo('cancel');
 const dataDir = fs.mkdtempSync(path.join(root, 'data-'));
 const bin2 = fakeClaude(['echo "export const b = 2;" >> app.js; sleep 30']);
 let scriptFile = null;
-await pw.start({ request: 'add a constant', folder: dir, engine: 'claude', model: 'haiku', dataDir, open: async (f) => { scriptFile = f; return { ok: true }; } });
+await pw.start({ request: 'add a constant', folder: dir, model: 'haiku', dataDir, open: async (f) => { scriptFile = f; return { ok: true }; } });
 const child = (await import('node:child_process')).spawn('bash', [scriptFile], { cwd: dir, env: { ...process.env, PATH: bin2 + ':' + process.env.PATH_BEFORE }, stdio: ['pipe', 'ignore', 'ignore'] });
 for (let i = 0; i < 100 && !/export const b/.test(fs.readFileSync(path.join(dir, 'app.js'), 'utf8')); i++) await new Promise((res) => setTimeout(res, 100));
 check('a running job is running', pw.running(dataDir));
-const second = await pw.start({ request: 'another', folder: dir, engine: 'claude', model: 'haiku', dataDir, open: async () => ({ ok: true }) });
+const second = await pw.start({ request: 'another', folder: dir, model: 'haiku', dataDir, open: async () => ({ ok: true }) });
 check('and a second job is refused while it runs', !second.ok && /already/.test(second.error), JSON.stringify(second));
 const cancelled = await pw.cancelJob(dataDir);
 await new Promise((res) => setTimeout(res, 500));
@@ -238,10 +241,10 @@ git(dir, 'checkout', '-q', '--detach');
 r = await job(dir, ['echo "export const b = 2;" >> app.js'], '\n\n\n');
 check('from a detached HEAD, the user is put back on the same commit', r.status.step === 'kept' && git(dir, 'rev-parse', 'HEAD') === sha && git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'HEAD', JSON.stringify(r.status));
 
-// The agents' own session files are kept out of the commit.
+// Claude Code's own session files are kept out of the commit.
 dir = makeRepo('sessions');
-r = await job(dir, ['mkdir -p .opencode; echo x > .opencode/session.json; echo "export const b = 2;" >> app.js'], '\n\n\n');
-check('his coding agents\' session files are not in the change', !/\.opencode/.test(git(dir, 'show', '--stat', '--format=', r.branch)) && /\.opencode\//.test(fs.readFileSync(path.join(dir, '.git', 'info', 'exclude'), 'utf8')), git(dir, 'show', '--stat', '--format=', r.branch));
+r = await job(dir, ['mkdir -p .claude; echo x > .claude/settings.local.json; echo "export const b = 2;" >> app.js'], '\n\n\n');
+check('Claude Code\'s session files are not in the change', !/settings\.local/.test(git(dir, 'show', '--stat', '--format=', r.branch)) && /\.claude\/settings\.local\.json/.test(fs.readFileSync(path.join(dir, '.git', 'info', 'exclude'), 'utf8')), git(dir, 'show', '--stat', '--format=', r.branch));
 
 // A stopped job records where its branch ended, so undo can tell if someone added to it.
 dir = makeRepo('stopundo');
@@ -289,7 +292,7 @@ undone = await pw.undoJob(r.dataDir);
 check('undoing a CI fix deletes only the job\'s branch', undone.ok && !git(dir, 'branch', '--list', r.branch) && !!git(dir, 'rev-parse', 'origin/cart-page'), JSON.stringify(undone));
 r = await job(dir, ['echo x >> app.js'], '\n\n', 'Fix the failing CI checks', 'no-such-branch');
 check('a branch that is not on GitHub fails clearly, and leaves the user where they were', r.status.step === 'failed' && /Could not fetch/.test(r.status.detail) && git(dir, 'rev-parse', '--abbrev-ref', 'HEAD') === 'main' && !git(dir, 'branch', '--list', 'reaper/*'), JSON.stringify(r.status));
-check('a branch name with shell characters is never put in the script', !pw.script({ ...base, engine: 'claude', checks: [], from: "x';rm -rf ~;'" }).includes('rm -rf'));
+check('a branch name with shell characters is never put in the script', !pw.script({ ...base, checks: [], from: "x';rm -rf ~;'" }).includes('rm -rf'));
 
 // What is read from GitHub for a fix
 fs.writeFileSync(path.join(dir, '.git', 'config'), fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') + '[remote "gh"]\n\turl = git@github.com:me/shop.git\n');
@@ -309,9 +312,8 @@ check('a project that is not on GitHub cannot be fixed this way', !fix.ok && /no
 check('a job request is cut to fit', pw.ciRequest({ number: 1, branch: 'b', log: 'x'.repeat(5000) }).length <= 1900);
 
 // --- Refusals
-check('a folder that is not a git repository is refused', !(await pw.start({ request: 'x', folder: proj('plain', {}), engine: 'claude', dataDir: ds, open: async () => ({ ok: true }) })).ok);
-check('the home folder is refused', !(await pw.start({ request: 'x', folder: os.homedir(), engine: 'claude', dataDir: ds, open: async () => ({ ok: true }) })).ok);
-check('an unknown engine is refused', !(await pw.start({ request: 'x', folder: makeRepo('eng'), engine: 'gpt', dataDir: ds, open: async () => ({ ok: true }) })).ok);
+check('a folder that is not a git repository is refused', !(await pw.start({ request: 'x', folder: proj('plain', {}), dataDir: ds, open: async () => ({ ok: true }) })).ok);
+check('the home folder is refused', !(await pw.start({ request: 'x', folder: os.homedir(), dataDir: ds, open: async () => ({ ok: true }) })).ok);
 
 fs.rmSync(root, { recursive: true, force: true });
 console.log(failures ? failures + ' check(s) failed' : 'All project-work checks passed');

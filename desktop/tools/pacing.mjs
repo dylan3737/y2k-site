@@ -40,12 +40,13 @@ export const PROFILES = {
 
 // When things should land, in days (from, to), for each profile. Outside
 // these, --check fails. A blank `to` is "not before".
-// (No target for 25 workers at once: a reaped worker is gone, and this player reaps every ripe one.)
+// (No target for 25 workers at once: a reaped worker is gone, and this player reaps every ripe one.
+// Ten at once takes a typical user about a week for the same reason, and that is meant.)
 export const TARGETS = {
   casual: { 'worker 5': [0, 3], 'worker 10': [2, 9], 'rank Soul warden': [1, 6], 'hatched': [0, 4], 'drake': [2, 10], 'wyvern': [6, 24], 'elder': [18, 60] },
-  typical: { 'worker 5': [0, 1], 'worker 10': [1, 4], 'rank Soul warden': [0, 3], 'rank Wraith lord': [3, 21],
+  typical: { 'worker 5': [0, 1], 'worker 10': [4, 10], 'rank Soul warden': [0, 3], 'rank Wraith lord': [3, 21],
     'hatched': [0, 2], 'drake': [1, 5], 'wyvern': [4, 12], 'elder': [10, 30], 'ascended 1': [14, 42] },
-  heavy: { 'worker 10': [0, 3], "rank The Reaper's hand": [8, 40], 'hatched': [0, 1], 'drake': [0, 3],
+  heavy: { 'worker 10': [2, 6], "rank The Reaper's hand": [8, 40], 'hatched': [0, 1], 'drake': [0, 3],
     'wyvern': [2, 8], 'elder': [5, 18], 'ascended 1': [7, 28], 'ascended 2': [14, 60] }
 };
 

@@ -446,7 +446,11 @@ body.is-capturing * { visibility: hidden !important; }
 .dragon-bar.is-energy span { background: #ffe58a; }
 .dragon-bar.is-hunger span { background: #ffb27a; }
 .dragon-bar.is-quest span { background: #c9a6ff; }
-.dragon-row[data-quest] { flex-wrap: wrap; }
+/* Today's quests stay on one line, whatever three are offered: a name too long
+   for its chip is cut short (its tooltip has it whole) rather than wrapping the
+   row and making the card taller. */
+.dragon-card .dragon-row[data-quest] { flex-wrap: nowrap; }
+.dragon-row[data-quest] .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dragon-quest { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.15); }
 .dragon-quest > .chip { margin-top: 5px; }
 .dragon-branch { font-size: 9px; color: #ffe58a; margin: 8px 0; }

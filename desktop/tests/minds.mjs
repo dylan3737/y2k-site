@@ -220,11 +220,13 @@ try {
   // --- The free mind, built in ----------------------------------------------------------
   // A stand-in for freemind.js: scripted answers, and a record of what it was asked.
   const free = {
-    installed: false, downloading: null, asked: [], resets: 0, script: [],
+    installed: false, downloading: null, asked: [], given: [], forced: [], resets: 0, script: [],
     status() { return { name: 'Test 2B', bytes: 100, installed: this.installed, downloading: this.downloading, loaded: false }; },
     reset() { this.resets += 1; },
-    async ask(text, { onText, use, signal }) {
+    async ask(text, { onText, use, signal, tools, force }) {
       this.asked.push(text);
+      this.given.push(tools);
+      this.forced.push(force || null);
       const step = this.script.shift() || { say: 'Hm.' };
       if (step.hang) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
@@ -283,6 +285,38 @@ try {
   free.script = [{ tool: 'remember', input: { note: 'Likes rain' }, say: 'Kept.' }];
   await askFree('I like rain');
   check('memory works with the free mind', notes.some((n) => n.text === 'Likes rain'));
+
+  // Each question is given the everyday tools, and only the groups it is about.
+  free.script = [{ say: 'Paris.' }];
+  await askFree('what is the capital of France?');
+  const plain = free.given.at(-1);
+  check('a plain question gets the everyday tools and no others', plain.includes('send_raven') && plain.includes('web_search') && !plain.includes('dragon') && !plain.includes('github_read'), JSON.stringify(plain));
+  free.script = [{ say: 'Fat and smug.' }];
+  await askFree("how's my dragon doing?");
+  check('a question about the dragon gets the dragon', free.given.at(-1).includes('dragon') && !free.given.at(-1).includes('github_read'), JSON.stringify(free.given.at(-1)));
+  free.script = [{ say: 'Fed.' }];
+  await askFree('yes, do that');
+  check('and the question after it keeps it', free.given.at(-1).includes('dragon'));
+  free.script = [{ say: 'Two.' }];
+  await askFree('any open PRs on my portfolio repo?');
+  check('GitHub gets the GitHub tools, and the dragon is let go', free.given.at(-1).includes('github_read') && !free.given.at(-1).includes('dragon'), JSON.stringify(free.given.at(-1)));
+  free.script = [{ say: 'Cleared.' }];
+  freeOracle.forget();
+  await askFree('and now?');
+  check('↺ lets go of the groups too', !free.given.at(-1).includes('github_read'));
+  // Where the words leave no doubt, its first step must call the tool, and the tool is given.
+  free.script = [{ say: 'Cloudy.' }];
+  await askFree("what's the weather in Boston?");
+  check('weather makes its first step a web search', free.forced.at(-1) === 'web_search' && free.given.at(-1).includes('web_search'), String(free.forced.at(-1)));
+  free.script = [{ say: 'Playing.' }];
+  await askFree('play some Radiohead');
+  check('a routed tool in a group is given with its group', free.forced.at(-1) === 'spotify' && free.given.at(-1).includes('spotify'));
+  free.script = [{ say: 'Paris.' }];
+  await askFree('what is the capital of France?');
+  check('a plain question forces nothing', free.forced.at(-1) === null);
+  free.script = [{ say: 'Noted.' }];
+  await askFree('could you nudge me at 11pm to lock up');
+  check('a clock time is worked out for it, in brackets after the message', /could you nudge me at 11pm to lock up \[at 11pm is in \d+ minutes\]$/.test(free.asked.at(-1)), free.asked.at(-1));
 
   const resetsBefore = free.resets;
   freeOracle.forget();
@@ -351,7 +385,7 @@ try {
       if (input.name === 'locked') return { ok: false, error: 'The user said no.' };
       return { ok: true, result: { project: input.name, repo: 'me/' + input.name } };
     }
-    if (name === 'project_work') return { ok: true, result: { engine: 'the free local mind', project: 'still', branch: 'reaper/add-1' } };
+    if (name === 'project_work') return { ok: true, result: { engine: 'Claude Code on Claude Haiku 5.5', project: 'still', branch: 'reaper/add-1' } };
     return { ok: true, result: {} };
   } });
   const askRepo = (text) => new Promise((resolve) => { const ev = []; repoOracle.ask(text, (e) => { ev.push(e); if (e.type === 'done' || e.type === 'error') resolve(ev); }); });
@@ -381,7 +415,7 @@ try {
     projectCalls.push(name + (input.action ? ':' + input.action : ''));
     if (name === 'project' && input.action === 'choose') { chosen.yes = true; return { ok: true, result: { project: 'shop' } }; }
     if (name === 'project_work') {
-      return chosen.yes ? { ok: true, result: { engine: 'the free local mind', project: 'shop', branch: 'reaper/add-1' } }
+      return chosen.yes ? { ok: true, result: { engine: 'Claude Code on Claude Haiku 5.5', project: 'shop', branch: 'reaper/add-1' } }
         : { ok: false, error: 'No project folder is chosen yet, or it has gone. Use project with action choose.' };
     }
     return { ok: true, result: {} };
@@ -417,6 +451,10 @@ try {
   for (const [text, minutes] of times) {
     const got = await sent(text);
     check(text, !!got && got.minutes === minutes && got.text === 'Stretch', JSON.stringify(got));
+  }
+  for (const text of ['stop the timer', 'kill the timer', 'turn off the hourglass']) {
+    const got = await sent(text);
+    check('"' + text + '" stops the hourglass', !!got && got.name === 'stop_hourglass', JSON.stringify(got));
   }
   // "open my X repo" goes through GitHub for the address; it is never guessed from the name.
   const repoCalls = [];

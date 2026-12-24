@@ -44,7 +44,7 @@ export function createCrypt(ctx) {
       ? (now.skeletons === 1 ? 'One worker gathers ' : now.skeletons + ' workers gather ') + now.perHour + ' souls an hour.'
       : 'Nothing grows here yet. The first moss sprite costs ' + now.nextCost + ' souls.');
     const how = el('p', 'muted', 'Moss sprites gather souls, even while you are away (up to ' + now.awayCapHours +
-      ' hours with the app shut), and tend a sprout that grows as they work: a ghost, and one more each hour, up to six at full bloom. Drop him on a sprite to reap it and hunt its ghosts; it leaves a seed that sprouts back in 30 minutes. Summon reaps them all at once, for one big hunt. Higher ranks open other workers.');
+      ' hours with the app shut), and tend a sprout that grows as they work: a ghost, and one more each hour, up to six at full bloom. Drop him on a sprite to reap it and hunt its ghosts; it is gone for good, and you can raise another. Summon reaps them all at once, for one big hunt. Higher ranks open other workers.');
     // A raise button for each kind; the ones a rank has not opened say which.
     const kinds = el('div', 'crypt-kinds');
     for (const k of now.kinds || []) {
@@ -632,7 +632,7 @@ export function createCrypt(ctx) {
         snail: 'A snail: gathers twice as much; ' + bone.ripe + ' of 3 ghosts',
         frog: 'A frog: gathers half as much again; ' + bone.ripe + ' of 4 ghosts',
         child: 'A lantern child: gathers half as much again; ' + bone.ripe + ' of 6 ghosts',
-        robin: 'A robin: reaped workers come back sooner',
+        robin: 'A robin: hops about and sings',
         ladybug: 'A ladybug: more spirit-lights in hunts',
         tender: 'An egg tender: a dragon egg warms three times as fast'
       }[look] || (bone.ripe >= 6 ? 'In full bloom: 6 ghosts' : bone.ripe === 1 ? 'A seedling: 1 ghost' : 'Growing: ' + bone.ripe + ' ghosts');

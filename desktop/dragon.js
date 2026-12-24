@@ -101,17 +101,19 @@ export const BURST_GHOSTS = { ember: 2, frost: 1, shadow: 1, storm: 1 };
 export const BURST_IN_HUNTS = ['frost', 'storm'];
 
 // Daily quests: what is asked, how much (`n`), the event it counts, and its
-// pay: souls (times its stage) and Dragon Scales (hard ones only).
+// pay: souls (times its stage) and Dragon Scales (hard ones only). The three
+// offered on a day sit on one line of its card, so a name is one short word:
+// tests/desktop.mjs checks that every three of them fit.
 export const QUESTS = [
   { id: 'pet', name: 'Fuss', ask: 'Pet it 6 times', event: 'pet', n: 6, souls: 20, scales: 0 },
   { id: 'meal', name: 'Dinner', ask: 'Feed it 2 meals', event: 'feed', n: 2, souls: 20, scales: 0 },
   { id: 'snail', name: 'Treat', ask: "Give it its snail", event: 'snail', n: 1, souls: 25, scales: 0 },
   { id: 'drill', name: 'Drills', ask: 'Train it twice', event: 'train', n: 2, souls: 30, scales: 0 },
   { id: 'hour', name: 'Company', ask: 'Finish an hourglass with it', event: 'focus', n: 1, souls: 30, scales: 0 },
-  { id: 'ghosts', name: 'Hunting party', ask: 'Catch 25 ghosts in hunts', event: 'hunt', n: 25, souls: 40, scales: 1 },
+  { id: 'ghosts', name: 'Hunt', ask: 'Catch 25 ghosts in hunts', event: 'hunt', n: 25, souls: 40, scales: 1 },
   { id: 'loot', name: 'Magpie', ask: 'It finds 3 treasures', event: 'treasure', n: 3, souls: 40, scales: 1 },
-  { id: 'job', name: 'Apprentice', ask: 'Put it to work: school, forge or a spar', event: 'job', n: 1, souls: 30, scales: 0 },
-  { id: 'crows', name: 'Scarecrow', ask: 'It stops 2 crows', event: 'crow', n: 2, souls: 40, scales: 1 }
+  { id: 'job', name: 'Work', ask: 'Put it to work: school, forge or a spar', event: 'job', n: 1, souls: 30, scales: 0 },
+  { id: 'crows', name: 'Crows', ask: 'It stops 2 crows', event: 'crow', n: 2, souls: 40, scales: 1 }
 ];
 // Flight school: how long, and what each hour brings (growth and bond).
 export const SCHOOLS = [

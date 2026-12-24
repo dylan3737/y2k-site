@@ -676,6 +676,28 @@ try {
     !(await page.$('#card .chip[data-feed="bite"]')), await page.textContent('#card'));
   check('the card is small: no scrolling to reach training', await page.$eval('#card', (n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().height < 320),
     await page.$eval('#card', (n) => 'scroll ' + n.scrollHeight + ', client ' + n.clientHeight + ', box ' + Math.round(n.getBoundingClientRect().height)));
+  // Whichever three quests a day offers, they fit on the card's one quest line, each name whole
+  // (the offer changes by the day, so every three are tried, not only today's).
+  const questFit = await page.evaluate(async () => {
+    const { QUESTS } = await import('../dragon.js');
+    const row = document.querySelector('#card .dragon-row[data-quest]');
+    if (!row) return 'no quest row';
+    const was = row.innerHTML;
+    const chips = () => [...row.querySelectorAll('.chip')];
+    const proto = row.querySelector('.chip') || Object.assign(document.createElement('button'), { className: 'chip' });
+    while (chips().length < 3) row.appendChild(proto.cloneNode(true));
+    const bad = [];
+    for (let a = 0; a < QUESTS.length; a++) for (let b = a + 1; b < QUESTS.length; b++) for (let c = b + 1; c < QUESTS.length; c++) {
+      const names = [QUESTS[a].name, QUESTS[b].name, QUESTS[c].name];
+      chips().slice(0, 3).forEach((chip, i) => { chip.textContent = names[i]; });
+      const tops = new Set(chips().slice(0, 3).map((chip) => chip.offsetTop));
+      const clipped = chips().slice(0, 3).some((chip) => chip.scrollWidth > chip.clientWidth + 1);
+      if (tops.size > 1 || clipped || row.scrollWidth > row.clientWidth + 1) bad.push(names.join(' | '));
+    }
+    row.innerHTML = was;
+    return bad.length ? bad.length + ' do not fit, e.g. ' + bad.slice(0, 3).join('; ') : 'ok';
+  });
+  check('every three quests fit on one line, each name whole', questFit === 'ok', questFit);
   // Training starts its drill (a flight lesson); left alone, it still learns a little.
   await page.click('#card .chip[data-train="garden"]');
   check('training starts a drill', !!(await page.waitForSelector('.drill-ring', { timeout: 2000 }).catch(() => null)));
@@ -1386,7 +1408,7 @@ try {
   await toolOut();
   await toolCall('project_work', { action: 'plan', request: 'rename the label on the button' });
   outcome = await toolOut();
-  check('project_work: a plan names the engine and why, without asking or starting', outcome && outcome.ok && outcome.result.engine === 'local' && /free/.test(outcome.result.cost) && !(await page.$('.ask:not(.is-answered)')) &&
+  check('project_work: a plan names the Claude model and why, without asking or starting', outcome && outcome.ok && outcome.result.engine === 'claude' && outcome.result.model === 'haiku' && /Claude usage/.test(outcome.result.cost) && !(await page.$('.ask:not(.is-answered)')) &&
     !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))), JSON.stringify(outcome));
   await toolCall('project_work', { action: 'start', request: 'remove the old banner' });
   await page.waitForTimeout(200);
@@ -1397,7 +1419,7 @@ try {
   check('project_work: declined, nothing starts', outcome && !outcome.ok && !(await page.evaluate(() => window.__companion.projectWork.calls.some((c) => c.action === 'start'))));
   await toolCall('project_work', { action: 'start', request: 'rename the label on the button' });
   await page.waitForTimeout(200);
-  check('project_work: a small job says it is free', (await page.textContent('.ask:not(.is-answered)')).includes('free, on this computer'));
+  check('project_work: a small job goes to Claude Haiku, and says it uses Claude', (await page.textContent('.ask:not(.is-answered)')).includes('Claude Haiku 5.5') && (await page.textContent('.ask:not(.is-answered)')).includes('Claude usage'));
   await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
   outcome = await toolOut();
   check('project_work: allowed, a Terminal opens on a branch of its own', outcome && outcome.ok && outcome.result.opened === 'Terminal' && /^reaper\//.test(outcome.result.branch), JSON.stringify(outcome));
@@ -1476,14 +1498,14 @@ try {
 
   await toolCall('work_on_myself', { request: 'make the ghosts slower' });
   await page.waitForTimeout(150);
-  check('working on himself asks first, saying with what', (await page.textContent('.ask:not(.is-answered)')).includes('his own coding mind') &&
+  check('working on himself asks first, saying with what', (await page.textContent('.ask:not(.is-answered)')).includes('Claude Code') &&
     (await page.textContent('.ask:not(.is-answered)')).includes('make the ghosts slower'));
   await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
   outcome = await toolOut();
-  check('allowed, a Terminal opens on his own engine', outcome && outcome.ok && (await page.evaluate(() => window.__companion.selfWork[0].engine)) === 'local');
-  await toolCall('work_on_myself', { request: 'add a bone hound', engine: 'claude' });
+  check('allowed, a Terminal opens, with no model named but the tray\'s', outcome && outcome.ok && (await page.evaluate(() => window.__companion.selfWork[0].model)) === undefined);
+  await toolCall('work_on_myself', { request: 'add a bone hound', model: 'opus' });
   await page.waitForTimeout(150);
-  check('or with Claude, for a big job', (await page.textContent('.ask:not(.is-answered)')).includes('Claude Code'));
+  check('or with the model named, for a big job', (await page.textContent('.ask:not(.is-answered)')).includes('Claude Code (Opus)'));
   await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
   outcome = await toolOut();
   check('declined, nothing opens', outcome && !outcome.ok && (await page.evaluate(() => window.__companion.selfWork.length)) === 1);
