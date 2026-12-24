@@ -133,11 +133,11 @@ try {
     return { painted, bright, w: c.width, h: c.height };
   });
   const awake = await drawing();
-  check('his figure is painted, with his eyes alight', awake.painted > 3000 && awake.bright > 40, JSON.stringify(awake));
+  check('his figure is painted, with his eyes alight', awake.painted > 2000 && awake.bright > 20, JSON.stringify(awake));
   await page.evaluate(() => window.__companion.emit('away', { away: true }));
   await page.waitForTimeout(2600);
   const asleep = await drawing();
-  check('asleep, his eyes are shut', (await page.evaluate(() => window.__reaper.look.state.open)) < 0.02 && asleep.bright < awake.bright / 2 && asleep.painted > 3000, JSON.stringify({ awake, asleep }));
+  check('asleep, his eyes are shut', (await page.evaluate(() => window.__reaper.look.state.open)) < 0.02 && asleep.bright < awake.bright / 2 && asleep.painted > 2000, JSON.stringify({ awake, asleep }));
   await page.evaluate(() => window.__companion.emit('away', { away: false, minutes: 0 }));
   await page.waitForTimeout(900);
   check('and open when he wakes', (await page.evaluate(() => window.__reaper.look.state.open)) > 0.9);
@@ -190,7 +190,7 @@ try {
   await page.mouse.down();
   // His feet are half his height below his middle; land them on the skeleton.
   for (let i = 1; i <= 12; i++) {
-    await page.mouse.move(from.x + (bone.x + bone.width / 2 - from.x) * i / 12, from.y + (bone.y + bone.height / 2 - 57 - from.y) * i / 12);
+    await page.mouse.move(from.x + (bone.x + bone.width / 2 - from.x) * i / 12, from.y + (bone.y + bone.height / 2 - 40 - from.y) * i / 12);
     await page.waitForTimeout(20);
   }
   await page.waitForTimeout(150);
@@ -1253,7 +1253,7 @@ try {
   check('flinging him throws him', (await mode(page)) === 'fly');
   await page.waitForTimeout(3500);
   const p = await page.evaluate(() => ({ ...window.__reaper.pos }));
-  check('a thrown reaper stays on screen', p.x >= 0 && p.y >= 0 && p.x <= 1280 - 92 && p.y <= 800 - 114, JSON.stringify(p));
+  check('a thrown reaper stays on screen', p.x >= 0 && p.y >= 0 && p.x <= 1280 - 64 && p.y <= 800 - 80, JSON.stringify(p));
   check('he settles after a throw', (await mode(page)) !== 'fly');
 
   // Vanish and come back; come here

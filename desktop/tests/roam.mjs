@@ -98,8 +98,8 @@ try {
       const r = window.__reaper;
       // Already at the doorway's height, so the walk is short. With every roll
       // at 0.1 he aims 10% of the way down the door: 420 + 108 = 528.
-      r.pos.x = innerWidth - 92 - 60;
-      r.pos.y = 528 - 57;
+      r.pos.x = innerWidth - 64 - 60;
+      r.pos.y = 528 - 40;
       // A low roll picks a door, and the first one.
       window.realRandom = Math.random;
       Math.random = () => 0.1;
@@ -110,7 +110,7 @@ try {
     let at = await reaper();
     check('the window is now the landscape monitor', at.w === 1920 && at.h === 1080, JSON.stringify(at));
     // His middle was at y 528 on the desktop, which is 108 on a monitor that starts at 420.
-    check('he comes in at the left edge, at the same height on the desktop', at.x < 20 && Math.abs(at.y + 57 - 108) <= 2, JSON.stringify(at));
+    check('he comes in at the left edge, at the same height on the desktop', at.x < 20 && Math.abs(at.y + 40 - 108) <= 2, JSON.stringify(at));
     // (Given time: on CI's virtual display the animation frames can be slow after the window moves.
     // If he does not go, it says why: his mode, target, the cursor, what is open.)
     // Walking on is any way at all: his next wander may pick a door again (once
@@ -150,10 +150,10 @@ try {
     await page.evaluate(() => { window.__reaper.pos.x = innerWidth - 300; window.__reaper.pos.y = 900; });
     await page.waitForTimeout(100);
     const box2 = await page.locator('#body').boundingBox();
-    await page.mouse.move(box2.x + 46, box2.y + 57);
+    await page.mouse.move(box2.x + 32, box2.y + 40);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) {
-      await page.mouse.move(box2.x + 46 + i * 25, box2.y + 57, { steps: 1 });
+      await page.mouse.move(box2.x + 32 + i * 25, box2.y + 40, { steps: 1 });
       await page.waitForTimeout(8);
     }
     await page.mouse.up();
@@ -166,7 +166,7 @@ try {
       r.pos.x = 30;
       r.pos.y = innerHeight - 200;
       const door = r.doors.find((d) => d.side === 'left');
-      return { door, below: innerHeight - 200 + 57 > door.to };
+      return { door, below: innerHeight - 200 + 40 > door.to };
     });
     check('a portrait monitor\'s door only spans the landscape one beside it', crossed.below && crossed.door.to === 1500, JSON.stringify(crossed));
 
@@ -175,10 +175,10 @@ try {
     await page.evaluate(() => { window.__reaper.pos.x = 300; window.__reaper.pos.y = 900; });
     await page.waitForTimeout(100);
     const box3 = await page.locator('#body').boundingBox();
-    await page.mouse.move(box3.x + 46, box3.y + 57);
+    await page.mouse.move(box3.x + 32, box3.y + 40);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) {
-      await page.mouse.move(box3.x + 46 - i * 25, box3.y + 57, { steps: 1 });
+      await page.mouse.move(box3.x + 32 - i * 25, box3.y + 40, { steps: 1 });
       await page.waitForTimeout(8);
     }
     await page.mouse.up();

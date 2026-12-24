@@ -19,8 +19,8 @@ const ring = $('ring');
 const field = $('field');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const W = 92;
-const H = 114;
+const W = 64;
+const H = 80;
 const pos = { x: innerWidth - 150, y: innerHeight - 190 };
 const vel = { x: 0, y: 0 };
 const cursor = { x: -9999, y: -9999 };
@@ -60,7 +60,7 @@ function place() {
   reaper.style.transform = `translate(${Math.round(pos.x)}px, ${Math.round(pos.y)}px)`;
   reaper.classList.toggle('is-left', facingLeft);
   const above = card.hidden ? (bubble.hidden ? 0 : bubble.offsetHeight) : card.offsetHeight;
-  reaper.classList.toggle('is-low', pos.y < above + 42);
+  reaper.classList.toggle('is-low', pos.y < above + 36);
   const cx = pos.x + W / 2;
   const shift = (half) => {
     const left = cx - half;
@@ -122,7 +122,7 @@ function pop(text, kind) {
   el.className = 'soul-pop' + (kind ? ' ' + kind : '');
   el.textContent = text;
   el.style.left = (c.x - 12) + 'px';
-  el.style.top = (pos.y - 16) + 'px';
+  el.style.top = (pos.y - 12) + 'px';
   field.appendChild(el);
   setTimeout(() => el.remove(), 900);
 }
@@ -168,7 +168,7 @@ function puff(x, y) {
 // He pulls the scythe off his back and swings it. Done when the blade lands.
 function swing() {
   // By a side of the screen he turns, so the swing is not lost past the edge.
-  if ((facingLeft ? pos.x : innerWidth - W - pos.x) < 130) {
+  if ((facingLeft ? pos.x : innerWidth - W - pos.x) < 92) {
     facingLeft = !facingLeft;
     place();
   }
@@ -697,7 +697,7 @@ function pickTarget() {
   const b = bounds();
   // Mostly the lower part of the screen, where he is less in the way.
   // A little in from the sides, so his scythe is not cut off where he stops.
-  const side = Math.min(26, Math.max(0, (b.maxX - b.minX) / 2));
+  const side = Math.min(18, Math.max(0, (b.maxX - b.minX) / 2));
   target = {
     x: b.minX + side + Math.random() * (b.maxX - b.minX - side * 2),
     y: b.minY + (0.35 + 0.65 * Math.random()) * (b.maxY - b.minY)

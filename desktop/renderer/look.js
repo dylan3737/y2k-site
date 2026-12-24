@@ -630,12 +630,12 @@ export function kitFor(robe, blade, k) {
 }
 
 // --- On the page -----------------------------------------------------------------------
-// The drawing is wider than his box (92 by 114, which takes the clicks): the
+// The drawing is wider than his box (64 by 80, which takes the clicks): the
 // scythe and the tail reach past it. SCALE is pixels a unit; the box's bottom
 // is the hem of his cloak. While he reaps, the canvas grows for the swing.
-const SCALE = 0.2;
-const BOX = { w: 92, h: 114, midX: 298, top: 114 };
-const ROOM = { calm: { side: 106, top: 40, bottom: 38 }, reap: { side: 190, top: 76, bottom: 134 } };
+const SCALE = 0.14;
+const BOX = { w: 64, h: 80, midX: 298, top: 114 };
+const ROOM = { calm: { side: 75, top: 28, bottom: 27 }, reap: { side: 133, top: 54, bottom: 94 } };
 
 export function createLook({ canvas, reaper, pos, reducedMotion }) {
   const g = canvas.getContext('2d');
@@ -758,7 +758,7 @@ export function createLook({ canvas, reaper, pos, reducedMotion }) {
   // Pulls the scythe off his back and swings it; done when the blade lands.
   function reap() {
     reapAt = performance.now();
-    reapLow = clamp01(1 - (innerHeight - pos.y - BOX.h - 20) / 90);
+    reapLow = clamp01(1 - (innerHeight - pos.y - BOX.h - 14) / 63);
     return new Promise((resolve) => setTimeout(resolve, reducedMotion ? 0 : HIT_MS));
   }
 
