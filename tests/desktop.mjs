@@ -121,6 +121,26 @@ try {
   let page = await open({ wander: false });
   check('page loads without errors', page.errors.length === 0, page.errors.join('; '));
   check('reaper is drawn', await visible(page, '#body'));
+  // How many pixels of his canvas are painted, and how many of them glow like his eyes.
+  const drawing = () => page.evaluate(() => {
+    const c = document.getElementById('sprite');
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let painted = 0, bright = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 200) painted++;
+      if (px[i + 3] > 200 && px[i] > 240 && px[i + 1] > 190 && px[i + 2] > 90 && px[i + 2] < 215) bright++;
+    }
+    return { painted, bright, w: c.width, h: c.height };
+  });
+  const awake = await drawing();
+  check('his figure is painted, with his eyes alight', awake.painted > 3000 && awake.bright > 40, JSON.stringify(awake));
+  await page.evaluate(() => window.__companion.emit('away', { away: true }));
+  await page.waitForTimeout(2600);
+  const asleep = await drawing();
+  check('asleep, his eyes are shut', (await page.evaluate(() => window.__reaper.look.state.open)) < 0.02 && asleep.bright < awake.bright / 2 && asleep.painted > 3000, JSON.stringify({ awake, asleep }));
+  await page.evaluate(() => window.__companion.emit('away', { away: false, minutes: 0 }));
+  await page.waitForTimeout(900);
+  check('and open when he wakes', (await page.evaluate(() => window.__reaper.look.state.open)) > 0.9);
   check('soul starts full', (await soul(page)) === 100);
 
   // The ring
@@ -174,7 +194,10 @@ try {
   await page.waitForTimeout(150);
   check('the skeleton under him lights up', await page.$eval('.field .digger', (n) => n.classList.contains('is-aimed')));
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  check('he pulls out his scythe to reap', await page.waitForFunction(() => window.__reaper.look.reaping, null, { timeout: 2000 }).then(() => true, () => false));
+  // It bursts when the blade lands.
+  await page.waitForSelector('.ghost', { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(100);
   check('dropping him on it reaps it: its 4 ghosts burst out, and it is gone for good', (await page.$$('.ghost:not(.is-caught)')).length === 4 &&
     (await page.$$('.field .digger')).length === 0 && (await page.$$('.field .seed')).length === 0 &&
     (await page.evaluate(() => window.__reaper.crypt.get().bones.length)) === 0,
@@ -193,8 +216,7 @@ try {
   check('a caught ghost gives soul back', (await soul(page)) > before);
   // Slash during a hunt catches every ghost still loose, which ends the hunt.
   await castFromRing(page, 'slash');
-  await page.waitForTimeout(150);
-  check('Slash draws the cut', !!(await page.$('.slash-line')));
+  check('Slash draws the cut', !!(await page.waitForSelector('.slash-line', { state: 'attached', timeout: 3000 }).catch(() => null)));
   await page.waitForTimeout(1400);
   check('Slash catches every loose ghost, and the hunt ends', (await page.$$('.ghost:not(.is-caught)')).length === 0 &&
     !(await page.evaluate(() => window.__reaper.abilities.hunting)));

@@ -181,9 +181,11 @@ check('"buy the keen scythe" finds the scythe', got && got.art === 'scythe' && g
 got = await heard('arts', { ok: true, result: { arts: crypt.view(blank(T0)).arts.map((x) => ({ name: x.name, level: x.level + '/' + x.max, now: x.now, nextCost: x.cost })) } });
 check('"arts" lists his Arts with prices', got && got.action === 'status' && /Keen scythe 0\/3: \+0 ghost a reaping, next 400 souls/.test(got.reply), got && got.reply);
 got = await heard('robes', { ok: true, result: { robes: crypt.view(blank(T0)).robes } });
-check('"robes" lists them, the worn one marked', got && /Crimson \(worn\)/.test(got.reply) && /Midnight: 500 souls/.test(got.reply), got && got.reply);
+check('"robes" lists them, the worn one marked', got && /Black gold \(worn\)/.test(got.reply) && /Midnight: 500 souls/.test(got.reply), got && got.reply);
 got = await heard('put on the midnight robe', { ok: true, result: { wearing: 'Midnight', souls: 2 } });
 check('"put on the midnight robe" wears it (never buys)', got && got.action === 'wear' && got.robe === 'midnight' && /The Midnight robe/.test(got.reply), JSON.stringify(got));
+got = await heard('wear the black gold robe', { ok: true, result: { wearing: 'Black gold', souls: 2 } });
+check('"wear the black gold robe" is his own robe, not the gold one', got && got.action === 'wear' && got.robe === 'crimson', JSON.stringify(got));
 got = await heard('buy the gold robe', { ok: false, error: 'Not enough souls.' });
 check('"buy the gold robe" is a purchase', got && got.action === 'buy_robe' && got.robe === 'gold', JSON.stringify(got));
 got = await heard('call a wraith', { ok: true, result: { called: 'Hollow wraith', strikes: 18, seconds: 22 } });

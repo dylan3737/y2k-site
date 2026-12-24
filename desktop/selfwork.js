@@ -47,7 +47,7 @@ export const pickClaudeModel = (m) => (Object.hasOwn(CLAUDE_MODELS, m) ? m : 'ha
 // (names to search for, which do not go stale as line numbers do).
 export function brief(request) {
   return [
-    'You are improving the Reaper, a desktop companion app: a pixel-art grim reaper who lives on the screen.',
+    'You are improving the Reaper, a desktop companion app: a small hooded grim reaper who lives on the screen.',
     'The app is in desktop/ (Electron).',
     '',
     'The user asked for this:',
@@ -70,6 +70,7 @@ export function brief(request) {
     '- The dragon: rules in desktop/dragon.js, drawn by desktop/renderer/dragon.js (createDragon).',
     '- Speak, his chat: desktop/oracle.js (the TOOLS list, the system prompt), desktop/renderer/speak.js.',
     '- The main process (windows, tray, saving): desktop/main.js. Sprites: desktop/assets/.',
+    '- How the reaper himself looks and moves (drawn on a canvas, no sprites): desktop/renderer/look.js (poseAt, reaping, ROBES, BLADES).',
     '- Tests of the page: tests/desktop.mjs (search for the feature name, e.g. "ring").',
     '',
     'FIRST, check whether what was asked for is already there (grep for it). If it is, change nothing: say what is already there and stop.',
