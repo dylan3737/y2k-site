@@ -100,7 +100,7 @@ export const KINDS = [
   { id: 'frog', name: 'Frog', blurb: 'Sits on its lily pad. Gathers half as much again; its lotus grows a ghost every hour and a half, four at most.', dig: 1.5, ghosts: true, ripest: 4, every: 1.5, price: 1.5, rank: 1, most: Infinity },
   { id: 'bee', name: 'Bee', blurb: 'Pollinates: buzzes to a worker and gives it a ghost on the spot (each worker once an hour).', dig: 0, ghosts: false, price: 2.5, rank: 2, most: 3 },
   { id: 'robin', name: 'Robin', blurb: 'Hops about and sings. Good company for the garden.', dig: 0, ghosts: false, price: 3, rank: 3, most: 2 },
-  { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 0.05, rank: 3, most: 3 },
+  { id: 'child', name: 'Lantern child', blurb: 'A small ghost with a paper lantern that fills with light. Gathers half as much again; it takes in a ghost every hour and a quarter, six at most.', dig: 1.5, ghosts: true, ripest: 6, every: 1.25, price: 2.5, rank: 3, most: 3 },
   { id: 'wisp', name: "Will-o'-wisp", blurb: 'A drifting flame. Gathers nothing, but every sprout grows a quarter faster for each.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
   { id: 'ladybug', name: 'Ladybug', blurb: 'Brings luck: each one makes spirit-lights more likely in a hunt.', dig: 0, ghosts: false, price: 3, rank: 3, most: 3 },
   { id: 'tender', name: 'Egg tender', blurb: 'Sits by a dragon egg with a warm brick and keeps it snug: the egg warms three times as fast. Needs a dragon.', dig: 0, ghosts: false, price: 2, rank: 2, most: 1, dragon: true }
