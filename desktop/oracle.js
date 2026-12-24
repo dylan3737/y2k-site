@@ -10,6 +10,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { parseCommand, keepNote } from './offline.js';
 import { vague } from './projectwork.js';
+import { pickGroups, toolsFor, FREE_GROUPS } from './freetools.js';
 import { chat, listModels, capabilities, OllamaError, SUGGESTED_MODEL } from './ollama.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -733,6 +734,8 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
 
   // The free mind keeps its own conversation; this only notes whether one has begun.
   let freeBegun = false;
+  // The groups of abilities the free mind's last question was given (freetools.js).
+  let freeGroups = [];
 
   // A small model on this computer: a clear command (a reminder, a timer, the
   // Crypt) is done straight away by the parser, which gets times exactly right
@@ -762,13 +765,19 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
     let acted = false;
     let kept = false;
     const said = freeBegun ? '[' + stamp() + '] ' + text : opening(text);
+    // Only the abilities this question is about, and those of the one before it.
+    const groups = pickGroups(text, freeGroups);
+    const usedGroups = [];
     try {
       const { full, text: reply } = await freeMind.ask(said, {
         signal,
+        tools: toolsFor(groups),
         onText: (piece) => emit({ type: 'delta', text: piece }),
         use: (name, input) => {
           acted = true;
           if (name === 'remember') kept = true;
+          const g = FREE_GROUPS.find((x) => x.tools.includes(name));
+          if (g) usedGroups.push(g.name);
           return useTool(name, input, signal, emit);
         }
       });
@@ -781,6 +790,7 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
       }
       if (full) emit({ type: 'note', text: 'The chat grew long: the older part is let go to make room.' });
       freeBegun = true;
+      freeGroups = pickGroups(text, usedGroups);
       emit({ type: 'done' });
     } catch (err) {
       if (signal.aborted) return emit({ type: 'error', code: 'stopped', message: 'Hushed.' });
@@ -803,6 +813,7 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
       mind = whose;
       history = [];
       freeBegun = false;
+      freeGroups = [];
       if (freeMind) freeMind.reset();
     }
     if (history.length > MAX_HISTORY) {
@@ -889,6 +900,7 @@ export function createOracle({ getKey, runTool, memory, freeMind = null, getBrai
       controller = null;
       history = [];
       freeBegun = false;
+      freeGroups = [];
       if (freeMind) freeMind.reset();
     }
   };

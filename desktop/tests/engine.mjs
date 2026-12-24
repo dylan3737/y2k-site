@@ -160,6 +160,19 @@ try {
   check('if nothing can be kept, it starts afresh', out.full === true && requests()[1].messages.length === 2, JSON.stringify(requests()[1].messages.length));
   crowded.unload();
 
+  // Each question can be given only some of its tools, and the model's own sampling.
+  const timer = { name: 'set_hourglass', description: 'A timer.', input_schema: { type: 'object', properties: { minutes: { type: 'number' } }, required: ['minutes'] } };
+  const picky = mind({ tools: [...tools, timer], model: { ...model, sampling: { temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 } } });
+  script([{ say: ['Tick.'] }, { say: ['Both.'] }, { call: { name: 'send_raven', args: ['{"text":"Oven","minutes":5}'] } }, { say: ['Sent.'] }]);
+  await ask(picky, 'a timer', { tools: ['set_hourglass', 'no_such_tool'] });
+  check('a question given some tools is sent only those (and no unknown ones)', JSON.stringify(requests()[0].tools.map((t) => t.function.name)) === '["set_hourglass"]', JSON.stringify(requests()[0].tools));
+  check('the model\'s own sampling goes with each request', requests()[0].temperature === 0.7 && requests()[0].top_p === 0.8 && requests()[0].top_k === 20 && requests()[0].min_p === 0, JSON.stringify(requests()[0]));
+  await ask(picky, 'anything');
+  check('a question given no list gets every tool, in their order', JSON.stringify(requests()[1].tools.map((t) => t.function.name)) === '["send_raven","set_hourglass"]');
+  out = await ask(picky, 'nudge me about the oven', { tools: ['set_hourglass'] });
+  check('a call to one of its tools that this question was not sent still runs', out.used.length === 1 && out.used[0].name === 'send_raven', JSON.stringify(out.used));
+  picky.unload();
+
   m.unload();
   check('it can be stopped', !m.status().loaded);
 

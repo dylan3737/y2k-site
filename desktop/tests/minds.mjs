@@ -220,11 +220,12 @@ try {
   // --- The free mind, built in ----------------------------------------------------------
   // A stand-in for freemind.js: scripted answers, and a record of what it was asked.
   const free = {
-    installed: false, downloading: null, asked: [], resets: 0, script: [],
+    installed: false, downloading: null, asked: [], given: [], resets: 0, script: [],
     status() { return { name: 'Test 2B', bytes: 100, installed: this.installed, downloading: this.downloading, loaded: false }; },
     reset() { this.resets += 1; },
-    async ask(text, { onText, use, signal }) {
+    async ask(text, { onText, use, signal, tools }) {
       this.asked.push(text);
+      this.given.push(tools);
       const step = this.script.shift() || { say: 'Hm.' };
       if (step.hang) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
@@ -283,6 +284,25 @@ try {
   free.script = [{ tool: 'remember', input: { note: 'Likes rain' }, say: 'Kept.' }];
   await askFree('I like rain');
   check('memory works with the free mind', notes.some((n) => n.text === 'Likes rain'));
+
+  // Each question is given the everyday tools, and only the groups it is about.
+  free.script = [{ say: 'Paris.' }];
+  await askFree('what is the capital of France?');
+  const plain = free.given.at(-1);
+  check('a plain question gets the everyday tools and no others', plain.includes('send_raven') && plain.includes('web_search') && !plain.includes('dragon') && !plain.includes('github_read'), JSON.stringify(plain));
+  free.script = [{ say: 'Fat and smug.' }];
+  await askFree("how's my dragon doing?");
+  check('a question about the dragon gets the dragon', free.given.at(-1).includes('dragon') && !free.given.at(-1).includes('github_read'), JSON.stringify(free.given.at(-1)));
+  free.script = [{ say: 'Fed.' }];
+  await askFree('yes, do that');
+  check('and the question after it keeps it', free.given.at(-1).includes('dragon'));
+  free.script = [{ say: 'Two.' }];
+  await askFree('any open PRs on my portfolio repo?');
+  check('GitHub gets the GitHub tools, and the dragon is let go', free.given.at(-1).includes('github_read') && !free.given.at(-1).includes('dragon'), JSON.stringify(free.given.at(-1)));
+  free.script = [{ say: 'Cleared.' }];
+  freeOracle.forget();
+  await askFree('and now?');
+  check('↺ lets go of the groups too', !free.given.at(-1).includes('github_read'));
 
   const resetsBefore = free.resets;
   freeOracle.forget();

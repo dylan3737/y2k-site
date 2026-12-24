@@ -10,8 +10,9 @@ import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createOracle, looksSecret, SYSTEM, SMALL_MODEL_NOTE, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
+import { createOracle, looksSecret, TOOL_DEFS, FREE_TOOLS_EXCLUDE, compactTool } from './oracle.js';
 import { createFreeMind, serverPath } from './freemind.js';
+import { FREE_SYSTEM, freeToolDefs } from './freetools.js';
 import * as reach from './reach.js';
 import { spotify } from './spotify.js';
 import * as selfwork from './selfwork.js';
@@ -180,8 +181,10 @@ const getBrain = () => ({ kind: BRAINS.includes(state.brain) ? state.brain : 'fr
 const freeMind = createFreeMind({
   // REAPER_MODELS_DIR lets the tests point it at a model they already have.
   dir: process.env.REAPER_MODELS_DIR || path.join(app.getPath('userData'), 'models'),
-  system: SYSTEM + SMALL_MODEL_NOTE,
-  tools: TOOL_DEFS.filter((t) => !FREE_TOOLS_EXCLUDE.includes(t.name)).map((t) => compactTool(t)),
+  // Its own short rulebook, and each tool described briefly (freetools.js):
+  // each question is sent only the tools it is about.
+  system: FREE_SYSTEM,
+  tools: freeToolDefs(TOOL_DEFS.filter((t) => !FREE_TOOLS_EXCLUDE.includes(t.name)), compactTool),
   // llama.cpp's llama-server, which runs the model in its own process.
   // REAPER_LLAMA_SERVER lets the tests use another one.
   server: process.env.REAPER_LLAMA_SERVER || serverPath({ packaged: app.isPackaged, resources: process.resourcesPath, here })

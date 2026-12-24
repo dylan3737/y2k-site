@@ -295,13 +295,13 @@ The plain commands also step in when the chosen mind can't be reached: before th
 
 The free mind is a small language model, **Qwen3 4B Instruct** (2.3 GB), that runs on your own computer: on the graphics card where it can (Metal on a Mac, Vulkan on Windows and Linux) and on the processor otherwise. The first time you open Speak, the card offers the download. It's kept in the app's data folder, and a download that's cut off carries on where it stopped.
 
-The model runs in **llama-server**, from [llama.cpp](https://github.com/ggml-org/llama.cpp), a small program that comes with the app. It runs as its own process rather than inside the app, because Electron's memory allocator can't give a model this size the memory it needs. The app starts it when you first ask something and stops it after 10 minutes unused, so he costs no memory while he's quiet. It keeps about 16,000 tokens in view. His instructions and tools take about 6,500 of those (their descriptions are shortened for it), so there is room for several exchanges; when a chat grows past that, the older part is let go and the last two exchanges are kept, rather than the whole chat being wiped.
+The model runs in **llama-server**, from [llama.cpp](https://github.com/ggml-org/llama.cpp), a small program that comes with the app. It runs as its own process rather than inside the app, because Electron's memory allocator can't give a model this size the memory it needs. The app starts it when you first ask something and stops it after 10 minutes unused, so he costs no memory while he's quiet. It keeps about 16,000 tokens in view. It gets a short rulebook of its own and, with each question, only the abilities that question is about: a dozen everyday ones (timers, ravens, spells, his day, the clipboard, memory and the web) always, and a group such as the Garden, the dragon, Spotify, apps and files, GitHub, your project or changing himself when your words are about it, or the question before was (`freetools.js`). That is about 1,600 to 2,900 tokens a question, where it used to be about 6,500 with every ability, so answers start sooner and more of the chat fits; when a chat grows past it, the older part is let go and the last two exchanges are kept, rather than the whole chat being wiped. It samples with Qwen's own settings for the model (temperature 0.7, top-p 0.8, top-k 20).
 
 It is slower and less capable than Claude: on a 4-core processor with no graphics card, an answer takes 10 to 30 seconds. It can't see pictures, so Look isn't offered. Before reading your clipboard it tends to ask "may I?" in words; say yes.
 
 #### How the model was chosen
 
-`tools/bench-models.mjs` scores a model on 20 requests a user would make, of which 15 reach the model (the plain commands do the rest). On a 4-core processor with no graphics card:
+These numbers are from an earlier version of `tools/bench-models.mjs`, with 20 requests (15 reach the model) and every ability sent with every question. It now has 44 requests across his abilities, the Garden and the dragon, the web, GitHub and answers in words, and gives each question only its own abilities (`--all-tools` runs the old way, to compare). On a 4-core processor with no graphics card:
 
 | Model | Download | Right, of 15 | Seconds per answer | Uses abilities unasked? |
 |---|---|---|---|---|
@@ -538,6 +538,7 @@ npm run dist:linux
 | `main.js` | The window, tray, shortcuts, idle detection, screen capture, clipboard, the Trash, memory and saved state |
 | `oracle.js` | Speak: the conversation with Claude or a local model, its system prompt and tools |
 | `freemind.js` | The free mind: downloading its model, and running it in llama-server |
+| `freetools.js` | The free mind's short rulebook, and which abilities each question is given |
 | `tools/fetch-llama-server.mjs` | Fetches llama-server for each platform into `vendor/llama/`; the release workflow runs it before building |
 | `screens.js` | Which edges of a monitor lead to another one |
 | `ollama.js` | The link to Ollama: finding its models and streaming a chat turn |
