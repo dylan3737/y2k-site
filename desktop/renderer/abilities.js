@@ -399,17 +399,25 @@ export function createAbilities(ctx) {
   }
 
   // Dropped on the sprite at `index` (among the garden's): reap it.
+  let reaping = false;
   async function reapAt(index) {
-    if (hunt) return { ok: false, error: 'Already hunting.' };
+    if (hunt || reaping) return { ok: false, error: 'Already hunting.' };
     const box = ctx.crypt.diggerBox(index);
-    const out = await companion.crypt({ reap: index });
+    reaping = true;
+    let out;
+    try {
+      out = await companion.crypt({ reap: index });
+      // It bursts when the blade lands.
+      if (out.ok) await ctx.swing();
+    } finally {
+      reaping = false;
+    }
     if (out.crypt) ctx.crypt.update(out.crypt);
     if (!out.ok) {
       say(out.error, 3000);
       return out;
     }
     const from = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : ctx.center();
-    ctx.swing();
     ctx.puff(from.x, from.y);
     sound.caught();
     say(out.lights ? 'Spirit-lights. Catch them.' : out.ghosts === 1 ? 'One ghost. Catch it.' : out.ghosts + ' ghosts. Catch them.', 2500);
@@ -686,8 +694,9 @@ export function createAbilities(ctx) {
 
   async function slash() {
     const shot = ctx.reducedMotion ? null : await photograph();
+    // The screen parts as the blade comes down.
+    await ctx.swing();
     sound.slash();
-    ctx.swing();
     const parts = [];
     if (shot) {
       parts.push(el('div', 'slash-void'));
@@ -1298,7 +1307,7 @@ export function createAbilities(ctx) {
     priceOf,
     hourglass: byId.hourglass,
     raven: byId.raven,
-    get hunting() { return !!hunt; },
+    get hunting() { return !!hunt || reaping; },
     // A wraith: one the rules raised (the dragon called it), and a burst on it.
     startWraith,
     burstWraith,

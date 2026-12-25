@@ -121,7 +121,7 @@ Souls raise **moss sprites**: small round moss creatures, each tending a sprout.
 
 #### Workers
 
-Higher ranks open other workers, each its own creature (all pixel art, like him). Each counts toward the garden for the price of the next moss sprite, times its own price:
+Higher ranks open other workers, each its own creature (all pixel art). Each counts toward the garden for the price of the next moss sprite, times its own price:
 
 | Worker | Opens at | Price | What it does |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Souls can be spent on the reaper himself, too: **Arts** on his ring.
 | **Quiet rest** | 3 | Resting, his soul comes back 25% faster | 100, 400, 1,600 |
 | **Long reach** | 3 | Ghosts linger 15% longer before they get away | 120, 500, 2,000 |
 
-The card's **Robes** tab dresses him: **Crimson** is his own; **Midnight** (500 souls), **Bone** (1,500), **Moss** (4,000), **Gold** (12,000) and **Void** (30,000) are bought once and worn whenever you like.
+The card's **Robes** tab dresses him: **Black gold** is his own; **Midnight** (500 souls), **Bone** (1,500), **Moss** (4,000), **Gold** (12,000) and **Void** (30,000) are bought once and worn whenever you like.
 
 The **Blades** tab changes the scythe he swings when he reaps and cuts: **Iron** is his own; **Bone** (5,000), **Frost** (10,000), **Ember** (18,000) and **Gilded** (30,000) are bought once, and the **Wraithbane** (50,000) only by one who has beaten the wraith king.
 
@@ -566,6 +566,7 @@ npm run dist:linux
 | `renderer/effects.js` | The screen effects over a picture of the screen: Shatter, Glitch and Soul Rip on a canvas; Vortex, Burn and Melt as WebGL shaders |
 | `renderer/sound.js` | The bell, a sound for each screen effect, and Hum |
 | `renderer/bridge.js` | The page's link to the app, with a stand-in so it also runs in a browser tab |
+| `renderer/look.js` | How he looks and moves: his figure, drawn live on a canvas, with the colours of every robe and blade. The pixel art he wore before is in `assets/classic/`. |
 
 ## Checks
 
