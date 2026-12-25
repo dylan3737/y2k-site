@@ -5,9 +5,10 @@
 import { el, chip } from './dom.js';
 import { edges } from './perch.js';
 
-// On-screen size of each stage: a frame of its sheets, wings and all (tools/dragon-art says them).
+// On-screen size of each stage, wings and all: a frame of its sheets (tools/dragon-art says
+// them), and once hatched 80% of that. Its clicks, its flight and its breath go by these.
 const SIZE = {
-  egg: [40, 48], hatchling: [76, 74], drake: [114, 100], wyvern: [155, 134], elder: [187, 162], ancient: [187, 162]
+  egg: [40, 48], hatchling: [61, 59], drake: [91, 80], wyvern: [124, 107], elder: [150, 130], ancient: [150, 130]
 };
 // Where its mouth is, down from the top of a frame.
 const MOUTH = { egg: 0.5, hatchling: 0.48, drake: 0.47, wyvern: 0.43, elder: 0.36, ancient: 0.36 };

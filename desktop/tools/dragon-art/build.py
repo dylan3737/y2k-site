@@ -4,7 +4,7 @@
 #   cc -Ofast -march=native -fopenmp egg.c -o egg -lm && cc -Ofast -march=native -fopenmp dragon.c -o dragon -lm
 #   python3 build.py ../../assets egg
 #   python3 build.py ../../assets 0        (0 hatchling, 1 drake, 2 wyvern, 3 elder: some minutes each)
-# It says the size of each sheet's frame; that is SIZE in renderer/dragon.js.
+# It says the size of each sheet's frame; SIZE in renderer/dragon.js is 80% of it (the egg: all of it).
 import sys, os, math, subprocess, tempfile, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
