@@ -16,8 +16,6 @@ const OWN = { o: '#08080a', c: ['#4a4a55', '#2a2a32', '#131318'], tail: '#3d3526
   w: ['#2c211a', '#5e4630', '#a5845a'] };
 const ROBES = {
   crimson: OWN,
-  midnight: { ...OWN, o: '#060916', c: ['#4a64a0', '#26376a', '#101a3a'], tail: '#24365f', edge: '#5a74ae', sh: '#070c20', hi: '#b4c8f4', rim: '#a8c8ff',
-    n: ['#070a18', '#16204a', '#3a5a9c'], star: '#e6f0ff', void: '#080d1e', g1: '#aab8d4', g2: '#eef4ff', glow: '#6fb0ff', e1: '#dcecff', e2: '#7ab4ff' },
   bone: { ...OWN, o: '#1c1712', c: ['#f6efe0', '#d5c9b2', '#94866f'], tail: '#bfae90', edge: '#f3ead6', sh: '#4a3e30', hi: '#ffffff', rim: '#fff2cf',
     n: ['#1a130f', '#3a2a22', '#8a6238'], g1: '#b98532', g2: '#ffdf94' },
   moss: { ...OWN, o: '#08110a', c: ['#5f8f52', '#355e36', '#17301d'], tail: '#3c5a2c', edge: '#7a9a58', sh: '#0a180d', hi: '#cdeebb', rim: '#d6f08a',
@@ -25,7 +23,29 @@ const ROBES = {
   gold: { ...OWN, o: '#1d1204', c: ['#ffdc7c', '#dc9f33', '#8a5615'], tail: '#b57a20', edge: '#ffe6a0', sh: '#4c2c08', hi: '#fff8dc', rim: '#fff0b8',
     n: ['#140c08', '#38200f', '#8a4e16'], g1: '#3b2a1c', g2: '#8a6a3c' },
   void: { ...OWN, o: '#040206', c: ['#2c1f42', '#150d24', '#07040e'], tail: '#2a1646', edge: '#4a2a78', sh: '#030106', hi: '#9a7ad0', rim: '#c08aff',
-    n: ['#050209', '#1c0c34', '#5a2c9c'], star: '#e2ccff', void: '#0d0618', glow: '#a050ff', e1: '#ecd8ff', e2: '#b070ff', g1: '#8a5ad0', g2: '#d8b8ff' }
+    n: ['#050209', '#1c0c34', '#5a2c9c'], star: '#e2ccff', void: '#0d0618', glow: '#a050ff', e1: '#ecd8ff', e2: '#b070ff', g1: '#8a5ad0', g2: '#d8b8ff' },
+  // These dress his own iron scythe to match, too (a bought blade keeps its colours).
+  // (Moonlit keeps the id of the Midnight robe it took over from: saves hold it.)
+  midnight: { o: '#060a14', c: ['#4d648c', '#26395c', '#101b33'], tail: '#5f7fa8', edge: '#8ea6c8', sh: '#070d1b', hi: '#c4d6f0', rim: '#dfeaff',
+    n: ['#070b18', '#16264a', '#4a78a8'], star: '#ffffff', void: '#0b1428', glow: '#bcd6ff', e1: '#f4f8ff', e2: '#c3d8fa', g1: '#aab8cf', g2: '#f4f8ff',
+    w: ['#1a2233', '#3d4d6b', '#8397b8'],
+    iron: { b: ['#ffffff', '#dbe4f2', '#7f90ad'], trim: '#aab8cf', trim2: '#f4f8ff', glow: 'rgba(188, 214, 255, 0.4)', gem: ['#ffffff', '#f4f8ff', '#c3d8fa'], trail: '222, 234, 255' } },
+  twilight: { o: '#14070a', c: ['#c8623e', '#8a2f4a', '#3b1630'], tail: '#e88a3e', edge: '#f0a860', sh: '#1d0a1a', hi: '#ffc9a0', rim: '#ffb25c',
+    n: ['#160a22', '#4a1f4c', '#e07a3a'], star: '#fff0c8', void: '#220c14', glow: '#ffab3d', e1: '#ffe7a0', e2: '#ffae2e', g1: '#e0a53a', g2: '#ffe3a0',
+    w: ['#2b1a1c', '#5c3b38', '#a87e6c'],
+    iron: { b: ['#ffffff', '#e8dde0', '#97838c'], trim: '#e0a53a', trim2: '#ffe3a0', glow: 'rgba(255, 171, 61, 0.4)', gem: ['#ffffff', '#ffe7a0', '#ffae2e'], trail: '255, 190, 110' } },
+  rose: { o: '#150a16', c: ['#d27a9c', '#8f4470', '#46213f'], tail: '#a3527d', edge: '#e59ab4', sh: '#2a1029', hi: '#ffd6e2', rim: '#ffa9c8',
+    n: ['#1a0f2c', '#3e2258', '#b0568a'], star: '#fff0d8', void: '#1d0b1f', glow: '#ff7fb4', e1: '#ffd0e2', e2: '#ff6fa8', g1: '#d9b27a', g2: '#fff0c4',
+    w: ['#30202e', '#66465e', '#b08aa2'],
+    iron: { b: ['#ffffff', '#e6dcee', '#9a88ae'], trim: '#d9b27a', trim2: '#fff0c4', glow: 'rgba(255, 127, 180, 0.4)', gem: ['#fff4f8', '#ffd0e2', '#ff6fa8'], trail: '255, 170, 204' } },
+  frostbite: { o: '#0a1220', c: ['#eaf3fb', '#a9c2da', '#5d7a9c'], tail: '#8db6d8', edge: '#ffffff', sh: '#2f4766', hi: '#ffffff', rim: '#9fe6ff',
+    n: ['#0c1734', '#1d3a70', '#4c9ad0'], star: '#ffffff', void: '#06152a', glow: '#3fb8ff', e1: '#bdeeff', e2: '#2f9bff', g1: '#7f95b5', g2: '#e3efff',
+    w: ['#22304a', '#4a6284', '#9bb4d2'],
+    iron: { b: ['#ffffff', '#d3e4f2', '#7899bb'], trim: '#7f95b5', trim2: '#e3efff', glow: 'rgba(63, 184, 255, 0.4)', gem: ['#ffffff', '#bdeeff', '#2f9bff'], trail: '176, 226, 255' } },
+  bloodmoon: { o: '#0d0508', c: ['#8e2a38', '#571626', '#260c18'], tail: '#7a1c2c', edge: '#a53a42', sh: '#14060d', hi: '#ee9a92', rim: '#ff6a55',
+    n: ['#0d0810', '#2a1020', '#7a2430'], star: '#ffd9b0', void: '#1c070b', glow: '#ff3b2f', e1: '#ffb08a', e2: '#ff4a30', g1: '#b9bdc9', g2: '#f3f5fb',
+    w: ['#2a1a20', '#5a3c42', '#a07a7c'],
+    iron: { b: ['#ffffff', '#d5d9e4', '#7f8598'], trim: '#b9bdc9', trim2: '#f3f5fb', glow: 'rgba(255, 59, 47, 0.4)', gem: ['#fff0e6', '#ffb08a', '#ff4a30'], trail: '255, 140, 116' } }
 };
 // The scythe: b the blade, d its dark back, line and trim along it, edge the
 // cutting edge, glow around it, gem in its collar.
@@ -625,7 +645,8 @@ export function poseAt(state, t) {
 
 export function kitFor(robe, blade, k) {
   const R = ROBES[robe] || OWN;
-  const B = BLADES[blade] || BLADES.iron;
+  const own = !BLADES[blade] || blade === 'iron';
+  const B = own ? { ...BLADES.iron, ...R.iron } : BLADES[blade];
   return { robe: R, blade: B, scythe: scythePicture(R, B, k), eye: eyePicture(R, k), fills: null };
 }
 

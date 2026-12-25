@@ -1036,6 +1036,7 @@ body.is-capturing * { visibility: hidden !important; }
 .ghost.is-frozen { filter: brightness(1.3) hue-rotate(160deg) drop-shadow(0 0 6px rgba(130, 220, 255, 0.95)); animation-play-state: paused; }
 
 /* The Arts card's robes: a swatch each. */
+.arts-page { min-height: 0; overflow-y: auto; }
 .arts-robes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
 .arts-robe { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; font: inherit; font-size: 8px; color: #fff;
   background: rgba(255, 255, 255, 0.04); border: 2px solid rgba(201, 182, 255, 0.3); border-radius: 8px; cursor: pointer; }
@@ -1044,10 +1045,14 @@ body.is-capturing * { visibility: hidden !important; }
 .arts-robe:disabled { opacity: 0.45; cursor: default; }
 .arts-robe-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #140c22; }
 .arts-robe.is-crimson .arts-robe-swatch { background: #24242c; box-shadow: inset 0 0 0 2px #d99a2b; }
-.arts-robe.is-midnight .arts-robe-swatch { background: #4e6a9a; }
+.arts-robe.is-midnight .arts-robe-swatch { background: #26395c; box-shadow: inset 0 0 0 2px #dfeaff; }
 .arts-robe.is-bone .arts-robe-swatch { background: #e8e2d8; }
+.arts-robe.is-rose .arts-robe-swatch { background: #b8608a; box-shadow: inset 0 0 0 2px #d9b27a; }
 .arts-robe.is-moss .arts-robe-swatch { background: #5c9a52; }
+.arts-robe.is-twilight .arts-robe-swatch { background: linear-gradient(135deg, #e88a3e, #8a2f4a 55%, #3b1630); }
+.arts-robe.is-frostbite .arts-robe-swatch { background: #a9c2da; box-shadow: inset 0 0 0 2px #3fb8ff; }
 .arts-robe.is-gold .arts-robe-swatch { background: #e6b84a; }
+.arts-robe.is-bloodmoon .arts-robe-swatch { background: #6e1a28; box-shadow: inset 0 0 0 2px #b9bdc9; }
 .arts-robe.is-void .arts-robe-swatch { background: #120a1e; box-shadow: 0 0 6px rgba(180, 120, 255, 0.9); }
 
 /* Dragonbreath's wash over the screen, by element (drawn over it: no screen capture). */

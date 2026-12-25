@@ -1178,6 +1178,9 @@ try {
     await ap.keyboard.press('Escape');
     await ap.evaluate(() => window.__reaper.arts.open('robes'));
     await ap.waitForTimeout(200);
+    check('every robe is on the card, none scrolled out of sight or wider than its box', (await ap.$$('#card .arts-robe')).length === 10 &&
+      (await ap.$eval('#card .arts-page', (n) => n.scrollHeight <= n.clientHeight + 1 && n.closest('#card').scrollHeight <= n.closest('#card').clientHeight + 1)) &&
+      (await ap.$$eval('#card .arts-robe', (all) => all.every((n) => n.scrollWidth <= n.clientWidth + 1))));
     await ap.click('#card .arts-robe[data-robe="midnight"]');
     await ap.waitForTimeout(250);
     check('a robe is bought, and he wears it', (await ap.getAttribute('#reaper', 'data-robe')) === 'midnight' &&
