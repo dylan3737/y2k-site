@@ -5,11 +5,13 @@
 import { el, chip } from './dom.js';
 import { edges } from './perch.js';
 
-// On-screen size of each stage (its pixel art at twice the size).
-// (Frames of 40x38, 46x46, 64x56 and 78x66 art pixels, from hatchling to elder.)
+// On-screen size of each stage, wings and all: a frame of its sheets (tools/dragon-art says
+// them), and once hatched 80% of that. Its clicks, its flight and its breath go by these.
 const SIZE = {
-  egg: [40, 48], hatchling: [80, 76], drake: [92, 92], wyvern: [128, 112], elder: [156, 132], ancient: [156, 132]
+  egg: [40, 48], hatchling: [61, 59], drake: [91, 80], wyvern: [124, 107], elder: [150, 130], ancient: [150, 130]
 };
+// Where its mouth is, down from the top of a frame.
+const MOUTH = { egg: 0.5, hatchling: 0.48, drake: 0.47, wyvern: 0.43, elder: 0.36, ancient: 0.36 };
 const NAMES = { ember: 'Ember', frost: 'Frost', shadow: 'Shadow', storm: 'Storm' };
 const BRANCH = { hunter: 'Hunter: breathes on ghosts in hunts', guardian: 'Guardian: the garden grows faster', trickster: 'Trickster: its play is worth souls' };
 const TRAIN = [['hunt', 'Hunt'], ['garden', 'Garden'], ['tricks', 'Tricks']];
@@ -127,10 +129,9 @@ export function createDragon(ctx) {
       node.style.height = h + 'px';
       // Its sitting sheet, and (hatched) its flying one.
       const art = '../assets/dragon-' + now.stage.replace('ancient', 'elder') + '-' + now.element;
-      node.style.setProperty('--idle', "url('" + art + ".png')");
-      node.style.setProperty('--fly', now.stage === 'egg' ? "url('" + art + ".png')" : "url('" + art + "-fly.png')");
-      node.style.backgroundSize = (w * 4) + 'px ' + h + 'px';
-      node.style.setProperty('--sheet-w', (w * 4) + 'px');
+      node.style.setProperty('--idle', "url('" + art + ".webp')");
+      node.style.setProperty('--fly', now.stage === 'egg' ? "url('" + art + ".webp')" : "url('" + art + "-fly.webp')");
+      node.style.setProperty('--w', w + 'px');
       node.className = 'dragon hit is-' + now.stage + ' is-' + now.element + (now.aura ? ' has-aura-' + now.aura : '');
       if (now.stage === 'egg') {
         // The egg rests in the garden.
@@ -722,7 +723,7 @@ export function createDragon(ctx) {
     const r = node.getBoundingClientRect();
     // Its art faces left; turned (is-right), its mouth is on the right.
     const fx = node.classList.contains('is-right') ? r.right - 10 : r.left + 10;
-    const fy = r.top + r.height * 0.3;
+    const fy = r.top + r.height * MOUTH[now.stage];
     const len = Math.hypot(tx - fx, ty - fy);
     const along = (t) => ({ x: fx + (tx - fx) * t, y: fy + (ty - fy) * t });
     const bit = (cls, t, life, style = {}) => {
@@ -770,7 +771,7 @@ export function createDragon(ctx) {
     const r = node.getBoundingClientRect();
     const right = r.left < innerWidth / 2;
     node.classList.toggle('is-right', right);
-    for (let i = 0; i < 4; i++) setTimeout(() => breathe(right ? innerWidth - 20 : 20, r.top + r.height * 0.3 + (i - 1.5) * 50), i * 120);
+    for (let i = 0; i < 4; i++) setTimeout(() => breathe(right ? innerWidth - 20 : 20, r.top + r.height * MOUTH[now.stage] + (i - 1.5) * 50), i * 120);
   }
   // A dive at a wraith (the Lore perk): it swoops through it.
   function dive(tx, ty) {
@@ -1336,7 +1337,7 @@ export function createDragon(ctx) {
       if (!node || !now) return;
       const r = node.getBoundingClientRect();
       const fx = node.classList.contains('is-right') ? r.right - 10 : r.left + 10;
-      const fy = r.top + r.height * 0.3;
+      const fy = r.top + r.height * MOUTH[now.stage];
       const dir = node.classList.contains('is-right') ? 1 : -1;
       for (let i = 0; i < 9; i++) {
         const spark = el('div', 'dragon-spark is-' + now.element);

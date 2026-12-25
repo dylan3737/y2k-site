@@ -121,6 +121,26 @@ try {
   let page = await open({ wander: false });
   check('page loads without errors', page.errors.length === 0, page.errors.join('; '));
   check('reaper is drawn', await visible(page, '#body'));
+  // How many pixels of his canvas are painted, and how many of them glow like his eyes.
+  const drawing = () => page.evaluate(() => {
+    const c = document.getElementById('sprite');
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let painted = 0, bright = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 200) painted++;
+      if (px[i + 3] > 200 && px[i] > 240 && px[i + 1] > 190 && px[i + 2] > 90 && px[i + 2] < 215) bright++;
+    }
+    return { painted, bright, w: c.width, h: c.height };
+  });
+  const awake = await drawing();
+  check('his figure is painted, with his eyes alight', awake.painted > 2000 && awake.bright > 20, JSON.stringify(awake));
+  await page.evaluate(() => window.__companion.emit('away', { away: true }));
+  await page.waitForTimeout(2600);
+  const asleep = await drawing();
+  check('asleep, his eyes are shut', (await page.evaluate(() => window.__reaper.look.state.open)) < 0.02 && asleep.bright < awake.bright / 2 && asleep.painted > 2000, JSON.stringify({ awake, asleep }));
+  await page.evaluate(() => window.__companion.emit('away', { away: false, minutes: 0 }));
+  await page.waitForTimeout(900);
+  check('and open when he wakes', (await page.evaluate(() => window.__reaper.look.state.open)) > 0.9);
   check('soul starts full', (await soul(page)) === 100);
 
   // The ring
@@ -162,19 +182,24 @@ try {
   page = await open({ wander: false, muted: true, soul: 80,
     crypt: { souls: 0, skeletons: 1, born: [Date.now() - 3.5 * 3600000], total: 0, at: Date.now() } });
   check('a skeleton that dug 3.5 hours holds 4 ghosts', (await page.evaluate(() => window.__reaper.crypt.get().bones[0].ripe)) === 4);
+  // His greeting comes a moment after he does: let it pass, so what he says next is about the reaping.
+  await page.waitForSelector('#bubble:not([hidden])', { timeout: 4000 }).catch(() => {});
   const bone = await page.locator('.field .digger').boundingBox();
   const from = await bodyCenter(page);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   // His feet are half his height below his middle; land them on the skeleton.
   for (let i = 1; i <= 12; i++) {
-    await page.mouse.move(from.x + (bone.x + bone.width / 2 - from.x) * i / 12, from.y + (bone.y + bone.height / 2 - 57 - from.y) * i / 12);
+    await page.mouse.move(from.x + (bone.x + bone.width / 2 - from.x) * i / 12, from.y + (bone.y + bone.height / 2 - 40 - from.y) * i / 12);
     await page.waitForTimeout(20);
   }
   await page.waitForTimeout(150);
   check('the skeleton under him lights up', await page.$eval('.field .digger', (n) => n.classList.contains('is-aimed')));
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  check('he pulls out his scythe to reap', await page.waitForFunction(() => window.__reaper.look.reaping, null, { timeout: 2000 }).then(() => true, () => false));
+  // It bursts when the blade lands.
+  await page.waitForSelector('.ghost', { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(100);
   check('dropping him on it reaps it: its 4 ghosts burst out, and it is gone for good', (await page.$$('.ghost:not(.is-caught)')).length === 4 &&
     (await page.$$('.field .digger')).length === 0 && (await page.$$('.field .seed')).length === 0 &&
     (await page.evaluate(() => window.__reaper.crypt.get().bones.length)) === 0,
@@ -193,8 +218,7 @@ try {
   check('a caught ghost gives soul back', (await soul(page)) > before);
   // Slash during a hunt catches every ghost still loose, which ends the hunt.
   await castFromRing(page, 'slash');
-  await page.waitForTimeout(150);
-  check('Slash draws the cut', !!(await page.$('.slash-line')));
+  check('Slash draws the cut', !!(await page.waitForSelector('.slash-line', { state: 'attached', timeout: 3000 }).catch(() => null)));
   await page.waitForTimeout(1400);
   check('Slash catches every loose ghost, and the hunt ends', (await page.$$('.ghost:not(.is-caught)')).length === 0 &&
     !(await page.evaluate(() => window.__reaper.abilities.hunting)));
@@ -633,7 +657,7 @@ try {
   await page.waitForTimeout(400);
   check('warm enough, it hatches', (await page.evaluate(() => window.__reaper.dragon.get().stage)) === 'hatchling' && !!(await page.$('.field .dragon.is-hatchling')),
     await page.evaluate(() => JSON.stringify(window.__reaper.dragon.get())));
-  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.png/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
+  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.webp/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
   // Peek-a-boo, a ladybug on its back, and crows that stop on a window: all need the windows.
   await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 200, y: 300, w: 700, h: 400 }]));
   await page.evaluate(() => window.__reaper.dragon.setFinding(false));
@@ -1125,10 +1149,10 @@ try {
     await fp.waitForFunction(() => document.querySelector('.dragon') && !document.querySelector('.dragon.is-flying'), null, { timeout: 15000 }).catch(() => {});
     const sheet = () => fp.$eval('.dragon', (n) => ({ flying: n.classList.contains('is-flying'), bg: getComputedStyle(n).backgroundImage }));
     const sat = await sheet();
-    check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.png/.test(sat.bg), JSON.stringify(sat));
+    check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.webp/.test(sat.bg), JSON.stringify(sat));
     await fp.evaluate(() => window.__reaper.dragon.fireBurst(innerWidth - 120, 120));
     const flew = await sheet();
-    check('flying across the screen, its wings beat (its flying sheet)', flew.flying && /dragon-drake-storm-fly\.png/.test(flew.bg), JSON.stringify(flew));
+    check('flying across the screen, its wings beat (its flying sheet)', flew.flying && /dragon-drake-storm-fly\.webp/.test(flew.bg), JSON.stringify(flew));
     await fp.waitForFunction(() => !document.querySelector('.dragon.is-flying'), null, { timeout: 6000 }).catch(() => {});
     check('and landed, it sits again', !(await sheet()).flying);
     check('no errors with its wings', fp.errors.length === 0, fp.errors.join('; '));
@@ -1154,6 +1178,9 @@ try {
     await ap.keyboard.press('Escape');
     await ap.evaluate(() => window.__reaper.arts.open('robes'));
     await ap.waitForTimeout(200);
+    check('every robe is on the card, none scrolled out of sight or wider than its box', (await ap.$$('#card .arts-robe')).length === 10 &&
+      (await ap.$eval('#card .arts-page', (n) => n.scrollHeight <= n.clientHeight + 1 && n.closest('#card').scrollHeight <= n.closest('#card').clientHeight + 1)) &&
+      (await ap.$$eval('#card .arts-robe', (all) => all.every((n) => n.scrollWidth <= n.clientWidth + 1))));
     await ap.click('#card .arts-robe[data-robe="midnight"]');
     await ap.waitForTimeout(250);
     check('a robe is bought, and he wears it', (await ap.getAttribute('#reaper', 'data-robe')) === 'midnight' &&
@@ -1251,7 +1278,7 @@ try {
   check('flinging him throws him', (await mode(page)) === 'fly');
   await page.waitForTimeout(3500);
   const p = await page.evaluate(() => ({ ...window.__reaper.pos }));
-  check('a thrown reaper stays on screen', p.x >= 0 && p.y >= 0 && p.x <= 1280 - 92 && p.y <= 800 - 114, JSON.stringify(p));
+  check('a thrown reaper stays on screen', p.x >= 0 && p.y >= 0 && p.x <= 1280 - 64 && p.y <= 800 - 80, JSON.stringify(p));
   check('he settles after a throw', (await mode(page)) !== 'fly');
 
   // Vanish and come back; come here
@@ -1600,6 +1627,32 @@ try {
   await page.waitForTimeout(1400);
   check('a finished Hourglass leaves an open Speak card alone', await visible(page, '#card textarea'));
   check('no errors in the fixes', page.errors.length === 0, page.errors.join('; '));
+
+  // Asked of him in words, the Gathering says what it takes for good, and waits for a yes.
+  page = await open({ wander: false, muted: true, soul: 100, greeted: new Date().toDateString(),
+    crypt: { souls: 0, skeletons: 4, born: [ripeFor(2.5), ripeFor(2.4), ripeFor(2.3), ripeFor(1)], kinds: ['digger', 'digger', 'snail', 'robin'], rank: 3, score: 5000, total: 0, at: Date.now() } });
+  await page.evaluate(() => { Math.random = () => 0.9; });
+  await toolCall('cast', { ability: 'summon' });
+  await page.waitForTimeout(200);
+  check('the Gathering asks first, naming what is gone for good and nothing else',
+    (await page.textContent('.ask:not(.is-answered)')).includes('2 moss sprites and 1 snail will burst into ghosts and be gone for good'), await page.textContent('.ask'));
+  check('until then nothing is reaped', (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 4 && !(await page.$('.ghost')));
+  await page.click('.ask:not(.is-answered) .chip:has-text("Not now")');
+  outcome = await toolOut();
+  await page.waitForTimeout(300);
+  check('told not now, every sprite stays, and it costs no soul', outcome && !outcome.ok && /Nothing was reaped/.test(outcome.error) && !(await page.$('.ghost')) &&
+    (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 4 && (await soul(page)) === 100, JSON.stringify(outcome));
+  await toolCall('cast', { ability: 'summon' });
+  await page.waitForTimeout(200);
+  await page.click('.ask:not(.is-answered) .chip:has-text("Allow")');
+  outcome = await toolOut();
+  await page.waitForTimeout(400);
+  check('allowed, the hunt begins, and the robin is left', outcome && outcome.ok && !!(await page.$('.ghost')) &&
+    (await page.evaluate(() => window.__reaper.crypt.get().skeletons)) === 1, JSON.stringify(outcome));
+  page = await open({ wander: false, muted: true, soul: 100, greeted: new Date().toDateString() });
+  await toolCall('cast', { ability: 'summon' });
+  outcome = await toolOut();
+  check('with nothing to lose, it does not ask', outcome && outcome.ok && !(await page.$('.ask')), JSON.stringify(outcome));
 
   // Shatter and Glitch, over a small stand-in picture of the "screen".
   page = await open({ wander: false, greeted: new Date().toDateString() });

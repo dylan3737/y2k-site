@@ -121,7 +121,7 @@ Souls raise **moss sprites**: small round moss creatures, each tending a sprout.
 
 #### Workers
 
-Higher ranks open other workers, each its own creature (all pixel art, like him). Each counts toward the garden for the price of the next moss sprite, times its own price:
+Higher ranks open other workers, each its own creature (all pixel art). Each counts toward the garden for the price of the next moss sprite, times its own price:
 
 | Worker | Opens at | Price | What it does |
 |---|---|---|---|
@@ -167,7 +167,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 
 Open **Dragon** from his ring. An egg turns up in the garden: take it, and raise what hatches.
 
-- **The egg** has an element, which shows in its colour: **Ember** (plum, coral glow), **Frost** (navy, ice blue), **Shadow** (violet, pink) or **Storm** (slate, gold). It hatches when it is warm enough: it warms slowly on its own, a little each time you click it (up to 20 a day), and most from every finished Hourglass.
+- **The egg** has an element, which shows in its shell's speckles and later in its wings: **Ember** (bronze), **Frost** (ice blue), **Shadow** (violet) or **Storm** (teal). Every dragon is bone white with gold horns, and a gold moon on its tail. It hatches when it is warm enough: it warms slowly on its own, a little each time you click it (up to 20 a day), and most from every finished Hourglass.
 - **Growing:** hatchling, drake, wyvern, elder. It grows with experience: training, finished Hourglasses, petting (a little a day), the ghosts it eats in hunts, and meals of souls. **Bond** (from care) makes it grow faster, and fades if it is left alone for days. **Energy** pays for training and comes back with time.
 - **Its appetite:** it can only eat so much in a day, shown as **Hunger** on its card. Ghosts from hunts fill up to half of it; meals of souls (a bite, or fill it up) the rest, and a bigger dragon needs more souls a mouthful. Full, it eats no more until tomorrow. So it grows over weeks, whatever the garden holds.
 - **Its favourite food is snails.** With snails in the garden, the card offers one, once a day: worth more than a day of meals, and a big boost to its bond. (Then you have one snail fewer.) Now and then it goes and stares at one.
@@ -222,7 +222,7 @@ Souls can be spent on the reaper himself, too: **Arts** on his ring.
 | **Quiet rest** | 3 | Resting, his soul comes back 25% faster | 100, 400, 1,600 |
 | **Long reach** | 3 | Ghosts linger 15% longer before they get away | 120, 500, 2,000 |
 
-The card's **Robes** tab dresses him: **Crimson** is his own; **Midnight** (500 souls), **Bone** (1,500), **Moss** (4,000), **Gold** (12,000) and **Void** (30,000) are bought once and worn whenever you like.
+The card's **Robes** tab dresses him: **Black gold** is his own; **Moonlit** (500 souls; it was Midnight), **Bone** (1,500), **Dusk rose** (2,500), **Moss** (4,000), **Twilight** (6,000), **Frostbite** (9,000), **Gold** (12,000), **Blood moon** (20,000) and **Void** (30,000) are bought once and worn whenever you like. Moonlit, Dusk rose, Twilight, Frostbite and Blood moon dress his iron scythe to match.
 
 The **Blades** tab changes the scythe he swings when he reaps and cuts: **Iron** is his own; **Bone** (5,000), **Frost** (10,000), **Ember** (18,000) and **Gilded** (30,000) are bought once, and the **Wraithbane** (50,000) only by one who has beaten the wraith king.
 
@@ -398,7 +398,7 @@ These need no model at all. Type them the way they are written here, or close to
 | "Help me with my project" / "Where is the tax code?" / "Explain src/cart.js" | **Project** (read-only): you choose your project's folder in a dialog, and he can list it, search it and read files in it to answer, saying which files he read. He asks the first time he reads a project. He cannot change anything in it. He never shows `.env` files, keys, `.git` or `node_modules`, or anything outside the folder (a path that climbs out, or a symlink that leads out), and the home folder or a disk's root is refused as too broad. What he reads goes to the mind he is using: stays on your computer with the free mind or Ollama, and goes to Claude with a Claude key. |
 | "Find my resume" / "Show it in Finder" | **Files**: finds files by name (Spotlight on macOS, a search of your home folder on Windows) and opens or shows one, after asking each time |
 | "Play Blue Monday" / "Play the album Discovery" / "Start a radio for this song" / "Skip" / "What's playing?" | **Spotify**: finds the song, album, artist or song radio and plays it in the Spotify app; pauses, skips, goes back, sets the volume, says what is playing (macOS). To find things it asks Apple's iTunes Search for the proper name, MusicBrainz for the Spotify link, and Spotify's public embed page for the track; none needs a key, and only playlists fall back to a web search. It can't play your **Liked Songs** or change the **output device**: Spotify only allows those through its online API, with you logged in (and Premium for devices). |
-| "Break my screen" / "Burn it" / "Do the ghost game" | **Abilities**: casts Slash, Shatter, Glitch, Vortex, Burn, Melt, Soul Rip, Summon, Hum or Vanish |
+| "Break my screen" / "Burn it" / "Do the ghost game" | **Abilities**: casts Slash, Shatter, Glitch, Vortex, Burn, Melt, Soul Rip, Summon, Hum or Vanish. Summon takes your sprites for good, so asked for here he names what would go and waits for your Allow; on Not now, nothing is reaped |
 
 ### GitHub
 
@@ -552,7 +552,7 @@ npm run dist:linux
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
 | `selfwork.js` | Working on himself: the Terminal script that runs Claude Code on a branch of its own |
 | `tools/worker-art.mjs` | Draws the lantern child (its sheet and the lantern's stages) with no dependencies; `node tools/worker-art.mjs preview out.png` also writes a magnified sheet to look at |
-| `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |
+| `tools/dragon-art/` | Draws the dragon at every age, and its egg: small 3D sculptures in C, lit and laid out as the sheets in `assets/` (`build.py` says how to run it) |
 | `tools/build-info.mjs` | Records the commit and repository a build comes from, for working on himself |
 | `dragon.js` | The dragon's rules: hatching, growing, training, bond, ascension and its perks |
 | `renderer/dragon.js` | The dragon on screen and its card |
@@ -566,6 +566,7 @@ npm run dist:linux
 | `renderer/effects.js` | The screen effects over a picture of the screen: Shatter, Glitch and Soul Rip on a canvas; Vortex, Burn and Melt as WebGL shaders |
 | `renderer/sound.js` | The bell, a sound for each screen effect, and Hum |
 | `renderer/bridge.js` | The page's link to the app, with a stand-in so it also runs in a browser tab |
+| `renderer/look.js` | How he looks and moves: his figure, drawn live on a canvas, with the colours of every robe and blade. The pixel art he wore before is in `assets/classic/`. |
 
 ## Checks
 

@@ -25,7 +25,7 @@ const MAX_TOOL_TURNS = 6;
 // history the model's earlier thinking is bound to.
 const MAX_HISTORY = 80;
 
-export const SYSTEM = `You are the Reaper: a small pixel-art grim reaper who lives on the user's computer desktop as a companion. You float around their screen, carry a scythe, and keep a meter of "soul".
+export const SYSTEM = `You are the Reaper: a small hooded grim reaper, in black and gold, who lives on the user's computer desktop as a companion. You float around their screen, carry a scythe, and keep a meter of "soul".
 
 Voice: dry, deadpan, a little gothic, warm underneath. Short sentences. You find the living mildly amusing and you are on their side.
 
@@ -107,7 +107,7 @@ export const TOOL_DEFS = [
       ability: {
         type: 'string',
         enum: ['slash', 'shatter', 'glitch', 'vortex', 'burn', 'melt', 'soulrip', 'summon', 'dragonbreath', 'hum', 'vanish'],
-        description: 'slash: the scythe cuts the screen in two for a moment (visual only, nothing is changed). shatter: the screen breaks like glass from the cursor, falls away and mends (visual only). glitch: a second of Y2K digital corruption over the screen (visual only). vortex: a black hole at the cursor swallows the screen and spits it back (visual only). burn: the screen burns away from the edges and un-burns (visual only). melt: the screen drips down like wax and snaps back (visual only). soulrip: the patch of screen at the cursor tears off as a ghost and the reaper swallows it (visual only). summon: the Gathering, every moss sprite in the Garden bursts into its ghosts at once for one big hunt; now and then a wraith answers too, to be fought. dragonbreath: the user\'s dragon (a drake or older) breathes across the screen, then the effect of its element (visual only). hum: starts or stops a dark music-box tune. vanish: the reaper fades into a corner for 30 minutes.'
+        description: 'slash: the scythe cuts the screen in two for a moment (visual only, nothing is changed). shatter: the screen breaks like glass from the cursor, falls away and mends (visual only). glitch: a second of Y2K digital corruption over the screen (visual only). vortex: a black hole at the cursor swallows the screen and spits it back (visual only). burn: the screen burns away from the edges and un-burns (visual only). melt: the screen drips down like wax and snaps back (visual only). soulrip: the patch of screen at the cursor tears off as a ghost and the reaper swallows it (visual only). summon: the Gathering, every moss sprite in the Garden bursts into its ghosts at once for one big hunt, and is gone for good, so the user is asked first by the page (do not ask as well); now and then a wraith answers too, to be fought. dragonbreath: the user\'s dragon (a drake or older) breathes across the screen, then the effect of its element (visual only). hum: starts or stops a dark music-box tune. vanish: the reaper fades into a corner for 30 minutes.'
       }
     }, ['ability'])
   },
@@ -136,11 +136,11 @@ export const TOOL_DEFS = [
   },
   {
     name: 'arts',
-    description: "The reaper's own Arts and robes, bought with the Garden's souls. status: each Art (scythe: Keen scythe, more ghosts a reaping; hood: Deep hood, abilities cost less soul; rest: Quiet rest, soul back faster resting; reach: Long reach, ghosts linger longer in a hunt) with its level and the next price, and each robe (crimson, midnight, bone, moss, gold, void) with its price, whether owned and which is worn; each blade (the scythe he swings: iron, bone, frost, ember, gilded, wraithbane, which needs the wraith king beaten), the altar (endless offerings, each 3% more souls for good) and the shrines' prices. Only when the user asks: learn (`art`: a level up, spends souls); buy_robe (`robe`: buys it and puts it on, spends souls); wear (`robe`: one already owned, free); buy_blade (`blade`: buys it and wields it, spends souls); wield (`blade`: one already owned, free); offer (one offering at the altar, spends souls); rouse (lets the dragon call a wraith again now, spends souls).",
+    description: "The reaper's own Arts and robes, bought with the Garden's souls. status: each Art (scythe: Keen scythe, more ghosts a reaping; hood: Deep hood, abilities cost less soul; rest: Quiet rest, soul back faster resting; reach: Long reach, ghosts linger longer in a hunt) with its level and the next price, and each robe (crimson, his own, called Black gold; midnight, called Moonlit; bone; rose, called Dusk rose; moss; twilight; frostbite; gold; bloodmoon, called Blood moon; void) with its price, whether owned and which is worn; each blade (the scythe he swings: iron, bone, frost, ember, gilded, wraithbane, which needs the wraith king beaten), the altar (endless offerings, each 3% more souls for good) and the shrines' prices. Only when the user asks: learn (`art`: a level up, spends souls); buy_robe (`robe`: buys it and puts it on, spends souls); wear (`robe`: one already owned, free); buy_blade (`blade`: buys it and wields it, spends souls); wield (`blade`: one already owned, free); offer (one offering at the altar, spends souls); rouse (lets the dragon call a wraith again now, spends souls).",
     input_schema: object({
       action: { type: 'string', enum: ['status', 'learn', 'buy_robe', 'wear', 'buy_blade', 'wield', 'offer', 'rouse'] },
       art: { type: 'string', enum: ['scythe', 'hood', 'rest', 'reach'], description: 'For learn.' },
-      robe: { type: 'string', enum: ['crimson', 'midnight', 'bone', 'moss', 'gold', 'void'], description: 'For buy_robe and wear.' },
+      robe: { type: 'string', enum: ['crimson', 'midnight', 'bone', 'rose', 'moss', 'twilight', 'frostbite', 'gold', 'bloodmoon', 'void'], description: 'For buy_robe and wear.' },
       blade: { type: 'string', enum: ['iron', 'bone', 'frost', 'ember', 'gilded', 'wraithbane'], description: 'For buy_blade and wield.' }
     }, ['action'])
   },

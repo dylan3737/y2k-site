@@ -399,17 +399,25 @@ export function createAbilities(ctx) {
   }
 
   // Dropped on the sprite at `index` (among the garden's): reap it.
+  let reaping = false;
   async function reapAt(index) {
-    if (hunt) return { ok: false, error: 'Already hunting.' };
+    if (hunt || reaping) return { ok: false, error: 'Already hunting.' };
     const box = ctx.crypt.diggerBox(index);
-    const out = await companion.crypt({ reap: index });
+    reaping = true;
+    let out;
+    try {
+      out = await companion.crypt({ reap: index });
+      // It bursts when the blade lands.
+      if (out.ok) await ctx.swing();
+    } finally {
+      reaping = false;
+    }
     if (out.crypt) ctx.crypt.update(out.crypt);
     if (!out.ok) {
       say(out.error, 3000);
       return out;
     }
     const from = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : ctx.center();
-    ctx.swing();
     ctx.puff(from.x, from.y);
     sound.caught();
     say(out.lights ? 'Spirit-lights. Catch them.' : out.ghosts === 1 ? 'One ghost. Catch it.' : out.ghosts + ' ghosts. Catch them.', 2500);
@@ -686,8 +694,9 @@ export function createAbilities(ctx) {
 
   async function slash() {
     const shot = ctx.reducedMotion ? null : await photograph();
+    // The screen parts as the blade comes down.
+    await ctx.swing();
     sound.slash();
-    ctx.swing();
     const parts = [];
     if (shot) {
       parts.push(el('div', 'slash-void'));
@@ -964,6 +973,18 @@ export function createAbilities(ctx) {
   // Speak's tools. Inputs are checked here: they arrive as streamed JSON.
   const CASTABLE = ['slash', 'shatter', 'glitch', 'vortex', 'burn', 'melt', 'soulrip', 'summon', 'dragonbreath', 'hum', 'vanish'];
 
+  // What the Gathering would take for good, in words ("2 moss sprites and 1 snail"),
+  // or '' when it would take nothing: no sprites yet, or it cannot start now.
+  async function wouldReap() {
+    if (byId.summon.ready() || soul.get() < priceOf(byId.summon)) return '';
+    const { crypt } = await companion.crypt();
+    ctx.crypt.update(crypt);
+    const growers = new Set(crypt.bones.filter((b) => b.most > 0).map((b) => b.kind));
+    const taken = crypt.kinds.filter((k) => k.count > 0 && growers.has(k.id))
+      .map((k) => k.count + ' ' + (k.count === 1 ? k.name : k.id === 'child' ? 'Lantern children' : k.name + 's').toLowerCase());
+    return taken.length > 1 ? taken.slice(0, -1).join(', ') + ' and ' + taken.at(-1) : taken[0] || '';
+  }
+
   async function runTool(name, input) {
     switch (name) {
       case 'set_hourglass': {
@@ -993,6 +1014,12 @@ export function createAbilities(ctx) {
       }
       case 'cast': {
         if (!CASTABLE.includes(input.ability)) return { ok: false, error: 'ability must be one of ' + CASTABLE.join(', ') };
+        if (input.ability === 'summon') {
+          const lost = await wouldReap();
+          if (lost && !(await ctx.speak.ask('Start the Gathering? ' + lost + ' will burst into ghosts and be gone for good.'))) {
+            return { ok: false, error: 'The user said no. Nothing was reaped.' };
+          }
+        }
         return cast(input.ability);
       }
       case 'get_harvest':
@@ -1298,7 +1325,7 @@ export function createAbilities(ctx) {
     priceOf,
     hourglass: byId.hourglass,
     raven: byId.raven,
-    get hunting() { return !!hunt; },
+    get hunting() { return !!hunt || reaping; },
     // A wraith: one the rules raised (the dragon called it), and a burst on it.
     startWraith,
     burstWraith,

@@ -25,7 +25,7 @@ export const HELP = [
   '• how\'s my dragon / pet the dragon / feed the dragon a snail / train the dragon to hunt',
   '• call a wraith / burst (the dragon\'s breath)',
   '• dragon quest / take quest NAME / claim quest / send the dragon to flight school (laps, circuits, marathon) / forge barding (claws, gorget, mail) / spar / stop sparring / call the dragon back',
-  '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the midnight robe / buy the gold robe',
+  '• arts / learn long reach (or keen scythe, deep hood, quiet rest) / robes / wear the moonlit robe / buy the gold robe',
   '• blades / wield the frost blade / buy the ember blade / altar / make an offering / rouse / buy an heirloom',
   '• guide (a quick tour of how I work)',
   '• work on yourself: make the ghosts slower (or: work on yourself with Claude: …)',
@@ -394,10 +394,11 @@ function reaching(text, original) {
   if (/^(make\s+an?\s+|give\s+an?\s+)?offering$|^offer$/.test(text)) return art({ action: 'offer' }, (r) => 'Accepted: ' + r.bonus + '. ' + plural(r.souls, 'soul') + ' left.');
   if (/^rouse( the| my)?( dragon)?$/.test(text)) return art({ action: 'rouse' }, (r) => 'It stirs, ready to call. ' + plural(r.souls, 'soul') + ' left.');
   if (/^buy\s+(an?\s+)?heirloom$/.test(text)) return dr({ action: 'heirloom' }, (r) => 'An heirloom for its line: ' + r.heirlooms + ' now. ' + plural(r.souls, 'soul') + ' left.');
-  const robe = /^(wear|put on|buy|get)\s+(the\s+|my\s+|a\s+)?(crimson|midnight|bone|moss|gold|void)(\s+robe)?$/.exec(text);
+  const robe = /^(wear|put on|buy|get)\s+(the\s+|my\s+|a\s+)?(black\s+gold|crimson|midnight|moonlit|bone|dusk\s+rose|rose|moss|twilight|frostbite|gold|blood\s*moon|void)(\s+robe)?$/.exec(text);
   if (robe) {
     const buying = robe[1] === 'buy' || robe[1] === 'get';
-    return art({ action: buying ? 'buy_robe' : 'wear', robe: robe[3] }, (r) => 'The ' + r.wearing + ' robe. ' + plural(r.souls, 'soul') + ' left.');
+    const which = /^black/.test(robe[3]) ? 'crimson' : robe[3].replace(/^dusk\s+/, '').replace(/\s+/, '');
+    return art({ action: buying ? 'buy_robe' : 'wear', robe: which === 'moonlit' ? 'midnight' : which }, (r) => 'The ' + r.wearing + ' robe. ' + plural(r.souls, 'soul') + ' left.');
   }
   // GitHub, read only: anything that changes it goes through a mind, and asks.
   const gh = (input, line) => async ({ tool }) => {

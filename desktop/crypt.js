@@ -179,13 +179,19 @@ export const ARTS = [
   { id: 'reach', name: 'Long reach', blurb: 'Ghosts linger 15% longer a level before they get away.', costs: [120, 500, 2000], effect: (l) => '+' + l * 15 + '% hunt time' }
 ];
 const ART_BY_ID = new Map(ARTS.map((a) => [a.id, a]));
-// His robes: Crimson is his own; the rest are bought once, and worn at will.
+// His robes: Black gold is his own (its id is from when his robe was crimson,
+// and stays, as saves hold it), and Moonlit was Midnight; the rest are bought
+// once, and worn at will.
 export const ROBES = [
-  { id: 'crimson', name: 'Crimson', cost: 0 },
-  { id: 'midnight', name: 'Midnight', cost: 500 },
+  { id: 'crimson', name: 'Black gold', cost: 0 },
+  { id: 'midnight', name: 'Moonlit', cost: 500 },
   { id: 'bone', name: 'Bone', cost: 1500 },
+  { id: 'rose', name: 'Dusk rose', cost: 2500 },
   { id: 'moss', name: 'Moss', cost: 4000 },
+  { id: 'twilight', name: 'Twilight', cost: 6000 },
+  { id: 'frostbite', name: 'Frostbite', cost: 9000 },
   { id: 'gold', name: 'Gold', cost: 12000 },
+  { id: 'bloodmoon', name: 'Blood moon', cost: 20000 },
   { id: 'void', name: 'Void', cost: 30000 }
 ];
 const ROBE_BY_ID = new Map(ROBES.map((r) => [r.id, r]));

@@ -328,7 +328,7 @@ export function createCrypt(ctx) {
   function rideSync(d, seconds) {
     const box = ctx.dragon && ctx.dragon.rideable() ? ctx.dragon.box() : null;
     if (!box) return false;
-    perchTo(d, box.left + box.width * d.rider.at - WIDTH / 2, box.top + box.height * 0.22, seconds);
+    perchTo(d, box.left + box.width * d.rider.at - WIDTH / 2, box.top + box.height * 0.57, seconds);
     return true;
   }
   function mount(d) {
@@ -336,7 +336,7 @@ export function createCrypt(ctx) {
     const box = ctx.dragon.box();
     const climb = Math.max(1.5, Math.hypot(box.left - d.x, innerHeight - box.top) / 160);
     // (Once it is up it is kept on the dragon every frame: a dragon in flight moves faster than a glide can follow.)
-    d.rider = { at: rand(0.35, 0.65), until: performance.now() + rand(7000, 14000), up: performance.now() + climb * 1000 };
+    d.rider = { at: rand(0.48, 0.62), until: performance.now() + rand(7000, 14000), up: performance.now() + climb * 1000 };
     d.to = null;
     setMode(d, 'look', 600000);
     rideSync(d, climb);

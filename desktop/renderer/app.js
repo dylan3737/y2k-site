@@ -8,6 +8,7 @@ import { createCrypt } from './crypt.js';
 import { createDragon } from './dragon.js';
 import { createGuide } from './guide.js';
 import { createArts } from './arts.js';
+import { createLook } from './look.js';
 
 const $ = (id) => document.getElementById(id);
 const reaper = $('reaper');
@@ -18,8 +19,8 @@ const ring = $('ring');
 const field = $('field');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const W = 92;
-const H = 114;
+const W = 64;
+const H = 80;
 const pos = { x: innerWidth - 150, y: innerHeight - 190 };
 const vel = { x: 0, y: 0 };
 const cursor = { x: -9999, y: -9999 };
@@ -33,6 +34,8 @@ let facingLeft = true;
 // Asleep because the computer went idle; cleared when the main process says
 // the user is back, even if a click woke him first.
 let napping = false;
+// How he looks and moves his cloak, his eyes and his scythe.
+const look = createLook({ canvas: $('sprite'), reaper, pos, reducedMotion });
 
 const clamp = (v, lo, hi) => (hi < lo ? lo : Math.min(Math.max(v, lo), hi));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -57,7 +60,7 @@ function place() {
   reaper.style.transform = `translate(${Math.round(pos.x)}px, ${Math.round(pos.y)}px)`;
   reaper.classList.toggle('is-left', facingLeft);
   const above = card.hidden ? (bubble.hidden ? 0 : bubble.offsetHeight) : card.offsetHeight;
-  reaper.classList.toggle('is-low', pos.y < above + 24);
+  reaper.classList.toggle('is-low', pos.y < above + 36);
   const cx = pos.x + W / 2;
   const shift = (half) => {
     const left = cx - half;
@@ -119,7 +122,7 @@ function pop(text, kind) {
   el.className = 'soul-pop' + (kind ? ' ' + kind : '');
   el.textContent = text;
   el.style.left = (c.x - 12) + 'px';
-  el.style.top = (pos.y - 4) + 'px';
+  el.style.top = (pos.y - 12) + 'px';
   field.appendChild(el);
   setTimeout(() => el.remove(), 900);
 }
@@ -162,14 +165,14 @@ function puff(x, y) {
   setTimeout(() => el.remove(), 650);
 }
 
+// He pulls the scythe off his back and swings it. Done when the blade lands.
 function swing() {
-  const c = center();
-  const el = document.createElement('div');
-  el.className = 'scythe-swing';
-  el.style.left = c.x + 'px';
-  el.style.top = c.y + 'px';
-  field.appendChild(el);
-  setTimeout(() => el.remove(), 550);
+  // By a side of the screen he turns, so the swing is not lost past the edge.
+  if ((facingLeft ? pos.x : innerWidth - W - pos.x) < 92) {
+    facingLeft = !facingLeft;
+    place();
+  }
+  return look.reap();
 }
 
 let lastWisp = 0;
@@ -564,9 +567,7 @@ body.addEventListener('drop', async (e) => {
     say('Nothing here I can eat.');
     return;
   }
-  swing();
-  sound.slash();
-  const { ok, failed } = await companion.trash(paths);
+  const [{ ok, failed }] = await Promise.all([companion.trash(paths), swing().then(() => sound.slash())]);
   if (ok) {
     sound.gulp();
     soul.gain(5 * ok);
@@ -695,8 +696,10 @@ function pickTarget() {
   if (pickDoor()) return;
   const b = bounds();
   // Mostly the lower part of the screen, where he is less in the way.
+  // A little in from the sides, so his scythe is not cut off where he stops.
+  const side = Math.min(18, Math.max(0, (b.maxX - b.minX) / 2));
   target = {
-    x: b.minX + Math.random() * (b.maxX - b.minX),
+    x: b.minX + side + Math.random() * (b.maxX - b.minX - side * 2),
     y: b.minY + (0.35 + 0.65 * Math.random()) * (b.maxY - b.minY)
   };
 }
@@ -779,6 +782,7 @@ function frame(now) {
   const dt = Math.min(50, now - lastFrame);
   lastFrame = now;
   step(dt, now);
+  look.tick(now);
   // The skeletons by his feet hop out of his way (they look a few times a second).
   crypt.near(feet());
   requestAnimationFrame(frame);
@@ -914,7 +918,7 @@ window.__reaper = {
   pos, cursor, get doors() { return doors; }, get crossing() { return crossing; }, cross,
   // Forget where he was going and choose again now.
   retarget() { target = null; waitUntil = 0; },
-  get mode() { return mode; }, get soul() { return soulLevel; }, abilities, speak, crypt, dragon: ctx.dragon, guide: ctx.guide, arts: ctx.arts, say,
+  get mode() { return mode; }, get soul() { return soulLevel; }, abilities, speak, crypt, dragon: ctx.dragon, guide: ctx.guide, arts: ctx.arts, look, say,
   // Why he is (not) walking, for a test that fails to say so.
   why: () => ({ mode, pos: { x: Math.round(pos.x), y: Math.round(pos.y) }, target, waitIn: Math.round(waitUntil - performance.now()),
     cursor: { x: cursor.x, y: cursor.y }, near: dist(cursor, center()) < 150, wander: settings.wander, ring: !ring.hidden, card: !card.hidden,
