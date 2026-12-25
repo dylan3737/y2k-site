@@ -633,7 +633,7 @@ try {
   await page.waitForTimeout(400);
   check('warm enough, it hatches', (await page.evaluate(() => window.__reaper.dragon.get().stage)) === 'hatchling' && !!(await page.$('.field .dragon.is-hatchling')),
     await page.evaluate(() => JSON.stringify(window.__reaper.dragon.get())));
-  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.png/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
+  check('the hatchling shows its own picture', /dragon-hatchling-[a-z]+\.webp/.test(await page.$eval('.field .dragon', (n) => n.style.getPropertyValue('--idle'))));
   // Peek-a-boo, a ladybug on its back, and crows that stop on a window: all need the windows.
   await page.evaluate(() => window.__companion.emit('windows', [{ id: 7, x: 200, y: 300, w: 700, h: 400 }]));
   await page.evaluate(() => window.__reaper.dragon.setFinding(false));
@@ -1125,10 +1125,10 @@ try {
     await fp.waitForFunction(() => document.querySelector('.dragon') && !document.querySelector('.dragon.is-flying'), null, { timeout: 15000 }).catch(() => {});
     const sheet = () => fp.$eval('.dragon', (n) => ({ flying: n.classList.contains('is-flying'), bg: getComputedStyle(n).backgroundImage }));
     const sat = await sheet();
-    check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.png/.test(sat.bg), JSON.stringify(sat));
+    check('settled, the dragon sits', !sat.flying && /dragon-drake-storm\.webp/.test(sat.bg), JSON.stringify(sat));
     await fp.evaluate(() => window.__reaper.dragon.fireBurst(innerWidth - 120, 120));
     const flew = await sheet();
-    check('flying across the screen, its wings beat (its flying sheet)', flew.flying && /dragon-drake-storm-fly\.png/.test(flew.bg), JSON.stringify(flew));
+    check('flying across the screen, its wings beat (its flying sheet)', flew.flying && /dragon-drake-storm-fly\.webp/.test(flew.bg), JSON.stringify(flew));
     await fp.waitForFunction(() => !document.querySelector('.dragon.is-flying'), null, { timeout: 6000 }).catch(() => {});
     check('and landed, it sits again', !(await sheet()).flying);
     check('no errors with its wings', fp.errors.length === 0, fp.errors.join('; '));

@@ -167,7 +167,7 @@ Points add up to a **score** that climbs ranks. Each new rank pays souls once:
 
 Open **Dragon** from his ring. An egg turns up in the garden: take it, and raise what hatches.
 
-- **The egg** has an element, which shows in its colour: **Ember** (plum, coral glow), **Frost** (navy, ice blue), **Shadow** (violet, pink) or **Storm** (slate, gold). It hatches when it is warm enough: it warms slowly on its own, a little each time you click it (up to 20 a day), and most from every finished Hourglass.
+- **The egg** has an element, which shows in its shell's speckles and later in its wings: **Ember** (bronze), **Frost** (ice blue), **Shadow** (violet) or **Storm** (teal). Every dragon is bone white with gold horns, and a gold moon on its tail. It hatches when it is warm enough: it warms slowly on its own, a little each time you click it (up to 20 a day), and most from every finished Hourglass.
 - **Growing:** hatchling, drake, wyvern, elder. It grows with experience: training, finished Hourglasses, petting (a little a day), the ghosts it eats in hunts, and meals of souls. **Bond** (from care) makes it grow faster, and fades if it is left alone for days. **Energy** pays for training and comes back with time.
 - **Its appetite:** it can only eat so much in a day, shown as **Hunger** on its card. Ghosts from hunts fill up to half of it; meals of souls (a bite, or fill it up) the rest, and a bigger dragon needs more souls a mouthful. Full, it eats no more until tomorrow. So it grows over weeks, whatever the garden holds.
 - **Its favourite food is snails.** With snails in the garden, the card offers one, once a day: worth more than a day of meals, and a big boost to its bond. (Then you have one snail fewer.) Now and then it goes and stares at one.
@@ -552,7 +552,7 @@ npm run dist:linux
 | `github.js` | GitHub through the user's `gh` login: reading, and the changes the page asks about first |
 | `selfwork.js` | Working on himself: the Terminal script that runs Claude Code on a branch of its own |
 | `tools/worker-art.mjs` | Draws the lantern child (its sheet and the lantern's stages) with no dependencies; `node tools/worker-art.mjs preview out.png` also writes a magnified sheet to look at |
-| `tools/dragon-wings.py` | Draws the dragon's flying frames from its sitting art: each wing cut out and beaten about its shoulder (needs Pillow) |
+| `tools/dragon-art/` | Draws the dragon at every age, and its egg: small 3D sculptures in C, lit and laid out as the sheets in `assets/` (`build.py` says how to run it) |
 | `tools/build-info.mjs` | Records the commit and repository a build comes from, for working on himself |
 | `dragon.js` | The dragon's rules: hatching, growing, training, bond, ascension and its perks |
 | `renderer/dragon.js` | The dragon on screen and its card |

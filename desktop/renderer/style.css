@@ -363,16 +363,19 @@ body.is-capturing * { visibility: hidden !important; }
 @keyframes bob { 50% { translate: 0 -6px; } }
 
 /* --- The dragon ---------------------------------------------------------- */
-/* Its sheet is four frames of idle (a breath, the wings lifting); the page sets
-   the size and the picture for its stage and element. */
+/* Two sheets: twenty frames standing (a breath, the wings lifting, a blink) and
+   ten flying; an egg has one of four. The page sets the size (--w) and the
+   pictures for its stage and element. */
 .dragon {
   position: fixed;
   background-repeat: no-repeat;
   background-position: 0 0;
-  image-rendering: pixelated;
+  --frames: 20;
+  --sheet-w: calc(var(--w) * var(--frames));
+  background-size: var(--sheet-w) 100%;
   transition-property: left, top;
   transition-timing-function: ease-in-out;
-  animation: dragon-idle 1.6s steps(4) infinite;
+  animation: dragon-idle 3.2s steps(var(--frames)) infinite;
   cursor: pointer;
   z-index: 7;
   --glow: rgba(216, 150, 255, 0.85);
@@ -380,7 +383,7 @@ body.is-capturing * { visibility: hidden !important; }
 @keyframes dragon-idle { to { background-position: calc(var(--sheet-w) * -1) 0; } }
 /* Its sheets: sitting, and flying (wings beating) while it travels or is carried. */
 .dragon { background-image: var(--idle); }
-.dragon.is-flying:not(.is-egg) { background-image: var(--fly); animation: dragon-idle 0.48s steps(4) infinite; }
+.dragon.is-flying:not(.is-egg) { --frames: 10; background-image: var(--fly); animation: dragon-idle 0.6s steps(var(--frames)) infinite; }
 .dragon.is-ember { --glow: rgba(255, 140, 110, 0.85); }
 .dragon.is-frost { --glow: rgba(130, 220, 255, 0.85); }
 .dragon.is-shadow { --glow: rgba(216, 150, 255, 0.85); }
@@ -389,7 +392,7 @@ body.is-capturing * { visibility: hidden !important; }
 /* Its art faces left; going right, it turns. */
 .dragon.is-right { scale: -1 1; }
 /* The egg: it rocks gently, and shows its cracks when it is nearly ready. */
-.dragon.is-egg { animation: egg-rock 3s ease-in-out infinite; transform-origin: 50% 100%; background-position: 0 0; }
+.dragon.is-egg { --frames: 4; animation: egg-rock 3s ease-in-out infinite; transform-origin: 50% 100%; background-position: 0 0; }
 .dragon.is-egg.is-cracking { background-position: calc(var(--sheet-w) / -2) 0; animation-duration: 1.2s; }
 @keyframes egg-rock { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
 /* The Gleam perk: an aura, deeper each level; an Ancient blazes. */
